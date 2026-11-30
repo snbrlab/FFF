@@ -13,7 +13,7 @@ export default function House({ title, subtitle, floors, members, me, top, here,
   title: string; subtitle: string; floors: FloorDef[]; members: string[]; me: string; top?: ReactNode;
   here?: (m: string) => Here; mat?: string;
 }) {
-  const [openF, setOpenF] = useState<FloorKey[]>(["1F"]); // 처음엔 1F만
+  const [openF, setOpenF] = useState<FloorKey[]>(["4F"]); // 처음엔 4F 사랑방만 (들어오면 메모·가고 싶은 곳부터)
   const toggle = (k: FloorKey) => setOpenF((o) => (o.includes(k) ? o.filter((x) => x !== k) : [...o, k]));
   const go = (k: FloorKey) => { // 안내도에서 누르면 펴고 그 층으로 스크롤
     setOpenF((o) => (o.includes(k) ? o : [...o, k]));
