@@ -9,7 +9,7 @@ import { dayDate } from "@/lib/when";
 import KakaoMap from "./KakaoMap";
 import { Extra, Finder, GAP, type Hit } from "./Plan";
 
-const LIST_SHOW = 5;
+const LIST_SHOW = 6; // 2열이라 짝수
 // 별표한 사람 (0007 전 데이터·실패 대비로 마지막 고친 사람)
 const starBy = (p: Place) => p.created_by ?? p.updated_by;
 
@@ -21,6 +21,7 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
   // 지도·목록 접기 (브라우저에 기억). 목록은 최근 LIST_SHOW 곳까지만, 나머지는 "더 보기"
   const [view, setView] = useState({ map: true, list: true });
   const [more, setMore] = useState(false);
+  const [picking, setPicking] = useState<string | null>(null); // "→ 일정"을 펼친 카드
   useEffect(() => { try { const v = JSON.parse(localStorage.getItem("fff:wishes:view") ?? "null"); if (v) setView(v); } catch {} }, []);
   const toggle = (k: "map" | "list") => setView((v) => { const n = { ...v, [k]: !v[k] }; try { localStorage.setItem("fff:wishes:view", JSON.stringify(n)); } catch {} return n; });
   const wishes = places.filter((p) => p.day === 0).sort((a, b) => b.pos - a.pos); // 최근 스크랩이 위
@@ -46,6 +47,13 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
   const same = (x: Place, p: Place) => !!x.kakao_id && x.kakao_id === p.kakao_id;
   const inDays = (p: Place) => [...new Set(places.filter((x) => x.day >= 1 && same(x, p)).map((x) => x.day))].sort((a, b) => a - b);
 
+  // 지도 핀을 누르면: 그 카드 강조 + (접혀 있으면 펼치고) 카드로 스크롤
+  function pickFromMap(id: string) {
+    setSel(id);
+    if (wishes.findIndex((p) => p.id === id) >= LIST_SHOW) setMore(true);
+    setTimeout(() => document.getElementById(`wish-${id}`)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" }), 50);
+  }
+
   const search = (
     <div className="space-y-2">
       <Finder onPick={star} placeholder="가고 싶은 곳 검색해서 별표 (예: 강릉 카페)" />
@@ -64,17 +72,18 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
             className={`compact shrink-0 rounded-full px-3 py-1 text-xs ${view[k] ? "bg-ink text-paper" : "bg-ink/10 text-ink/60"}`}>
             {k === "map" ? "지도" : "목록"} {view[k] ? "▴" : "▾"}</button>))}
       </div>
-      {(wishes.length === 0 || !view.map) && search /* 지도가 없을 땐 위에 */}
-      {wishes.length > 0 && (
-        <div className={`grid grid-cols-[minmax(0,1fr)] gap-3 ${view.map && view.list ? "md:grid-cols-2" : ""}`}>
-          {view.map && <div className="space-y-3">
-            <KakaoMap places={wishes} sel={sel} star size="h-72 w-full md:h-80" pinColor={(p) => colorOf(starBy(p), trip.members)} />
-            {search /* 검색창은 지도 바로 아래 */}
-          </div>}
-          {view.list && <div><ul className="space-y-2">
-            {(more ? wishes : wishes.slice(0, LIST_SHOW)).map((p) => (
-              /* 모바일에서 한 칸이 커지지 않게: 1줄 = ★ 이름·주소(한 줄씩 말줄임) 별표한 사람, 2줄 = 메모·일정 표시·일정에 넣기 */
-              <li key={p.id} className={`rounded-xl bg-white px-2.5 py-2 text-sm shadow-sm ring-1 ${sel === p.id ? "ring-2 ring-brick" : "ring-ink/5"}`}>
+      {/* 배치: 지도(폭 전체) → 검색 → 카드(넓은 화면 2열). 지도 핀을 누르면 그 카드로 */}
+      {wishes.length > 0 && view.map && (
+        <KakaoMap places={wishes} sel={sel} star size="h-64 w-full md:h-96" pinColor={(p) => colorOf(starBy(p), trip.members)} onPick={pickFromMap} />
+      )}
+      {search}
+      {wishes.length > 0 && view.list && <div>
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
+          {(more ? wishes : wishes.slice(0, LIST_SHOW)).map((p) => {
+            const ds = inDays(p);
+            return (
+              /* 1줄 = ★ 이름·주소(말줄임) 별표한 사람, 2줄 = 메모·이미 들어간 일차·→ 일정, 펼치면 일차 칩 */
+              <li key={p.id} id={`wish-${p.id}`} className={`scroll-mt-24 rounded-xl bg-white px-2.5 py-2 text-sm shadow-sm ring-1 ${sel === p.id ? "ring-2 ring-brick" : "ring-ink/5"}`}>
                 <div className="flex items-center gap-1.5">
                   <button onClick={() => unstar(p)} aria-label="별표 빼기" title="별표 빼기" className="compact h-7 w-7 shrink-0 rounded-full text-lg leading-none hover:bg-ink/5" style={{ color: colorOf(starBy(p), trip.members) }}>★</button>
                   <button onClick={() => setSel(sel === p.id ? null : p.id)} className="compact min-w-0 flex-1 text-left leading-tight">
@@ -83,21 +92,22 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-8 text-xs">
                   <Extra kind="memo" value={p.memo} onSave={async (v) => done((await db.from("places").update({ memo: v, updated_by: nick }).eq("id", p.id)).error)} />
-                  {inDays(p).length > 0 && <span className="shrink-0 whitespace-nowrap rounded-full bg-m2/30 px-2 py-1 text-ink">✓ {inDays(p).join("·")}일차</span>}
-                    <select aria-label="일정에 넣기" className="!min-h-0 ml-auto w-auto max-w-[9.5rem] rounded-full !px-2.5 !py-1 text-ink/70" value=""
-                      onChange={(e) => e.target.value && toDay(p, Number(e.target.value))}>
-                      <option value="">{inDays(p).length ? "다른 날에도 넣기 ▾" : "일정에 넣기 ▾"}</option>
-                      {Array.from({ length: days }, (_, i) => i + 1).map((d) => (
-                        <option key={d} value={d} disabled={inDays(p).includes(d)}>{d}일차 · {dayDate(trip, d)}{inDays(p).includes(d) ? " ✓ 있음" : ""}</option>))}
-                    </select>
+                  {ds.length > 0 && <span className="shrink-0 whitespace-nowrap rounded-full bg-m2/30 px-2 py-1 text-ink">✓ {ds.join("·")}일차</span>}
+                  <button onClick={() => setPicking(picking === p.id ? null : p.id)} aria-expanded={picking === p.id}
+                    className={`compact ml-auto shrink-0 rounded-full px-2.5 py-1 ${picking === p.id ? "bg-ink text-paper" : "bg-ink/5 text-ink/70 hover:bg-ink/10"}`}>→ 일정</button>
                 </div>
-              </li>))}
-          </ul>
-          {wishes.length > LIST_SHOW && <button onClick={() => setMore(!more)} className="compact mt-2 w-full rounded-xl bg-ink/5 py-2 text-xs text-ink/60">
-            {more ? "접기 ▴" : `${wishes.length - LIST_SHOW}곳 더 보기 ▾`}</button>}
-          </div>}
-        </div>
-      )}
+                {picking === p.id && <div className="mt-2 flex flex-wrap gap-1 pl-8">
+                  {Array.from({ length: days }, (_, i) => i + 1).map((d) => (
+                    <button key={d} disabled={ds.includes(d)} onClick={() => { toDay(p, d); setPicking(null); }}
+                      className="compact rounded-full bg-blush/70 px-2.5 py-1 text-xs hover:bg-blush disabled:bg-m2/20 disabled:opacity-100 disabled:text-ink/45">
+                      {d}일차 <span className="text-ink/50">{dayDate(trip, d)}</span>{ds.includes(d) && " ✓"}</button>))}
+                </div>}
+              </li>);
+          })}
+        </ul>
+        {wishes.length > LIST_SHOW && <button onClick={() => setMore(!more)} className="compact mt-2 w-full rounded-xl bg-ink/5 py-2 text-xs text-ink/60">
+          {more ? "접기 ▴" : `${wishes.length - LIST_SHOW}곳 더 보기 ▾`}</button>}
+      </div>}
     </section>
   );
 }

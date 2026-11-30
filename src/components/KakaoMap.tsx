@@ -24,11 +24,20 @@ const pin = (n: number, on: boolean, star = false, color = "#d4a24c") => `<div s
 // sel: 목록에서 누른 장소 id → 그 핀을 크게 + 카라멜색 + 가운데로
 // size: 기본(1F 일정)은 넓은 화면에서 높이를 고정하고 목록을 스크롤해도 옆에 붙어 따라온다(sticky, 층 머리 아래).
 // 칸 높이를 꽉 채우게 하면 목록이 길 때 카카오맵이 처음 크기만 그려서 아래가 회색으로 비었다
-export default function KakaoMap({ places, sel, star = false, pinColor, size = "h-[40dvh] min-h-56 w-full md:sticky md:top-24 md:h-[70vh] md:max-h-[640px] md:min-h-96" }: { places: Place[]; sel?: string | null; star?: boolean; pinColor?: (p: Place) => string; size?: string }) {
+// onPick: 핀을 누르면 그 장소 id 로 불린다 (가고 싶은 곳: 해당 카드로 스크롤)
+export default function KakaoMap({ places, sel, star = false, pinColor, onPick, size = "h-[40dvh] min-h-56 w-full md:sticky md:top-24 md:h-[70vh] md:max-h-[640px] md:min-h-96" }: { places: Place[]; sel?: string | null; star?: boolean; pinColor?: (p: Place) => string; onPick?: (id: string) => void; size?: string }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<any>(null);
   const objs = useRef<any[]>([]);
   const pins = useRef<{ id: string; o: any; pos: any; n: number; color: string }[]>([]);
+  const bounds = useRef<any>(null); // 핀이 다 보이는 범위 (크기가 바뀌면 다시 맞춘다)
+  const pickRef = useRef(onPick); pickRef.current = onPick;
+  // 핀 HTML 을 DOM 으로: 누르면 onPick
+  const node = (html: string, id: string) => {
+    const d = document.createElement("div"); d.innerHTML = html;
+    if (pickRef.current) { d.style.cursor = "pointer"; d.onclick = () => pickRef.current?.(id); }
+    return d;
+  };
   // 터치 기기: 평소엔 지도를 잠가 페이지가 스크롤되게, 탭하면 조작 가능
   const [active, setActive] = useState(true);
   const [ready, setReady] = useState(0);
@@ -37,7 +46,7 @@ export default function KakaoMap({ places, sel, star = false, pinColor, size = "
   // 지도 칸 크기가 바뀌면(화면 회전, 층 펼침 등) 카카오맵이 다시 그리게 → 빈 회색 영역 방지
   useEffect(() => {
     if (!el.current || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => map.current?.relayout());
+    const ro = new ResizeObserver(() => { map.current?.relayout(); if (bounds.current) map.current?.setBounds(bounds.current); }); // 처음 그릴 때 크기가 덜 잡혀 너무 멀리 보이던 것도 여기서 맞춰짐
     ro.observe(el.current);
     return () => ro.disconnect();
   }, [ready]);
@@ -54,19 +63,20 @@ export default function KakaoMap({ places, sel, star = false, pinColor, size = "
       objs.current.forEach((o) => o.setMap(null));
       pins.current = list.map(([id, lat, lng, color], i) => {
         const pos = new k.maps.LatLng(lat, lng);
-        return { id, pos, n: i + 1, color, o: new k.maps.CustomOverlay({ map: map.current, position: pos, yAnchor: 1, content: pin(i + 1, false, star, color || undefined) }) };
+        return { id, pos, n: i + 1, color, o: new k.maps.CustomOverlay({ map: map.current, position: pos, yAnchor: 1, clickable: true, content: node(pin(i + 1, false, star, color || undefined), id) }) };
       });
       objs.current = pins.current.map((p) => p.o);
       const ll = pins.current.map((p) => p.pos);
       if (ll.length > 1 && !star) objs.current.push(new k.maps.Polyline({ map: map.current, path: ll, strokeWeight: 3, strokeColor: "#c05f58", strokeOpacity: 0.7 }));
-      if (ll.length) { const b = new k.maps.LatLngBounds(); ll.forEach((p) => b.extend(p)); map.current.setBounds(b); }
+      bounds.current = null;
+      if (ll.length) { const b = new k.maps.LatLngBounds(); ll.forEach((p) => b.extend(p)); bounds.current = b; map.current.setBounds(b); }
       setReady((r) => r + 1);
     }).catch((e) => { if (el.current) el.current.textContent = String(e.message); });
     return () => { dead = true; };
   }, [sig]);
 
   useEffect(() => {
-    for (const p of pins.current) { p.o.setContent(pin(p.n, p.id === sel, star, p.color || undefined)); p.o.setZIndex(p.id === sel ? 10 : 1); }
+    for (const p of pins.current) { p.o.setContent(node(pin(p.n, p.id === sel, star, p.color || undefined), p.id)); p.o.setZIndex(p.id === sel ? 10 : 1); }
     const s = pins.current.find((p) => p.id === sel);
     if (s) map.current?.panTo(s.pos);
   }, [sel, ready]);
