@@ -73,20 +73,18 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
           </div>}
           {view.list && <div><ul className="space-y-2">
             {(more ? wishes : wishes.slice(0, LIST_SHOW)).map((p) => (
-              <li key={p.id} className={`rounded-2xl bg-white p-3 text-sm shadow-sm ring-1 ${sel === p.id ? "ring-2 ring-brick" : "ring-ink/5"}`}>
-                <div className="flex items-start gap-2">
+              /* 모바일에서 한 칸이 커지지 않게: 1줄 = ★ 이름·주소(한 줄씩 말줄임) 별표한 사람, 2줄 = 메모·일정 표시·일정에 넣기 */
+              <li key={p.id} className={`rounded-xl bg-white px-2.5 py-2 text-sm shadow-sm ring-1 ${sel === p.id ? "ring-2 ring-brick" : "ring-ink/5"}`}>
+                <div className="flex items-center gap-1.5">
                   <button onClick={() => unstar(p)} aria-label="별표 빼기" title="별표 빼기" className="compact h-7 w-7 shrink-0 rounded-full text-lg leading-none hover:bg-ink/5" style={{ color: colorOf(starBy(p), trip.members) }}>★</button>
-                  <button onClick={() => setSel(sel === p.id ? null : p.id)} className="compact min-w-0 flex-1 break-words pt-0.5 text-left">
-                    <b>{p.name}</b><span className="block text-xs text-ink/55">{p.address}</span></button>
+                  <button onClick={() => setSel(sel === p.id ? null : p.id)} className="compact min-w-0 flex-1 text-left leading-tight">
+                    <b className="block truncate">{p.name}</b><span className="block truncate text-[11px] text-ink/50">{p.address}</span></button>
+                  <span className="shrink-0 text-[11px] text-ink/45"><Who name={starBy(p)} members={trip.members} /></span>
                 </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-9">
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-8 text-xs">
                   <Extra kind="memo" value={p.memo} onSave={async (v) => done((await db.from("places").update({ memo: v, updated_by: nick }).eq("id", p.id)).error)} />
-                </div>
-                <p className="mt-1 pl-9 text-xs text-ink/45"><Who name={starBy(p)} members={trip.members} /></p>
-                {/* 일정에 넣기 + 이미 들어간 일차 표시: 한 줄을 통째로 써서 좁은 카드에서도 넘치지 않게 */}
-                <div className="mt-2 flex items-center gap-1.5 pl-9 text-xs">
-                  {inDays(p).length > 0 && <span className="shrink-0 whitespace-nowrap rounded-full bg-m2/30 px-2 py-1 text-ink">✓ {inDays(p).join("·")}일차에 있음</span>}
-                    <select aria-label="일정에 넣기" className="!min-h-0 w-full min-w-0 flex-1 rounded-full !py-1 text-ink/70" value=""
+                  {inDays(p).length > 0 && <span className="shrink-0 whitespace-nowrap rounded-full bg-m2/30 px-2 py-1 text-ink">✓ {inDays(p).join("·")}일차</span>}
+                    <select aria-label="일정에 넣기" className="!min-h-0 ml-auto w-auto max-w-[9.5rem] rounded-full !px-2.5 !py-1 text-ink/70" value=""
                       onChange={(e) => e.target.value && toDay(p, Number(e.target.value))}>
                       <option value="">{inDays(p).length ? "다른 날에도 넣기 ▾" : "일정에 넣기 ▾"}</option>
                       {Array.from({ length: days }, (_, i) => i + 1).map((d) => (
