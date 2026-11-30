@@ -66,7 +66,7 @@
 ## 4. 구현
 
 ### 스택
-Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS) · 카카오맵 JS SDK · Vercel (CLI 배포). 나중에 PWA → 필요하면 Capacitor로 앱 포장(재작성 없음).
+Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS) · 카카오맵 JS SDK · Vercel (운영 https://f-f-f.vercel.app). 나중에 PWA → 필요하면 Capacitor로 앱 포장(재작성 없음).
 
 ### 접근 제어: 로그인 없이 "방 링크를 아는 사람만"
 - 방 id는 추측 불가능한 `uuid`. 링크 = 열쇠.
@@ -144,6 +144,6 @@ npm test             # 정산 로직
 ## 8. 알아둘 함정
 
 - **Node 18**: Tailwind는 `4.3.3` 고정(4.3.5+는 ESM 전용 magic-string 때문에 빌드 실패). `@tailwindcss/oxide-linux-x64-gnu`는 npm optional 의존성 버그로 빠지므로 **optionalDependencies**로 고정 (devDependency로 두면 Windows/macOS에서 `npm install`이 EBADPLATFORM으로 실패).
-- **폰트 라이선스**: 이서윤체는 웹 임베딩·상업 사용 가능, "임의 수정·개작 후 재배포 금지, 배포되는 형태 그대로 사용" → woff2 변환본을 지우고 **공식 TTF 원본(1.3MB)**을 그대로 쓴다. 저장소가 **공개**라서 폰트 파일(`src/app/fonts/`)은 **git 에서 제외**(.gitignore)하고, 배포는 로컬에서 `vercel deploy --prod` 로 한다(`.vercelignore` 가 `.env*`·`fonts-src` 만 빼고 폰트는 올린다). 그래서 Vercel Git 자동 배포는 쓰지 않는다. 새로 클론하면 폰트 원본을 `src/app/fonts/`에 직접 넣어야 빌드된다. 예전에 커밋된 이서윤체 woff2 는 git 기록에 남아 있다. 제주돌담체는 웹폰트 사용 시 별도 문의 문구가 있어 **앱에서 뺐다**(`fonts-src/`에만 보관, git 제외). 제목 영문은 Cloudsofa 남김체: 상업적 사용·웹 임베딩 가능, **파일 수정·복제·재배포 금지** → woff2로 변환하지 않고 원본 TTF(`src/app/fonts/Cloudsofa_namgim-Regular.ttf`)를 그대로 쓴다. 공개 저장소에 커밋하면 재배포가 되므로 **저장소는 비공개 유지**.
+- **폰트 라이선스**: 이서윤체는 웹 임베딩·상업 사용 가능, "임의 수정·개작 후 재배포 금지, 배포되는 형태 그대로 사용" → woff2 변환본을 지우고 **공식 TTF 원본(1.3MB)**을 그대로 쓴다. 저장소가 **공개**라서 폰트 파일(`src/app/fonts/`)은 **git 에서 제외**(.gitignore). 원본은 Supabase Storage 공개 버킷 `fonts`에 두고, 빌드 전 `scripts/fetch-fonts.mjs`(npm prebuild)가 `FONT_BASE_URL`(= `<SUPABASE_URL>/storage/v1/object/public/fonts`, Vercel 환경변수)에서 받아 온다 → Git 자동 배포에서도 빌드된다. 로컬은 `src/app/fonts/`에 파일이 있으면 받지 않는다. 버킷 파일 이름은 `LeeSeoyun-Regular.ttf`, `Cloudsofa_namgim-Regular.ttf`(layout.tsx 와 같아야 함). 예전에 커밋된 이서윤체 woff2 는 git 기록에 남아 있다. 제주돌담체는 웹폰트 사용 시 별도 문의 문구가 있어 **앱에서 뺐다**(`fonts-src/`에만 보관, git 제외). 제목 영문은 Cloudsofa 남김체: 상업적 사용·웹 임베딩 가능, **파일 수정·복제·재배포 금지** → woff2로 변환하지 않고 원본 TTF(`src/app/fonts/Cloudsofa_namgim-Regular.ttf`)를 그대로 쓴다. 공개 저장소에 커밋하면 재배포가 되므로 **저장소는 비공개 유지**.
 - 키: `.env*`는 git 제외. secret 키는 앱 코드에 쓰지 않는다.
 - **카카오 JS 키는 맛집지도(lg_yummy_way) 카카오 앱과 공유**: 새 앱에서 카카오맵(OPEN_MAP_AND_LOCAL)을 켜면 유료라서 기존 앱 키를 재사용. 배포 도메인은 그 앱의 플랫폼 > Web 에 추가해야 한다. REST API 키를 넣으면 SDK가 401(`appKeyType is REST_API_KEY`).
