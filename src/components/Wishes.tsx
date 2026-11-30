@@ -1,7 +1,7 @@
 "use client";
 // 4F 사랑방 "가고 싶은 곳": 검색해서 ★ 스크랩 → 지도에 별표. 일정과는 별개 목록이라 일정에 넣어도 별표는 남는다.
 // 저장은 places 의 day = 0 (0003_wishlist.sql). 일정에 넣기 = 같은 장소를 n일차에 복사.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Place, Trip } from "@/lib/types";
 import { Who } from "@/lib/who";
@@ -9,11 +9,18 @@ import { dayDate } from "@/lib/when";
 import KakaoMap from "./KakaoMap";
 import { Extra, Finder, GAP, type Hit } from "./Plan";
 
+const LIST_SHOW = 5;
+
 export default function Wishes({ db, trip, places, nick, reload, days }: {
   db: SupabaseClient; trip: Trip; places: Place[]; nick: string; reload: () => void; days: number;
 }) {
   const [sel, setSel] = useState<string | null>(null);
   const [err, setErr] = useState("");
+  // 지도·목록 접기 (브라우저에 기억). 목록은 최근 LIST_SHOW 곳까지만, 나머지는 "더 보기"
+  const [view, setView] = useState({ map: true, list: true });
+  const [more, setMore] = useState(false);
+  useEffect(() => { try { const v = JSON.parse(localStorage.getItem("fff:wishes:view") ?? "null"); if (v) setView(v); } catch {} }, []);
+  const toggle = (k: "map" | "list") => setView((v) => { const n = { ...v, [k]: !v[k] }; try { localStorage.setItem("fff:wishes:view", JSON.stringify(n)); } catch {} return n; });
   const wishes = places.filter((p) => p.day === 0).sort((a, b) => b.pos - a.pos); // 최근 스크랩이 위
   const done = (error: { message: string } | null) => { setErr(error?.message ?? ""); if (!error) reload(); };
 
@@ -39,14 +46,20 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
 
   return (
     <section className="space-y-3">
-      <h2 className="flex items-baseline gap-2"><span className="font-title text-lg">★ 가고 싶은 곳</span><span className="text-xs text-ink/50">{wishes.length}곳 · 별표해 두고 같이 골라요</span></h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="flex min-w-0 flex-1 items-baseline gap-2"><span className="font-title text-lg">★ 가고 싶은 곳</span><span className="text-xs text-ink/50">{wishes.length}곳 · 별표해 두고 같이 골라요</span></h2>
+        {wishes.length > 0 && (["map", "list"] as const).map((k) => (
+          <button key={k} onClick={() => toggle(k)} aria-pressed={view[k]}
+            className={`compact rounded-full px-3 py-1 text-xs ${view[k] ? "bg-ink text-paper" : "bg-ink/10 text-ink/60"}`}>
+            {k === "map" ? "지도" : "목록"} {view[k] ? "▴" : "▾"}</button>))}
+      </div>
       <Finder onPick={star} placeholder="가고 싶은 곳 검색해서 별표 (예: 강릉 카페)" />
       {err && <p className="text-sm text-m0">{err}</p>}
       {wishes.length > 0 && (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
-          <KakaoMap places={wishes} sel={sel} star />
-          <ul className="space-y-2">
-            {wishes.map((p) => (
+        <div className={`grid grid-cols-[minmax(0,1fr)] gap-3 ${view.map && view.list ? "md:grid-cols-2" : ""}`}>
+          {view.map && <KakaoMap places={wishes} sel={sel} star />}
+          {view.list && <div><ul className="space-y-2">
+            {(more ? wishes : wishes.slice(0, LIST_SHOW)).map((p) => (
               <li key={p.id} className={`rounded-2xl bg-white p-3 text-sm shadow-sm ring-1 ${sel === p.id ? "ring-2 ring-brick" : "ring-ink/5"}`}>
                 <div className="flex items-start gap-2">
                   <button onClick={() => unstar(p)} aria-label="별표 빼기" title="별표 빼기" className="compact h-7 w-7 shrink-0 rounded-full text-lg leading-none text-m3 hover:bg-m3/15">★</button>
@@ -69,6 +82,9 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
                 </div>
               </li>))}
           </ul>
+          {wishes.length > LIST_SHOW && <button onClick={() => setMore(!more)} className="compact mt-2 w-full rounded-xl bg-ink/5 py-2 text-xs text-ink/60">
+            {more ? "접기 ▴" : `${wishes.length - LIST_SHOW}곳 더 보기 ▾`}</button>}
+          </div>}
         </div>
       )}
     </section>
