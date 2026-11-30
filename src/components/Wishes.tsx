@@ -46,6 +46,13 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
   const same = (x: Place, p: Place) => !!x.kakao_id && x.kakao_id === p.kakao_id;
   const inDays = (p: Place) => [...new Set(places.filter((x) => x.day >= 1 && same(x, p)).map((x) => x.day))].sort((a, b) => a - b);
 
+  const search = (
+    <div className="space-y-2">
+      <Finder onPick={star} placeholder="가고 싶은 곳 검색해서 별표 (예: 강릉 카페)" />
+      {err && <p className="text-sm text-m0">{err}</p>}
+    </div>
+  );
+
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -55,11 +62,13 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
             className={`compact rounded-full px-3 py-1 text-xs ${view[k] ? "bg-ink text-paper" : "bg-ink/10 text-ink/60"}`}>
             {k === "map" ? "지도" : "목록"} {view[k] ? "▴" : "▾"}</button>))}
       </div>
-      <Finder onPick={star} placeholder="가고 싶은 곳 검색해서 별표 (예: 강릉 카페)" />
-      {err && <p className="text-sm text-m0">{err}</p>}
+      {(wishes.length === 0 || !view.map) && search /* 지도가 없을 땐 위에 */}
       {wishes.length > 0 && (
         <div className={`grid grid-cols-[minmax(0,1fr)] gap-3 ${view.map && view.list ? "md:grid-cols-2" : ""}`}>
-          {view.map && <KakaoMap places={wishes} sel={sel} star pinColor={(p) => colorOf(starBy(p), trip.members)} />}
+          {view.map && <div className="space-y-3">
+            <KakaoMap places={wishes} sel={sel} star pinColor={(p) => colorOf(starBy(p), trip.members)} />
+            {search /* 검색창은 지도 바로 아래 */}
+          </div>}
           {view.list && <div><ul className="space-y-2">
             {(more ? wishes : wishes.slice(0, LIST_SHOW)).map((p) => (
               <li key={p.id} className={`rounded-2xl bg-white p-3 text-sm shadow-sm ring-1 ${sel === p.id ? "ring-2 ring-brick" : "ring-ink/5"}`}>
