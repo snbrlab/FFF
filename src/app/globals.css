@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f7f3ee;
+  --color-ink: #33241b;
+  --color-caramel: #b0682f;
+  --font-sans: var(--font-sans-kr), system-ui, sans-serif;
+  /* 멤버 색: 입장 순서대로 */
+  --color-m0: #f26b5b;
+  --color-m1: #f2b134;
+  --color-m2: #2fae8f;
+  --color-m3: #7b6cf0;
+  --color-m4: #e268a8;
+  --color-m5: #4a90e2;
+}
+body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+input, select, textarea { font-size: 16px; min-height: 44px; border: 1px solid #d5dde6; border-radius: 10px; padding: 7px 11px; background: #fff; color: inherit; }
+input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--color-caramel); outline-offset: 1px; }
+button { cursor: pointer; }
+button:disabled { opacity: .35; cursor: default; }
+html { -webkit-text-size-adjust: 100%; }
+body { min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom); }
+button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@media (pointer: coarse) { button { min-height: 44px; min-width: 44px; } }
