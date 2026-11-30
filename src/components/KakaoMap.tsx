@@ -22,7 +22,8 @@ export function loadKakao(): Promise<any> {
 const pin = (n: number, on: boolean, star = false, color = "#d4a24c") => `<div style="background:${star ? color : on ? "#c05f58" : "#3e3b2f"};color:#fff;border-radius:50%;width:${on ? 34 : 26}px;height:${on ? 34 : 26}px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:${on ? 15 : 13}px;border:${star && on ? "3px solid #3e3b2f" : "2px solid #fff"};box-shadow:0 1px 4px #0006">${star ? "★" : n}</div>`;
 
 // sel: 목록에서 누른 장소 id → 그 핀을 크게 + 카라멜색 + 가운데로
-export default function KakaoMap({ places, sel, star = false, pinColor }: { places: Place[]; sel?: string | null; star?: boolean; pinColor?: (p: Place) => string }) {
+// size: 기본은 넓은 화면에서 칸 높이를 꽉 채움(1F 일정). 아래에 다른 게 붙는 곳(가고 싶은 곳)은 높이를 고정해서 넘치지 않게
+export default function KakaoMap({ places, sel, star = false, pinColor, size = "relative h-[40dvh] min-h-56 w-full md:h-full md:min-h-96" }: { places: Place[]; sel?: string | null; star?: boolean; pinColor?: (p: Place) => string; size?: string }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<any>(null);
   const objs = useRef<any[]>([]);
@@ -63,7 +64,7 @@ export default function KakaoMap({ places, sel, star = false, pinColor }: { plac
   }, [sel, ready]);
 
   return (
-    <div className="relative h-[40dvh] min-h-56 w-full md:h-full md:min-h-96">
+    <div className={`relative ${size}`}>
       <div ref={el} className="h-full w-full rounded-2xl bg-ink/10 p-3 text-sm text-ink/55" />
       {!active && <button onClick={() => setActive(true)} className="absolute inset-0 flex items-end justify-center rounded-2xl bg-transparent pb-2 text-xs text-ink/60">탭하면 지도를 움직일 수 있어요</button>}
       {active && <button onClick={() => setActive(false)} className="absolute right-2 top-2 rounded-full bg-white/90 px-3 text-xs shadow md:hidden">지도 잠금</button>}

@@ -68,7 +68,7 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
       {wishes.length > 0 && (
         <div className={`grid grid-cols-[minmax(0,1fr)] gap-3 ${view.map && view.list ? "md:grid-cols-2" : ""}`}>
           {view.map && <div className="space-y-3">
-            <KakaoMap places={wishes} sel={sel} star pinColor={(p) => colorOf(starBy(p), trip.members)} />
+            <KakaoMap places={wishes} sel={sel} star size="h-72 w-full md:h-80" pinColor={(p) => colorOf(starBy(p), trip.members)} />
             {search /* 검색창은 지도 바로 아래 */}
           </div>}
           {view.list && <div><ul className="space-y-2">
