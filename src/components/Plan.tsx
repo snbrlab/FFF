@@ -44,7 +44,7 @@ export default function Plan({ db, trip, places, nick, reload, days }: {
   async function add(h: Hit, idx: number) {
     const { error } = await db.from("places").insert({
       trip_id: trip.id, day, pos: await posFor(list, idx), name: h.place_name,
-      address: h.road_address_name || h.address_name, lat: +h.y, lng: +h.x, kakao_id: h.id, updated_by: nick });
+      address: h.road_address_name || h.address_name, lat: +h.y, lng: +h.x, kakao_id: h.id, created_by: nick, updated_by: nick });
     if (error) return setErr(error.message);
     setErr(""); setPending(null); reload();
   }

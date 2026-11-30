@@ -18,14 +18,15 @@ export function loadKakao(): Promise<any> {
 }
 
 // star: 사랑방 "가고 싶은 곳" 지도는 번호 대신 ★
-const pin = (n: number, on: boolean, star = false) => `<div style="background:${on ? "#c05f58" : star ? "#d4a24c" : "#3e3b2f"};color:#fff;border-radius:50%;width:${on ? 34 : 26}px;height:${on ? 34 : 26}px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:${on ? 15 : 13}px;border:2px solid #fff;box-shadow:0 1px 4px #0006">${star ? "★" : n}</div>`;
+// star 핀은 별표한 입주민 색(color), 고르면 커지고 잉크 테두리. 번호 핀은 고르면 벽돌색
+const pin = (n: number, on: boolean, star = false, color = "#d4a24c") => `<div style="background:${star ? color : on ? "#c05f58" : "#3e3b2f"};color:#fff;border-radius:50%;width:${on ? 34 : 26}px;height:${on ? 34 : 26}px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:${on ? 15 : 13}px;border:${star && on ? "3px solid #3e3b2f" : "2px solid #fff"};box-shadow:0 1px 4px #0006">${star ? "★" : n}</div>`;
 
 // sel: 목록에서 누른 장소 id → 그 핀을 크게 + 카라멜색 + 가운데로
-export default function KakaoMap({ places, sel, star = false }: { places: Place[]; sel?: string | null; star?: boolean }) {
+export default function KakaoMap({ places, sel, star = false, pinColor }: { places: Place[]; sel?: string | null; star?: boolean; pinColor?: (p: Place) => string }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<any>(null);
   const objs = useRef<any[]>([]);
-  const pins = useRef<{ id: string; o: any; pos: any; n: number }[]>([]);
+  const pins = useRef<{ id: string; o: any; pos: any; n: number; color: string }[]>([]);
   // 터치 기기: 평소엔 지도를 잠가 페이지가 스크롤되게, 탭하면 조작 가능
   const [active, setActive] = useState(true);
   const [ready, setReady] = useState(0);
@@ -34,17 +35,17 @@ export default function KakaoMap({ places, sel, star = false }: { places: Place[
 
   // 폴링마다 새 배열이 오므로 좌표가 실제로 바뀔 때만 다시 그린다 (안 그러면 5초마다 지도 범위가 리셋됨)
   const pts = places.filter((p) => p.lat != null && p.lng != null);
-  const sig = JSON.stringify(pts.map((p) => [p.id, p.lat, p.lng]));
+  const sig = JSON.stringify(pts.map((p) => [p.id, p.lat, p.lng, pinColor?.(p) ?? ""]));
   useEffect(() => {
     let dead = false;
-    const list: [string, number, number][] = JSON.parse(sig);
+    const list: [string, number, number, string][] = JSON.parse(sig);
     loadKakao().then((k) => {
       if (dead || !el.current) return;
       map.current ??= new k.maps.Map(el.current, { center: new k.maps.LatLng(37.5665, 126.978), level: 8 });
       objs.current.forEach((o) => o.setMap(null));
-      pins.current = list.map(([id, lat, lng], i) => {
+      pins.current = list.map(([id, lat, lng, color], i) => {
         const pos = new k.maps.LatLng(lat, lng);
-        return { id, pos, n: i + 1, o: new k.maps.CustomOverlay({ map: map.current, position: pos, yAnchor: 1, content: pin(i + 1, false, star) }) };
+        return { id, pos, n: i + 1, color, o: new k.maps.CustomOverlay({ map: map.current, position: pos, yAnchor: 1, content: pin(i + 1, false, star, color || undefined) }) };
       });
       objs.current = pins.current.map((p) => p.o);
       const ll = pins.current.map((p) => p.pos);
@@ -56,7 +57,7 @@ export default function KakaoMap({ places, sel, star = false }: { places: Place[
   }, [sig]);
 
   useEffect(() => {
-    for (const p of pins.current) { p.o.setContent(pin(p.n, p.id === sel, star)); p.o.setZIndex(p.id === sel ? 10 : 1); }
+    for (const p of pins.current) { p.o.setContent(pin(p.n, p.id === sel, star, p.color || undefined)); p.o.setZIndex(p.id === sel ? 10 : 1); }
     const s = pins.current.find((p) => p.id === sel);
     if (s) map.current?.panTo(s.pos);
   }, [sel, ready]);

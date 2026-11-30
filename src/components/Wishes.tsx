@@ -4,12 +4,14 @@
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Place, Trip } from "@/lib/types";
-import { Who } from "@/lib/who";
+import { Who, colorOf } from "@/lib/who";
 import { dayDate } from "@/lib/when";
 import KakaoMap from "./KakaoMap";
 import { Extra, Finder, GAP, type Hit } from "./Plan";
 
 const LIST_SHOW = 5;
+// 별표한 사람 (0007 전 데이터·실패 대비로 마지막 고친 사람)
+const starBy = (p: Place) => p.created_by ?? p.updated_by;
 
 export default function Wishes({ db, trip, places, nick, reload, days }: {
   db: SupabaseClient; trip: Trip; places: Place[]; nick: string; reload: () => void; days: number;
@@ -27,7 +29,7 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
   async function star(h: Hit) {
     if (wishes.some((p) => p.kakao_id === h.id)) return setErr(`'${h.place_name}'은(는) 이미 별표했어요`); // 일정에 있어도 별표는 따로 가능
     done((await db.from("places").insert({ trip_id: trip.id, day: 0, pos: (wishes[0]?.pos ?? 0) + GAP, name: h.place_name,
-      address: h.road_address_name || h.address_name, lat: +h.y, lng: +h.x, kakao_id: h.id, updated_by: nick })).error);
+      address: h.road_address_name || h.address_name, lat: +h.y, lng: +h.x, kakao_id: h.id, created_by: nick, updated_by: nick })).error);
   }
   async function unstar(p: Place) {
     if (!confirm(`'${p.name}' 별표를 뺄까요? (공사 일지에서 원상복구할 수 있어요)`)) return;
@@ -37,7 +39,7 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
     if (places.some((x) => x.day === d && same(x, p))) return setErr(`'${p.name}'은(는) 이미 ${d}일차 일정에 있어요`);
     const last = Math.max(0, ...places.filter((x) => x.day === d).map((x) => x.pos));
     const { lat, lng, name, address, kakao_id, memo } = p; // 별표에 적은 메모도 같이 가져간다
-    done((await db.from("places").insert({ trip_id: trip.id, day: d, pos: last + GAP, name, address, lat, lng, kakao_id, memo, updated_by: nick })).error);
+    done((await db.from("places").insert({ trip_id: trip.id, day: d, pos: last + GAP, name, address, lat, lng, kakao_id, memo, created_by: nick, updated_by: nick })).error);
   }
   // 이 별표 장소가 들어간 일정 일차들
   // 같은 장소 = 카카오 장소 id 가 같을 때 (장소는 모두 카카오 검색으로 넣으므로 id 가 있다. 이름은 동명 지점이 있어 쓰지 않는다)
@@ -57,19 +59,19 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
       {err && <p className="text-sm text-m0">{err}</p>}
       {wishes.length > 0 && (
         <div className={`grid grid-cols-[minmax(0,1fr)] gap-3 ${view.map && view.list ? "md:grid-cols-2" : ""}`}>
-          {view.map && <KakaoMap places={wishes} sel={sel} star />}
+          {view.map && <KakaoMap places={wishes} sel={sel} star pinColor={(p) => colorOf(starBy(p), trip.members)} />}
           {view.list && <div><ul className="space-y-2">
             {(more ? wishes : wishes.slice(0, LIST_SHOW)).map((p) => (
               <li key={p.id} className={`rounded-2xl bg-white p-3 text-sm shadow-sm ring-1 ${sel === p.id ? "ring-2 ring-brick" : "ring-ink/5"}`}>
                 <div className="flex items-start gap-2">
-                  <button onClick={() => unstar(p)} aria-label="별표 빼기" title="별표 빼기" className="compact h-7 w-7 shrink-0 rounded-full text-lg leading-none text-m3 hover:bg-m3/15">★</button>
+                  <button onClick={() => unstar(p)} aria-label="별표 빼기" title="별표 빼기" className="compact h-7 w-7 shrink-0 rounded-full text-lg leading-none hover:bg-ink/5" style={{ color: colorOf(starBy(p), trip.members) }}>★</button>
                   <button onClick={() => setSel(sel === p.id ? null : p.id)} className="compact min-w-0 flex-1 break-words pt-0.5 text-left">
                     <b>{p.name}</b><span className="block text-xs text-ink/55">{p.address}</span></button>
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-9">
                   <Extra kind="memo" value={p.memo} onSave={async (v) => done((await db.from("places").update({ memo: v, updated_by: nick }).eq("id", p.id)).error)} />
                 </div>
-                <p className="mt-1 pl-9 text-xs text-ink/45"><Who name={p.updated_by} members={trip.members} /></p>
+                <p className="mt-1 pl-9 text-xs text-ink/45"><Who name={starBy(p)} members={trip.members} /></p>
                 {/* 일정에 넣기 + 이미 들어간 일차 표시: 한 줄을 통째로 써서 좁은 카드에서도 넘치지 않게 */}
                 <div className="mt-2 flex items-center gap-1.5 pl-9 text-xs">
                   {inDays(p).length > 0 && <span className="shrink-0 whitespace-nowrap rounded-full bg-m2/30 px-2 py-1 text-ink">✓ {inDays(p).join("·")}일차에 있음</span>}
