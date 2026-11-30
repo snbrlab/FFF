@@ -44,7 +44,7 @@ export default function House({ title, subtitle, floors, members, me, top, here,
                   <i className="h-2.5 w-2.5 rounded-full" style={{ background: colorOf(m, members) }} />
                   <span className="text-ink/50">{unitOf(m, members)}호</span>{m}{m === me && <span className="text-xs text-brick">(나)</span>}
                   {here && here(m).open > 0 && <i title={here(m).note} aria-label={here(m).note}
-                    className={`ml-auto h-2 w-2 rounded-full bg-m3 ${here(m).open === 2 ? "shadow-[0_0_6px_2px_#f2c96b]" : "opacity-50"}`} />}</li>))}
+                    className={`ml-auto h-2 w-2 rounded-full bg-[#f2c96b] ${here(m).open === 2 ? "shadow-[0_0_6px_2px_#f2c96b]" : "opacity-40"}`} />}</li>))}
             </ul>
             <div className="mt-4 flex gap-2 text-xs">
               <button onClick={() => setOpenF(floors.map((f) => f.k))} className="flex-1 rounded-lg bg-blush/60 px-2 py-1.5 hover:bg-blush">모두 펴기</button>
@@ -122,9 +122,7 @@ export function Ground({ mat }: { mat?: string }) {
 }
 
 // 호실 문 (3F 입주민, 입장 화면). children 은 문 아래쪽 내용.
-// here: 지금 집에 있으면 문이 활짝(2), 방금 나갔으면 살짝(1) 열리고 안쪽 불빛이 보인다. note 는 문 아래 글씨
-const DOOR_DEG = [0, -16, -46] as const;
-const LIGHT = ["#3e3b2f", "radial-gradient(circle at 70% 55%, #f5e3b8, #c9a35c 75%)", "radial-gradient(circle at 70% 55%, #fff6d8, #f2c96b 55%, #d4a24c)"];
+// here: 지금 집에 있으면(2) 호수 옆 불이 환하게, 방금 나갔으면(1) 희미하게 켜진다
 export function Door({ name, members, me, children, onClick, here }: {
   name: string; members: string[]; me?: string; children?: ReactNode; onClick?: () => void; here?: Here;
 }) {
@@ -132,19 +130,19 @@ export function Door({ name, members, me, children, onClick, here }: {
   const open = here?.open ?? 0;
   return (
     <div className="flex flex-col items-center">
-      {/* 문틀(잉크 테두리) 안쪽 = 방 불빛. 문짝은 왼쪽 경첩으로 돈다 */}
-      <div className="relative w-full rounded-t-[999px] ring-4 ring-ink" style={{ perspective: 700 }}>
-        <div className="absolute inset-0 rounded-t-[999px]" style={{ background: LIGHT[open] }} aria-hidden />
-        <Tag onClick={onClick} className={`relative block w-full rounded-t-[999px] px-2 pb-3 pt-9 text-center shadow-sm transition-transform duration-700 ease-out motion-reduce:transition-none ${onClick ? "hover:-translate-y-0.5" : ""}`}
-          style={{ background: `color-mix(in srgb, ${colorOf(name, members)} 30%, white)`, transform: `rotateY(${DOOR_DEG[open]}deg)`, transformOrigin: "left center" }}>
-          <span className="mx-auto block w-fit rounded bg-ink px-2 py-0.5 text-sm text-brick">{unitOf(name, members)}호</span>
-          <span className="mt-1 block truncate text-lg">{name}{name === me && <span className="ml-1 text-xs text-ink/50">(나)</span>}</span>
-          {children}
-          <i className="absolute right-3 top-[62%] h-2.5 w-2.5 rounded-full bg-ink/70" aria-hidden />
-        </Tag>
-      </div>
+      <Tag onClick={onClick} className={`relative block w-full rounded-t-[999px] px-2 pb-3 pt-9 text-center shadow-sm ring-4 ring-ink ${onClick ? "transition hover:-translate-y-0.5" : ""}`}
+        style={{ background: `color-mix(in srgb, ${colorOf(name, members)} 30%, white)` }}>
+        <span className="mx-auto flex w-fit items-center gap-1.5 rounded bg-ink px-2 py-0.5 text-sm text-brick">
+          {unitOf(name, members)}호
+          {/* 호수 옆 작은 불: 지금 집에 있으면 환하게, 방금 나갔으면 희미하게 */}
+          {open > 0 && <i title={here!.note} aria-label={here!.note}
+            className={`h-2 w-2 rounded-full bg-[#f2c96b] ${open === 2 ? "shadow-[0_0_6px_2px_#f2c96b]" : "opacity-40"}`} />}
+        </span>
+        <span className="mt-1 block truncate text-lg">{name}{name === me && <span className="ml-1 text-xs text-ink/50">(나)</span>}</span>
+        {children}
+        <i className="absolute right-3 top-[62%] h-2.5 w-2.5 rounded-full bg-ink/70" aria-hidden />
+      </Tag>
       <div className="h-1.5 w-[104%] rounded-sm bg-ink" aria-hidden />
-      {here && <span className={`mt-1 h-4 text-[11px] ${open === 2 ? "text-brick" : "text-ink/45"}`}>{here.note}</span>}
     </div>
   );
 }

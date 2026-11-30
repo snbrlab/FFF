@@ -81,7 +81,7 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 | `places` | trip_id, day(**0 = 4F 가고 싶은 곳 ★**, 1~ = n일차), pos(1024 간격), name, address, lat, lng, kakao_id, time, memo, updated_by |
 | `expenses` | trip_id, title, `amount int`(원), paid_by, `split_among text[]`, category, place_id, updated_by |
 | `memos` | trip_id, text, pinned, created_by(포스트잇 색), updated_by (`0002_memos.sql`) |
-| `visits` | (trip_id, member) PK, seen_at(서버 시각). 방을 보는 동안 1분마다 upsert → 3F 호실 문이 2분 안 활짝·10분 안 살짝 열림. 이력 안 남김 (`0005_presence.sql`, `src/lib/presence.ts`) |
+| `visits` | (trip_id, member) PK, seen_at(서버 시각). 방을 보는 동안 1분마다 upsert → 3F 호실 문의 호수 옆 작은 불이 2분 안 환하게·10분 안 희미하게 켜짐. 이력 안 남김 (`0005_presence.sql`, `src/lib/presence.ts`) |
 | `history` | trip_id, at, actor, tbl(places/expenses/memos), row_id, op(INSERT/UPDATE/DELETE), old jsonb, new jsonb |
 
 ### 편집이력: 앱이 아니라 DB가 기록한다
