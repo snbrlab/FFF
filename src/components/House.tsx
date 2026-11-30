@@ -76,6 +76,14 @@ export default function House({ title, subtitle, floors, members, me, top }: {
 export function Roof({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div className="relative">
+      {/* 굴뚝: 지붕 오른쪽 경사 뒤에서 솟는다 (지붕보다 먼저 그려서 아랫부분은 지붕에 가려짐) */}
+      <div className="absolute left-[69%] top-2 w-8" aria-hidden>
+        <div className="mx-auto mb-0.5 flex w-6 justify-between opacity-70">
+          <i className="h-2.5 w-2.5 -translate-y-1 rounded-full bg-ink/15" /><i className="h-3.5 w-3.5 -translate-y-3 rounded-full bg-ink/10" />
+        </div>
+        <div className="h-2.5 w-8 rounded-sm bg-ink" />
+        <div className="mx-auto h-20 w-6" style={{ background: "color-mix(in srgb, var(--color-brick) 70%, black)" }} />
+      </div>
       <div className="relative text-center text-paper" style={{ width: "108%", marginLeft: "-4%", height: 156, background: "var(--color-brick)", clipPath: "polygon(50% 0,100% 100%,0 100%)" }}>
         <div className="absolute inset-x-0 bottom-3 px-[18%]">
           <h1 className="font-title text-6xl leading-none text-white">3F</h1>
