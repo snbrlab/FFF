@@ -33,8 +33,8 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
     done((await db.from("places").insert({ trip_id: trip.id, day: d, pos: last + GAP, name, address, lat, lng, kakao_id, updated_by: nick })).error);
   }
   // 이 별표 장소가 들어간 일정 일차들
-  // 같은 장소 = 카카오 장소 id 가 같거나(검색으로 넣은 경우) 이름이 같을 때
-  const same = (x: Place, p: Place) => (x.kakao_id && x.kakao_id === p.kakao_id) || x.name === p.name;
+  // 같은 장소 = 카카오 장소 id 가 같을 때 (장소는 모두 카카오 검색으로 넣으므로 id 가 있다. 이름은 동명 지점이 있어 쓰지 않는다)
+  const same = (x: Place, p: Place) => !!x.kakao_id && x.kakao_id === p.kakao_id;
   const inDays = (p: Place) => [...new Set(places.filter((x) => x.day >= 1 && same(x, p)).map((x) => x.day))].sort((a, b) => a - b);
 
   return (
