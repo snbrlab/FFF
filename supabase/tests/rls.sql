@@ -1,4 +1,4 @@
--- 로컬 plain Postgres 검증: psql -f ../../boxing_gym/supabase/tests/local_shim.sql 후 0001 적용, 이 파일 실행
+-- 로컬 plain Postgres 검증: psql -f ../../boxing_gym/supabase/tests/local_shim.sql 후 0001, 0002 적용, 이 파일 실행
 \set ON_ERROR_STOP on
 do $$ begin
   if not exists (select 1 from pg_roles where rolname='anon') then create role anon; end if;
@@ -28,10 +28,26 @@ do $$ begin
   assert (select time from places) = '14:00', 'restore failed';
   assert (select updated_by from places) = '지은';
 end $$;
+-- 4F 사랑방(0002): 게시 → 고정 → 철거 → 원상복구
+insert into memos (trip_id, text, created_by, updated_by) select id,'체크인 15시','민수','민수' from t;
+update memos set pinned = true, updated_by = '지은';
+select remove_row('memos',(select id from memos),'철수');
+do $$ begin
+  assert (select count(*) from memos) = 0, 'memo not removed';
+  assert (select count(*) from history where tbl='memos') = 3, 'memo history';
+  assert (select actor from history where tbl='memos' and op='DELETE') = '철수', 'memo delete actor';
+end $$;
+select revert_history((select id from history where tbl='memos' and op='DELETE'),'나');
+do $$ begin
+  assert (select pinned from memos) and (select created_by from memos) = '민수' and (select updated_by from memos) = '나', 'memo restore';
+end $$;
+select revert_history((select min(id) from history where tbl='memos' and op='INSERT'),'나');   -- 게시 되돌리기 = 삭제
+do $$ begin assert (select count(*) from memos) = 0, 'memo insert revert'; end $$;
 -- 다른 방은 안 보임
 select set_config('request.headers', json_build_object('x-trip-id',gen_random_uuid())::text, true);
 do $$ begin
-  assert (select count(*) from places)=0 and (select count(*) from history)=0 and (select count(*) from trips)=0, 'leak';
+  assert (select count(*) from places)=0 and (select count(*) from history)=0 and (select count(*) from trips)=0
+    and (select count(*) from memos)=0, 'leak';
 end $$;
 rollback;
 \echo RLS/HISTORY OK

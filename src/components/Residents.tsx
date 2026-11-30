@@ -1,0 +1,105 @@
+"use client";
+// 3F 입주민: 호실 문(301~304) + 공사 일지(편집이력 한 줄 로그, 원상복구)
+import { useState, type ReactNode } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Hist } from "@/lib/types";
+import { colorOf, unitOf } from "@/lib/who";
+import { when } from "@/lib/when";
+import { Door } from "./House";
+
+export type Kind = "신축" | "보수" | "철거";
+export const KIND: Record<Hist["op"], Kind> = { INSERT: "신축", UPDATE: "보수", DELETE: "철거" };
+const KIND_STYLE: Record<Kind, string> = { 신축: "bg-m2/30 text-ink", 보수: "bg-m1/25 text-ink", 철거: "bg-m0/20 text-m0" };
+
+const LABEL: Record<string, string> = { day: "일차", pos: "순서", name: "이름", time: "시간", memo: "메모", address: "주소",
+  title: "항목", amount: "금액", paid_by: "낸 사람", split_among: "나눈 사람", category: "분류", place_id: "장소", text: "내용" };
+const show = (v: unknown) => (v == null || v === "" ? "없음" : Array.isArray(v) ? v.join(", ") : String(v));
+const cut = (s: unknown, n = 20) => { const t = String(s ?? ""); return t.length > n ? t.slice(0, n) + "…" : t; };
+
+export function describe(h: Hist): string {
+  const r = (h.new ?? h.old)!;
+  if (h.tbl === "expenses" && r.category === "정산") // 송금 기록
+    return `송금 ${r.paid_by} → ${(r.split_among as string[])[0]} ${Number(r.amount).toLocaleString("ko-KR")}원 ${h.op === "DELETE" ? "기록 취소" : h.op === "INSERT" ? "완료" : "수정"}`;
+  if (h.tbl === "places") { // 0일차 = 사랑방 "가고 싶은 곳"
+    const o = h.old?.day as number | undefined, n = h.new?.day as number | undefined;
+    if (h.op === "INSERT" && n === 0) return `★ '${r.name}' 가고 싶은 곳에 별표`;
+    if (h.op === "DELETE" && o === 0) return `★ '${r.name}' 별표 빼기`;
+    if (h.op === "UPDATE" && o === 0 && n! >= 1) return `★ '${r.name}' ${n}일차 일정에 넣기`;
+    if (h.op === "UPDATE" && n === 0 && o! >= 1) return `장소 '${r.name}' 일정에서 빼서 가고 싶은 곳으로`;
+  }
+  const what = h.tbl === "places" ? `장소 '${r.name}'` : h.tbl === "expenses" ? `지출 '${r.title}'` : `사랑방 메모 '${cut(r.text)}'`;
+  if (h.op === "INSERT") return `${what} ${h.tbl === "memos" ? "게시" : "추가"}`;
+  if (h.op === "DELETE") return `${what} 삭제`;
+  const changed = Object.keys(h.new!).filter((k) => JSON.stringify(h.new![k]) !== JSON.stringify(h.old![k]));
+  if (changed.includes("pinned")) return `${what} ${h.new!.pinned ? "고정" : "고정 해제"}`;
+  const diffs = changed.filter((k) => LABEL[k]).map((k) => k === "pos" ? "순서 변경" : `${LABEL[k]} ${show(k === "text" ? cut(h.old![k]) : h.old![k])} → ${show(k === "text" ? cut(h.new![k]) : h.new![k])}`);
+  return `${what} 수정 (${diffs.join(", ")})`;
+}
+
+// 공사 일지 한 줄: ● 14:02  301호 나 [보수] 장소 '…' 시간 수정 (11:30 → 12:00)  원상복구
+export function LogRow({ who, members, kind, text, at, onUndo }: {
+  who: string; members: string[]; kind: Kind; text: string; at: string; onUndo?: () => void;
+}) {
+  return (
+    <li className="flex items-center gap-x-2 py-2 text-sm">
+      <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colorOf(who, members) }} aria-hidden />
+      <span className="min-w-12 shrink-0 whitespace-nowrap text-xs tabular-nums text-ink/40">{at}</span>
+      <span className="min-w-0 flex-1 break-words">
+        <b>{unitOf(who, members)}호 {who}</b>
+        <span className={`mx-1.5 rounded px-1.5 py-0.5 text-xs ${KIND_STYLE[kind]}`}>{kind}</span>
+        {text}
+      </span>
+      {onUndo && <button onClick={onUndo} className="shrink-0 px-1 text-xs text-ink/50 underline">원상복구</button>}
+    </li>
+  );
+}
+
+// 공사 일지 묶음: 제목 줄을 누르면 접고 편다 (기본은 접힘. 길어지면 모바일에서 번잡해서)
+export function LogBook({ count, children }: { count: number; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="mb-2 flex w-full items-center gap-2 text-left">
+        <h2 className="font-title text-lg">공사 일지</h2>
+        <span className="text-xs text-ink/50">{count}건</span>
+        <span className="ml-auto rounded-full bg-blush/70 px-3 py-1 text-xs">{open ? "접기 ▴" : "펼치기 ▾"}</span>
+      </button>
+      {open && <ul className="divide-y divide-ink/10 rounded-2xl bg-white px-3 shadow-sm ring-1 ring-ink/5">
+        {children}
+        {count === 0 && <li className="py-6 text-center text-sm text-ink/40">아직 공사 기록이 없어요</li>}
+      </ul>}
+    </>
+  );
+}
+
+// 호실 문들. 문마다 그 입주민의 신축/보수/철거 횟수
+export function Doors({ members, me, kinds }: { members: string[]; me: string; kinds: { who: string; kind: Kind }[] }) {
+  return (
+    <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 md:grid-cols-4">
+      {members.map((m) => {
+        const n = (k: Kind) => kinds.filter((h) => h.who === m && h.kind === k).length;
+        return <Door key={m} name={m} members={members} me={me}>
+          <span className="mt-1 block text-[11px] leading-tight text-ink/60">신축 {n("신축")} · 보수 {n("보수")} · 철거 {n("철거")}</span>
+        </Door>;
+      })}
+    </div>
+  );
+}
+
+export default function Residents({ db, hist, nick, reload, members }: { db: SupabaseClient; hist: Hist[]; nick: string; reload: () => void; members: string[] }) {
+  async function revert(h: Hist) {
+    if (!confirm(`${unitOf(h.actor, members)}호 ${h.actor}의 [${KIND[h.op]}]을 원상복구할까요?`)) return;
+    const { error } = await db.rpc("revert_history", { p_id: h.id, p_actor: nick });
+    if (error) alert(error.message); else reload();
+  }
+  return (
+    <div className="space-y-5">
+      <Doors members={members} me={nick} kinds={hist.map((h) => ({ who: h.actor, kind: KIND[h.op] }))} />
+      <section>
+        <LogBook count={hist.length}>
+          {hist.map((h) => <LogRow key={h.id} who={h.actor} members={members} kind={KIND[h.op]} text={describe(h)} at={when(h.at)} onUndo={() => revert(h)} />)}
+        </LogBook>
+      </section>
+    </div>
+  );
+}

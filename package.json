@@ -1,5 +1,5 @@
 {
-  "name": "chinchinchin",
+  "name": "fff",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -15,7 +15,6 @@
     "react-dom": "19.1.0"
   },
   "devDependencies": {
-    "@tailwindcss/oxide-linux-x64-gnu": "4.3.3",
     "@tailwindcss/postcss": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
@@ -23,5 +22,8 @@
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5"
+  },
+  "optionalDependencies": {
+    "@tailwindcss/oxide-linux-x64-gnu": "4.3.3"
   }
 }

@@ -1,24 +1,36 @@
 @import "tailwindcss";
 
 @theme {
-  --color-paper: #f7f3ee;
-  --color-ink: #33241b;
-  --color-caramel: #b0682f;
+  --color-paper: #f8eee8;   /* 바탕: blush 를 옅게 */
+  --color-blush: #f1d7c8;   /* 열린 층 머리, 강조 바탕 */
+  --color-ink: #3e3b2f;
+  --color-brick: #c05f58;   /* 포인트 */
   --font-sans: var(--font-sans-kr), system-ui, sans-serif;
+  --font-title: var(--font-title-en), var(--font-sans-kr), sans-serif; /* 제목: 영문·숫자는 Cloudsofa 손글씨, 한글은 이서윤체 */
   /* 멤버 색: 입장 순서대로 */
-  --color-m0: #f26b5b;
-  --color-m1: #f2b134;
-  --color-m2: #2fae8f;
-  --color-m3: #7b6cf0;
-  --color-m4: #e268a8;
-  --color-m5: #4a90e2;
+  --color-m0: #c05f58;
+  --color-m1: #6a7f9c;
+  --color-m2: #9c9a6b;
+  --color-m3: #d4a24c;
+  --color-m4: #a7798f;
+  --color-m5: #5f8f86;
 }
-body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
-input, select, textarea { font-size: 16px; min-height: 44px; border: 1px solid #d5dde6; border-radius: 10px; padding: 7px 11px; background: #fff; color: inherit; }
-input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--color-caramel); outline-offset: 1px; }
-button { cursor: pointer; }
-button:disabled { opacity: .35; cursor: default; }
-html { -webkit-text-size-adjust: 100%; }
-body { min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom); }
-button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-@media (pointer: coarse) { button { min-height: 44px; min-width: 44px; } }
+/* 기본 스타일은 base 레이어에: Tailwind 유틸리티(pr-8, text-right 등)가 덮어쓸 수 있게.
+   (레이어 밖에 두면 padding 이 pr-8 을 이겨서 금액 칸의 "원"과 글자가 겹쳤다) */
+@layer base {
+  body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+  input:not([type=checkbox]):not([type=radio]), select, textarea { min-height: 44px; border: 1px solid #e2cfc3; border-radius: 10px; padding: 7px 11px; background: #fff; color: inherit; }
+  input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--color-brick); outline-offset: 1px; }
+  button { cursor: pointer; }
+  button:disabled { opacity: .35; cursor: default; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom); }
+  button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  @media (pointer: coarse) {
+    button { min-height: 44px; min-width: 44px; }
+    /* 작은 칩·카드 안 아이콘 버튼: 44px 로 부풀면 글자를 가린다. 대신 h-7 이상 + 주변 여백으로 터치 영역 확보 */
+    button.compact { min-height: 28px; min-width: 28px; }
+  }
+}
+/* iOS 는 16px 미만 입력창에 포커스하면 화면을 확대한다 → 레이어 밖에서 항상 강제 */
+input, select, textarea { font-size: 16px; }

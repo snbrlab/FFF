@@ -48,14 +48,14 @@
 | 삭제 | **철거** | 복원으로 |
 | 되돌리기 버튼 | **원상복구** | |
 
-3F의 "관리사무소 공사 일지"에 카드가 아니라 **한 줄짜리 로그**로 쌓인다: `● 14:02  301호 나 [보수] 장소 '초당순두부마을' 시간 수정 (11:30 → 12:00)  원상복구` (앞의 색 동그라미 = 입주민 색).
+3F의 "공사 일지"에 카드가 아니라 **한 줄짜리 로그**로 쌓인다: `● 14:02  301호 나 [보수] 장소 '초당순두부마을' 시간 수정 (11:30 → 12:00)  원상복구` (앞의 색 동그라미 = 입주민 색).
 
 ## 3. 디자인 원칙
 
 - **층 구분이 최우선**: 탭/엘리베이터 방식은 "층이 나뉜 집"처럼 안 보여서 폐기. 집 모양 하나 안에 층을 굵은 바닥 벽으로 나누고, **층 머리를 눌러 층마다 따로 접고 편다**(처음엔 1F만 열림, 여러 층 동시에 열 수 있음. 폰에서는 쓰고 접는 식).
 - **층별 안내도(넓은 화면만)**: 건물 왼쪽 빈 공간에 안내판 — 층 목록(요약 한 줄 + 펼침 표시, 누르면 펴고 스크롤), 입주민 명부, 모두 펴기/접기. **1층 바닥(지면) 높이에 맞춰 아래 정렬**하고 스크롤해도 따라온다. 폰에서는 숨긴다.
-- **색 (커피/에스프레소, 따뜻하게)**: 바탕 우유색 `#F7F3EE` · 잉크 에스프레소 `#33241B` · 포인트 카라멜 `#B0682F`. 멤버색은 산호 `#F26B5B` · 해 `#F2B134` · 민트 `#2FAE8F` · 보라 `#7B6CF0` (6명까지 확장 토큰). 토큰은 `src/app/globals.css`의 `@theme` 한 곳.
-- **폰트**: 이서윤체(흥국생명) 단일. 굵기가 하나라 Bold는 브라우저 합성 → 제목은 굵기 대신 크기로 강조.
+- **색 (빈티지: 벽돌·살구·슬레이트·올리브)**: 바탕 옅은 살구 `#F8EEE8` (+ 열린 층 머리 `blush #F1D7C8`) · 잉크 다크 올리브 `#3E3B2F` · 포인트 벽돌 `brick #C05F58`. 멤버색은 벽돌 `#C05F58` · 슬레이트 `#6A7F9C` · 올리브 `#9C9A6B` · 머스터드 `#D4A24C` (6명까지 확장 토큰). 올리브는 글자색으로 쓰면 대비가 낮아 배지는 색 바탕 + 잉크 글자. 토큰은 `src/app/globals.css`의 `@theme` 한 곳.
+- **폰트**: 본문 이서윤체(흥국생명), 제목(지붕 3F 로고·층 번호·층 이름·섹션 제목)은 `font-title` = Cloudsofa 남김체(Calligraphr 손글씨, 영문·숫자·문장부호 85자만) + 한글은 이서윤체로 글자 단위 대체. 둘 다 굵기가 하나라 Bold는 브라우저 합성 → 제목은 굵기 대신 크기로 강조.
 - **모바일 우선** (폰으로 보는 사람이 대부분):
   - 터치 기기에서 모든 버튼 최소 44px, 입력창 16px 이상(iOS 확대 방지), `100dvh`, safe-area, `theme-color`
   - 열린 층 머리는 스크롤해도 위에 고정(sticky)
@@ -66,7 +66,7 @@
 ## 4. 구현
 
 ### 스택
-Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS) · 카카오맵 JS SDK · Vercel 배포 예정. 나중에 PWA → 필요하면 Capacitor로 앱 포장(재작성 없음).
+Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS) · 카카오맵 JS SDK · Vercel (CLI 배포). 나중에 PWA → 필요하면 Capacitor로 앱 포장(재작성 없음).
 
 ### 접근 제어: 로그인 없이 "방 링크를 아는 사람만"
 - 방 id는 추측 불가능한 `uuid`. 링크 = 열쇠.
@@ -78,9 +78,10 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 | 테이블 | 핵심 컬럼 |
 |---|---|
 | `trips` | name, start_date, end_date, `members text[]` |
-| `places` | trip_id, day, pos, name, address, lat, lng, kakao_id, time, memo, updated_by |
+| `places` | trip_id, day(**0 = 4F 가고 싶은 곳 ★**, 1~ = n일차), pos(1024 간격), name, address, lat, lng, kakao_id, time, memo, updated_by |
 | `expenses` | trip_id, title, `amount int`(원), paid_by, `split_among text[]`, category, place_id, updated_by |
-| `history` | trip_id, at, actor, tbl, row_id, op(INSERT/UPDATE/DELETE), old jsonb, new jsonb |
+| `memos` | trip_id, text, pinned, created_by(포스트잇 색), updated_by (`0002_memos.sql`) |
+| `history` | trip_id, at, actor, tbl(places/expenses/memos), row_id, op(INSERT/UPDATE/DELETE), old jsonb, new jsonb |
 
 ### 편집이력: 앱이 아니라 DB가 기록한다
 - `places`/`expenses`에 `AFTER INSERT/UPDATE/DELETE` 트리거 `log_history()` → 앱 코드가 기록을 빼먹을 수 없다.
@@ -103,12 +104,12 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 ```
 src/app/page.tsx            첫 화면(방 만들기, 최근 방)
 src/app/t/[id]/page.tsx     여행방 (→ components/TripView)
-src/app/demo/page.tsx       ★ 새 디자인(3층 집) 데모. Supabase/카카오 없이 메모리 상태
+src/app/demo/page.tsx       데모. Supabase/카카오 없이 메모리 상태 (House·Doors·LogRow·MemoBoard 는 실제 앱과 공유)
 src/app/globals.css         디자인 토큰(@theme) + 모바일 공통 규칙
-src/app/fonts/              이서윤체 woff2
-src/components/             TripView, Plan(1F), Ledger(2F), History(3F), KakaoMap
+src/app/fonts/              이서윤체·Cloudsofa 공식 원본 ttf (변환 금지)
+src/components/             House(지붕·층·안내도·호실 문 셸), TripView, Plan(1F), Ledger(2F), Residents(3F), Lounge(4F 메모), Wishes(4F 가고 싶은 곳 ★), KakaoMap
 src/lib/                    supabase(헤더 클라이언트), settle(+test), who(멤버 색·호실), types
-supabase/migrations/        0001_init.sql
+supabase/migrations/        0001_init.sql, 0002_memos.sql, 0003_wishlist.sql(places.day ≥ 0)
 supabase/tests/rls.sql      로컬 Postgres 검증(이력·복원·다른 방 차단)
 fonts-src/                  폰트 원본 (git 제외, 라이선스)
 ```
@@ -117,12 +118,10 @@ fonts-src/                  폰트 원본 (git 제외, 라이선스)
 
 | 항목 | 상태 |
 |---|---|
-| 새 디자인(3층 집, 사랑방, 호실, 공사 일지, 모바일) | **`/demo` 에만** 있음 (메모리 상태, 새로고침하면 초기화) |
-| 실제 앱 `/t/[id]` | **구 디자인(탭 3개)**. 새 컨셉으로 이식 필요. 화면 제목도 아직 "친친친" |
-| DB 마이그레이션 | `0001_init.sql` 작성·로컬 검증 완료, **Supabase에는 아직 미적용** |
+| 새 디자인(3층 집, 사랑방, 호실, 공사 일지, 모바일) | 실제 앱 `/t/[id]`·첫 화면·입장(호실 문 고르기)에 이식 완료, `/demo` 와 셸 공유 |
+| DB 마이그레이션 | `0001_init.sql`·`0002_memos.sql` 작성, PGlite(WASM Postgres)로 검증 후 **Supabase에 적용 완료(2026-11-30)**. 실제 프로젝트에서 헤더 RLS(다른 방·헤더 없음 차단, 쓰기 거부)·이력·삭제자 기록·원상복구 확인 |
 | 카카오 JS 키 | 미설정 (`.env.local`) |
-| 사랑방(메모) 테이블 | 미작성 — 아래 로드맵 |
-| 검증 | 정산 `npm test` ✓, 로컬 Postgres RLS/이력/복원 ✓, `next build` ✓. **실제 Supabase 헤더 RLS, 카카오맵 실동작, 실기기 모바일은 미검증** |
+| 검증 | 정산 `npm test` ✓, 로컬 Postgres RLS/이력/복원 ✓, `next build` ✓. **카카오맵 실동작, 실기기 모바일은 미검증** |
 
 ## 6. 실행
 
@@ -131,21 +130,20 @@ cp .env.example .env.local
 #  NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY (publishable 키 가능)
 #  NEXT_PUBLIC_KAKAO_JS_KEY  (developers.kakao.com → 플랫폼 > Web 에 localhost:3000 + 배포 도메인)
 #  ※ service_role / secret 키는 쓰지 않는다. 브라우저에 노출되는 값만 NEXT_PUBLIC_ 에.
-# Supabase SQL Editor 에 supabase/migrations/0001_init.sql 통째로 실행
+# Supabase SQL Editor 에 supabase/migrations/0001_init.sql → 0002_memos.sql 순서로 통째로 실행
 npm run dev          # http://localhost:3000  (/demo 에서 새 디자인)
 npm test             # 정산 로직
 ```
 
 ## 7. 로드맵
 
-1. **새 디자인을 실제 앱으로 이식**: 3층 집 레이아웃, 호실, 공사 일지 용어, 이름 3F 반영
-2. **사랑방(4F)**: `memos`(id, trip_id, text, pinned, updated_by, updated_at) + 이력 트리거, `remove_row`/`revert_history`에 `memos` 분기 추가, `history.tbl`에 포함
-3. Supabase 적용 → 헤더 RLS·이력·원상복구 실연동 검증, 카카오 키 연결
-4. PWA(manifest·아이콘·홈 화면 추가), Vercel 배포(도메인을 카카오에 등록)
-5. 나중에: 해외(외화·환율), 동시 수정 충돌, Realtime broadcast, 영수증 사진, 송금 딥링크, Capacitor 앱
+1. 지도·장소 검색 브라우저 실동작 확인(카카오 키 연결됨), 실기기 모바일 확인
+2. PWA(manifest·아이콘·홈 화면 추가), Vercel 배포(도메인을 카카오에 등록)
+3. 나중에: 해외(외화·환율), 동시 수정 충돌, Realtime broadcast, 영수증 사진, 송금 딥링크, Capacitor 앱
 
 ## 8. 알아둘 함정
 
-- **Node 18**: Tailwind는 `4.3.3` 고정(4.3.5+는 ESM 전용 magic-string 때문에 빌드 실패). `@tailwindcss/oxide-linux-x64-gnu`는 npm optional 의존성 버그로 빠지므로 devDependency로 고정.
-- **폰트 라이선스**: 이서윤체는 "수정 후 재배포 금지". woff2 변환본은 **비공개 저장소일 때만** 커밋. 저장소를 공개하면 제거하고 라이선스 재확인. 제주돌담체는 웹폰트 사용 시 별도 문의 문구가 있어 보류.
+- **Node 18**: Tailwind는 `4.3.3` 고정(4.3.5+는 ESM 전용 magic-string 때문에 빌드 실패). `@tailwindcss/oxide-linux-x64-gnu`는 npm optional 의존성 버그로 빠지므로 **optionalDependencies**로 고정 (devDependency로 두면 Windows/macOS에서 `npm install`이 EBADPLATFORM으로 실패).
+- **폰트 라이선스**: 이서윤체는 웹 임베딩·상업 사용 가능, "임의 수정·개작 후 재배포 금지, 배포되는 형태 그대로 사용" → woff2 변환본을 지우고 **공식 TTF 원본(1.3MB)**을 그대로 쓴다. 저장소가 **공개**라서 폰트 파일(`src/app/fonts/`)은 **git 에서 제외**(.gitignore)하고, 배포는 로컬에서 `vercel deploy --prod` 로 한다(`.vercelignore` 가 `.env*`·`fonts-src` 만 빼고 폰트는 올린다). 그래서 Vercel Git 자동 배포는 쓰지 않는다. 새로 클론하면 폰트 원본을 `src/app/fonts/`에 직접 넣어야 빌드된다. 예전에 커밋된 이서윤체 woff2 는 git 기록에 남아 있다. 제주돌담체는 웹폰트 사용 시 별도 문의 문구가 있어 **앱에서 뺐다**(`fonts-src/`에만 보관, git 제외). 제목 영문은 Cloudsofa 남김체: 상업적 사용·웹 임베딩 가능, **파일 수정·복제·재배포 금지** → woff2로 변환하지 않고 원본 TTF(`src/app/fonts/Cloudsofa_namgim-Regular.ttf`)를 그대로 쓴다. 공개 저장소에 커밋하면 재배포가 되므로 **저장소는 비공개 유지**.
 - 키: `.env*`는 git 제외. secret 키는 앱 코드에 쓰지 않는다.
+- **카카오 JS 키는 맛집지도(lg_yummy_way) 카카오 앱과 공유**: 새 앱에서 카카오맵(OPEN_MAP_AND_LOCAL)을 켜면 유료라서 기존 앱 키를 재사용. 배포 도메인은 그 앱의 플랫폼 > Web 에 추가해야 한다. REST API 키를 넣으면 SDK가 401(`appKeyType is REST_API_KEY`).

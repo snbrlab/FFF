@@ -1,49 +1,70 @@
 "use client";
+// 1F 일정: 날짜별 장소 목록 + 카카오맵. 폰에서는 지도가 위, 장소 이름을 누르면 지도 핀 강조.
 import { Who } from "@/lib/who";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Place, Trip } from "@/lib/types";
 import KakaoMap, { loadKakao } from "./KakaoMap";
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-type Hit = { id: string; place_name: string; address_name: string; road_address_name: string; x: string; y: string };
+export type Hit = { id: string; place_name: string; address_name: string; road_address_name: string; x: string; y: string };
 
 const kakaoLink = (p: Place) => `https://map.kakao.com/link/to/${encodeURIComponent(p.name)},${p.lat},${p.lng}`;
+export const GAP = 1024;
+// 정렬된 list 의 idx 번째 자리에 들어갈 pos. 앞뒤 사이에 틈이 없으면 null
+function posAt(list: Place[], idx: number): number | null {
+  const prev = list[idx - 1]?.pos, next = list[idx]?.pos;
+  if (prev == null && next == null) return GAP;
+  if (prev == null) return next! - GAP;
+  if (next == null) return prev + GAP;
+  return next - prev >= 2 ? Math.floor((prev + next) / 2) : null;
+}
+const card = "rounded-2xl bg-white p-3 shadow-sm ring-1 ring-ink/5";
 
 export default function Plan({ db, trip, places, nick, reload, days }: {
   db: SupabaseClient; trip: Trip; places: Place[]; nick: string; reload: () => void; days: number;
 }) {
   const [day, setDay] = useState(1);
-  const [q, setQ] = useState("");
-  const [hits, setHits] = useState<Hit[]>([]);
+  const [sel, setSel] = useState<string | null>(null);
+  const [pending, setPending] = useState<Hit | null>(null); // 검색에서 고른 장소. 넣을 자리를 고르는 중
   const [err, setErr] = useState("");
   const list = places.filter((p) => p.day === day).sort((a, b) => a.pos - b.pos);
 
-  async function search() {
-    if (!q.trim()) return;
-    try {
-      const k = await loadKakao();
-      new k.maps.services.Places().keywordSearch(q, (r: Hit[], status: string) =>
-        setHits(status === k.maps.services.Status.OK ? r : []));
-    } catch (e) { setErr((e as Error).message); }
+  // 순서 번호 사이에 틈을 둬서, 끼워 넣기·이동이 장소 하나만 고치면 되게 (공사 일지 한 줄)
+  async function posFor(others: Place[], idx: number) {
+    let pos = posAt(others, idx);
+    if (pos == null) { // 틈이 다 찼으면 한 번 다시 벌린다
+      others = others.map((p, i) => ({ ...p, pos: (i + 1) * GAP }));
+      await Promise.all(others.map((p) => db.from("places").update({ pos: p.pos, updated_by: nick }).eq("id", p.id)));
+      pos = posAt(others, idx)!;
+    }
+    return pos;
   }
-  async function add(h: Hit) {
+  // 고르면: 목록이 비었으면 바로 넣고, 아니면 "어디에 넣을까요?" 자리 고르기
+  const pick = (h: Hit) => (list.length ? setPending(h) : add(h, 0));
+  async function add(h: Hit, idx: number) {
     const { error } = await db.from("places").insert({
-      trip_id: trip.id, day, pos: (list.at(-1)?.pos ?? -1) + 1, name: h.place_name,
+      trip_id: trip.id, day, pos: await posFor(list, idx), name: h.place_name,
       address: h.road_address_name || h.address_name, lat: +h.y, lng: +h.x, kakao_id: h.id, updated_by: nick });
     if (error) return setErr(error.message);
-    setHits([]); setQ(""); reload();
+    setErr(""); setPending(null); reload();
   }
   async function patch(p: Place, v: Partial<Place>) {
     const { error } = await db.from("places").update({ ...v, updated_by: nick }).eq("id", p.id);
     if (error) setErr(error.message); else reload();
   }
   async function move(i: number, d: -1 | 1) {
-    const a = list[i], b = list[i + d]; if (!b) return;
-    await patch(a, { pos: b.pos }); await patch(b, { pos: a.pos }); // 둘 다 이력에 남는다
+    if (!list[i + d]) return;
+    patch(list[i], { pos: await posFor(list.filter((_, j) => j !== i), i + d) });
+  }
+  // 시간 적힌 장소를 시간순으로 (시간 없는 장소는 원래 순서대로 뒤에)
+  const byTime = [...list].sort((a, b) => (a.time ?? "99") < (b.time ?? "99") ? -1 : (a.time ?? "99") > (b.time ?? "99") ? 1 : a.pos - b.pos);
+  const outOfOrder = list.filter((p) => p.time).length >= 2 && byTime.some((p, i) => p.id !== list[i].id);
+  async function sortByTime() {
+    await Promise.all(byTime.map((p, i) => (i + 1) * GAP !== p.pos && db.from("places").update({ pos: (i + 1) * GAP, updated_by: nick }).eq("id", p.id)));
+    reload();
   }
   async function del(p: Place) {
-    if (!confirm(`'${p.name}' 삭제? (이력에서 되돌릴 수 있어요)`)) return;
+    if (!confirm(`'${p.name}'을(를) 철거할까요? (공사 일지에서 원상복구할 수 있어요)`)) return;
     const { error } = await db.rpc("remove_row", { p_tbl: "places", p_id: p.id, p_actor: nick });
     if (error) setErr(error.message); else reload();
   }
@@ -53,49 +74,120 @@ export default function Plan({ db, trip, places, nick, reload, days }: {
       <div className="space-y-3">
         <div className="flex gap-1 overflow-x-auto">
           {Array.from({ length: days }, (_, i) => i + 1).map((d) => (
-            <button key={d} onClick={() => setDay(d)}
-              className={`rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap ${d === day ? "bg-ink text-white" : "bg-ink/10"}`}>{d}일차</button>
+            <button key={d} onClick={() => { setDay(d); setSel(null); setPending(null); }}
+              className={`whitespace-nowrap rounded-full px-4 py-1.5 text-sm ${d === day ? "bg-ink text-paper" : "bg-ink/10"}`}>{d}일차</button>
           ))}
         </div>
-        <div className="flex gap-2">
-          <input className="min-w-0 flex-1" placeholder="장소 검색 (예: 성수 카페)" value={q}
-            onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && search()} />
-          <button onClick={search} className="rounded-lg bg-ink px-3 text-white">검색</button>
-        </div>
-        {err && <p className="text-sm text-red-600">{err}</p>}
-        {hits.length > 0 && (
-          <ul className="max-h-56 overflow-y-auto rounded-xl bg-white shadow-sm ring-1 ring-ink/5">
-            {hits.map((h) => (
-              <li key={h.id}><button onClick={() => add(h)} className="w-full border-b px-3 py-2 text-left text-sm hover:bg-caramel/10">
-                <b>{h.place_name}</b> <span className="text-ink/55">{h.road_address_name || h.address_name}</span></button></li>
-            ))}
-          </ul>
-        )}
+        {pending ? (
+          <div className="flex items-center gap-2 rounded-xl bg-blush p-2.5 text-sm">
+            <span className="min-w-0 flex-1"><b>{pending.place_name}</b><span className="block text-xs text-ink/60">넣을 자리를 아래에서 골라 주세요</span></span>
+            <button onClick={() => add(pending, list.length)} className="shrink-0 rounded-full bg-ink px-3 py-1 text-xs text-paper">맨 끝에</button>
+            <button onClick={() => setPending(null)} className="shrink-0 px-1 text-xs text-ink/60 underline">취소</button>
+          </div>
+        ) : <Finder onPick={pick} />}
+        {err && <p className="text-sm text-m0">{err}</p>}
+        {outOfOrder && <button onClick={sortByTime} className="w-full rounded-xl bg-blush/70 py-2 text-sm">🕒 시간순으로 정렬하기</button>}
         <ol className="space-y-2">
-          {list.map((p, i) => (
-            <li key={p.id} className="rounded-2xl bg-white shadow-sm ring-1 ring-ink/5 p-3">
-              <div className="flex items-center gap-2">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-bold text-white">{i + 1}</span>
-                <b className="flex-1">{p.name}</b>
-                <button onClick={() => move(i, -1)} disabled={i === 0} aria-label="위로">↑</button>
-                <button onClick={() => move(i, 1)} disabled={i === list.length - 1} aria-label="아래로">↓</button>
-                <button onClick={() => del(p)} className="text-red-600" aria-label="삭제">✕</button>
+          {list.map((p, i) => (<Fragment key={p.id}>
+            {pending && <Gap onClick={() => add(pending, i)} />}
+            <li className={`${card} flex gap-2 ${sel === p.id ? "ring-2 ring-brick" : ""}`}>
+              {/* 왼쪽 세로 줄: 번호 + 위/아래 (이름 줄을 가리지 않게) */}
+              <div className="flex w-7 shrink-0 flex-col items-center gap-0.5">
+                <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs text-white ${sel === p.id ? "bg-brick" : "bg-ink"}`}>{i + 1}</span>
+                {list.length > 1 && <>
+                  <button onClick={() => move(i, -1)} disabled={i === 0} aria-label="위로" className="compact h-7 w-7 rounded-full text-sm text-ink/50 hover:bg-ink/5">↑</button>
+                  <button onClick={() => move(i, 1)} disabled={i === list.length - 1} aria-label="아래로" className="compact h-7 w-7 rounded-full text-sm text-ink/50 hover:bg-ink/5">↓</button>
+                </>}
               </div>
-              <p className="ml-8 text-xs text-ink/55">{p.address}</p>
-              <div className="ml-8 mt-2 flex gap-2">
-                <input type="time" className="w-36 shrink-0" defaultValue={p.time ?? ""} onBlur={(e) => e.target.value !== (p.time ?? "") && patch(p, { time: e.target.value || null })} />
-                <input className="flex-1" placeholder="메모" defaultValue={p.memo ?? ""} onBlur={(e) => e.target.value !== (p.memo ?? "") && patch(p, { memo: e.target.value || null })} />
-              </div>
-              <div className="ml-8 mt-1 flex justify-between text-xs text-ink/40">
-                <span><Who name={p.updated_by} members={trip.members} /> · {new Date(p.updated_at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
-                {p.lat != null && <a href={kakaoLink(p)} target="_blank" className="text-caramel underline">카카오맵 길찾기</a>}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start gap-1">
+                  <button onClick={() => setSel(sel === p.id ? null : p.id)} className="compact min-w-0 flex-1 break-words pt-0.5 text-left"><b>{p.name}</b></button>
+                  <button onClick={() => del(p)} className="compact -mr-1 -mt-0.5 h-7 w-7 shrink-0 rounded-full text-m0/70 hover:bg-m0/10" aria-label="철거">✕</button>
+                </div>
+                <p className="text-xs text-ink/55">{p.address}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <Extra kind="time" value={p.time} onSave={(v) => patch(p, { time: v })} />
+                  <Extra kind="memo" value={p.memo} onSave={(v) => patch(p, { memo: v })} />
+                </div>
+                <div className="mt-1.5 flex justify-between gap-2 text-xs text-ink/40">
+                  <span>마지막 공사 <Who name={p.updated_by} members={trip.members} unit /></span>
+                  {p.lat != null && <a href={kakaoLink(p)} target="_blank" rel="noreferrer" className="shrink-0 text-brick underline">카카오맵 길찾기</a>}
+                </div>
               </div>
             </li>
-          ))}
+          </Fragment>))}
+          {pending && list.length > 0 && <Gap onClick={() => add(pending, list.length)} />}
           {list.length === 0 && <p className="py-6 text-center text-sm text-ink/40">{day}일차에 갈 곳을 검색해서 추가하세요</p>}
         </ol>
       </div>
-      <KakaoMap places={list} />
+      <div className="order-first md:order-none"><KakaoMap places={list} sel={sel} /></div>
     </div>
+  );
+}
+
+// 시간·메모: 비어 있으면 "+ 시간" 버튼만, 누르면 입력창. 값이 있으면 칩으로 보이고 누르면 고친다.
+function Extra({ kind, value, onSave }: { kind: "time" | "memo"; value: string | null; onSave: (v: string | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const label = kind === "time" ? "시간" : "메모";
+  if (open) {
+    const done = (v: string) => { setOpen(false); if (v.trim() !== (value ?? "")) onSave(v.trim() || null); };
+    return (
+      <input autoFocus type={kind === "time" ? "time" : "text"} placeholder={label} defaultValue={value ?? ""}
+        className={kind === "time" ? "w-36" : "min-w-0 flex-1 basis-40"}
+        onBlur={(e) => done(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setOpen(false); }} />
+    );
+  }
+  if (!value) return (
+    <button onClick={() => setOpen(true)} className="compact rounded-full border border-dashed border-ink/25 px-2.5 py-1 text-xs text-ink/45 hover:text-ink">+ {label}</button>
+  );
+  return (
+    <button onClick={() => setOpen(true)} aria-label={`${label} 고치기`}
+      className={`compact rounded-full px-2.5 py-1 text-left text-sm ${kind === "time" ? "bg-ink text-paper tabular-nums" : "min-w-0 max-w-full break-words bg-blush/70 text-ink"}`}>
+      {kind === "time" ? "🕒 " : ""}{value}
+    </button>
+  );
+}
+
+// 장소 검색 (카카오). 결과를 누르면 onPick
+export function Finder({ onPick, onClose, autoFocus, placeholder = "장소 검색 (예: 강릉 순두부)" }: { onPick: (h: Hit) => void; onClose?: () => void; autoFocus?: boolean; placeholder?: string }) {
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<Hit[] | null>(null);
+  const [err, setErr] = useState("");
+  async function search() {
+    if (!q.trim()) return;
+    try {
+      const k = await loadKakao();
+      new k.maps.services.Places().keywordSearch(q, (r: Hit[], status: string) => setHits(status === k.maps.services.Status.OK ? r : []));
+    } catch (e) { setErr((e as Error).message); }
+  }
+  return (
+    <div className="space-y-2">
+      <div className="flex gap-2">
+        <input autoFocus={autoFocus} className="min-w-0 flex-1" placeholder={placeholder} value={q}
+          onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") search(); if (e.key === "Escape") onClose?.(); }} />
+        <button onClick={search} className="rounded-lg bg-ink px-3 text-white">검색</button>
+        {onClose && <button onClick={onClose} className="rounded-lg bg-ink/10 px-3" aria-label="닫기">✕</button>}
+      </div>
+      {err && <p className="text-sm text-m0">{err}</p>}
+      {hits && (
+        <ul className="max-h-56 overflow-y-auto rounded-xl bg-white shadow-sm ring-1 ring-ink/5">
+          {hits.map((h) => (
+            <li key={h.id}><button onClick={() => { onPick(h); setHits(null); setQ(""); }} className="w-full border-b border-ink/5 px-3 py-2 text-left text-sm hover:bg-brick/10">
+              <b>{h.place_name}</b> <span className="text-ink/55">{h.road_address_name || h.address_name}</span></button></li>
+          ))}
+          {hits.length === 0 && <li className="px-3 py-2 text-sm text-ink/40">검색 결과가 없어요</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// 넣을 자리 고르기 중에만 카드 사이에 나타나는 자리
+function Gap({ onClick }: { onClick: () => void }) {
+  return (
+    <li>
+      <button onClick={onClick} className="w-full rounded-xl border-2 border-dashed border-brick/50 bg-brick/5 py-2 text-sm text-brick hover:bg-brick/10">↓ 여기에 넣기</button>
+    </li>
   );
 }

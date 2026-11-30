@@ -1,0 +1,69 @@
+"use client";
+// 4F 사랑방 "가고 싶은 곳": 검색해서 ★ 스크랩 → 지도에 별표. 일정과는 별개 목록이라 일정에 넣어도 별표는 남는다.
+// 저장은 places 의 day = 0 (0003_wishlist.sql). 일정에 넣기 = 같은 장소를 n일차에 복사.
+import { useState } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Place, Trip } from "@/lib/types";
+import { Who } from "@/lib/who";
+import { dayDate } from "@/lib/when";
+import KakaoMap from "./KakaoMap";
+import { Finder, GAP, type Hit } from "./Plan";
+
+export default function Wishes({ db, trip, places, nick, reload, days }: {
+  db: SupabaseClient; trip: Trip; places: Place[]; nick: string; reload: () => void; days: number;
+}) {
+  const [sel, setSel] = useState<string | null>(null);
+  const [err, setErr] = useState("");
+  const wishes = places.filter((p) => p.day === 0).sort((a, b) => b.pos - a.pos); // 최근 스크랩이 위
+  const done = (error: { message: string } | null) => { setErr(error?.message ?? ""); if (!error) reload(); };
+
+  async function star(h: Hit) {
+    if (wishes.some((p) => p.kakao_id === h.id)) return setErr(`'${h.place_name}'은(는) 이미 별표했어요`); // 일정에 있어도 별표는 따로 가능
+    done((await db.from("places").insert({ trip_id: trip.id, day: 0, pos: (wishes[0]?.pos ?? 0) + GAP, name: h.place_name,
+      address: h.road_address_name || h.address_name, lat: +h.y, lng: +h.x, kakao_id: h.id, updated_by: nick })).error);
+  }
+  async function unstar(p: Place) {
+    if (!confirm(`'${p.name}' 별표를 뺄까요? (공사 일지에서 원상복구할 수 있어요)`)) return;
+    done((await db.rpc("remove_row", { p_tbl: "places", p_id: p.id, p_actor: nick })).error);
+  }
+  async function toDay(p: Place, d: number) { // 그날 일정 맨 끝에 복사 (별표는 그대로)
+    if (places.some((x) => x.day === d && x.kakao_id && x.kakao_id === p.kakao_id)) return setErr(`'${p.name}'은(는) 이미 ${d}일차 일정에 있어요`);
+    const last = Math.max(0, ...places.filter((x) => x.day === d).map((x) => x.pos));
+    const { lat, lng, name, address, kakao_id } = p;
+    done((await db.from("places").insert({ trip_id: trip.id, day: d, pos: last + GAP, name, address, lat, lng, kakao_id, updated_by: nick })).error);
+  }
+  // 이 별표 장소가 들어간 일정 일차들
+  const inDays = (p: Place) => places.filter((x) => x.day >= 1 && x.kakao_id && x.kakao_id === p.kakao_id).map((x) => x.day).sort((a, b) => a - b);
+
+  return (
+    <section className="space-y-3">
+      <h2 className="flex items-baseline gap-2"><span className="font-title text-lg">★ 가고 싶은 곳</span><span className="text-xs text-ink/50">{wishes.length}곳 · 별표해 두고 같이 골라요</span></h2>
+      <Finder onPick={star} placeholder="가고 싶은 곳 검색해서 별표 (예: 강릉 카페)" />
+      {err && <p className="text-sm text-m0">{err}</p>}
+      {wishes.length > 0 && (
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
+          <KakaoMap places={wishes} sel={sel} star />
+          <ul className="space-y-2">
+            {wishes.map((p) => (
+              <li key={p.id} className={`rounded-2xl bg-white p-3 text-sm shadow-sm ring-1 ${sel === p.id ? "ring-2 ring-brick" : "ring-ink/5"}`}>
+                <div className="flex items-start gap-2">
+                  <button onClick={() => unstar(p)} aria-label="별표 빼기" title="별표 빼기" className="compact h-7 w-7 shrink-0 rounded-full text-lg leading-none text-m3 hover:bg-m3/15">★</button>
+                  <button onClick={() => setSel(sel === p.id ? null : p.id)} className="compact min-w-0 flex-1 break-words pt-0.5 text-left">
+                    <b>{p.name}</b><span className="block text-xs text-ink/55">{p.address}</span></button>
+                </div>
+                <div className="mt-1.5 flex items-center justify-between gap-2 pl-9 text-xs text-ink/45">
+                  <span className="min-w-0"><Who name={p.updated_by} members={trip.members} unit />
+                    {inDays(p).length > 0 && <span className="ml-1.5 rounded-full bg-m2/30 px-2 py-0.5 text-ink">✓ {inDays(p).join("·")}일차 일정</span>}</span>
+                  <select aria-label="일정에 넣기" className="!min-h-0 rounded-full !py-1 text-xs" value=""
+                    onChange={(e) => e.target.value && toDay(p, Number(e.target.value))}>
+                    <option value="">일정에 넣기 ▾</option>
+                    {Array.from({ length: days }, (_, i) => i + 1).map((d) => <option key={d} value={d}>{d}일차 · {dayDate(trip, d)}</option>)}
+                  </select>
+                </div>
+              </li>))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}

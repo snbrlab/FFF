@@ -19,4 +19,9 @@ assert.ok(t.length <= 3);
 const after = balances(ex, M);
 for (const x of t) { after[x.from] += x.amount; after[x.to] -= x.amount; }
 assert.ok(Object.values(after).every((v) => v === 0));
+// 송금 기록(보낸 사람 paid_by, 받은 사람 split_among=[받은 사람])을 넣으면 남은 송금이 0
+const done = [...ex, ...t.map((x) => ({ amount: x.amount, paid_by: x.from, split_among: [x.to] }))];
+assert.equal(settle(done, M).length, 0);
+// 일부만 보내면 나머지만 남는다
+assert.equal(settle([...ex, { amount: t[0].amount, paid_by: t[0].from, split_among: [t[0].to] }], M).length, t.length - 1);
 console.log("settle OK", t);

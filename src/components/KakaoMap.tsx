@@ -11,43 +11,60 @@ export function loadKakao(): Promise<any> {
     const s = document.createElement("script");
     s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${process.env.NEXT_PUBLIC_KAKAO_JS_KEY}&libraries=services&autoload=false`;
     s.onload = () => window.kakao.maps.load(() => resolve(window.kakao));
-    s.onerror = () => reject(new Error("카카오맵 SDK 로드 실패 (JS 키/도메인 등록 확인)"));
+    s.onerror = () => { sdk = null; reject(new Error("카카오맵 SDK 로드 실패 (JS 키/도메인 등록 확인)")); };
     document.head.appendChild(s);
   });
   return sdk;
 }
 
-export default function KakaoMap({ places }: { places: Place[] }) {
+// star: 사랑방 "가고 싶은 곳" 지도는 번호 대신 ★
+const pin = (n: number, on: boolean, star = false) => `<div style="background:${on ? "#c05f58" : star ? "#d4a24c" : "#3e3b2f"};color:#fff;border-radius:50%;width:${on ? 34 : 26}px;height:${on ? 34 : 26}px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:${on ? 15 : 13}px;border:2px solid #fff;box-shadow:0 1px 4px #0006">${star ? "★" : n}</div>`;
+
+// sel: 목록에서 누른 장소 id → 그 핀을 크게 + 카라멜색 + 가운데로
+export default function KakaoMap({ places, sel, star = false }: { places: Place[]; sel?: string | null; star?: boolean }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<any>(null);
   const objs = useRef<any[]>([]);
+  const pins = useRef<{ id: string; o: any; pos: any; n: number }[]>([]);
   // 터치 기기: 평소엔 지도를 잠가 페이지가 스크롤되게, 탭하면 조작 가능
   const [active, setActive] = useState(true);
+  const [ready, setReady] = useState(0);
   useEffect(() => setActive(!matchMedia("(pointer: coarse)").matches), []);
-  useEffect(() => { map.current?.setDraggable(active); map.current?.setZoomable(active); }, [active]);
+  useEffect(() => { map.current?.setDraggable(active); map.current?.setZoomable(active); }, [active, ready]);
 
+  // 폴링마다 새 배열이 오므로 좌표가 실제로 바뀔 때만 다시 그린다 (안 그러면 5초마다 지도 범위가 리셋됨)
+  const pts = places.filter((p) => p.lat != null && p.lng != null);
+  const sig = JSON.stringify(pts.map((p) => [p.id, p.lat, p.lng]));
   useEffect(() => {
     let dead = false;
+    const list: [string, number, number][] = JSON.parse(sig);
     loadKakao().then((k) => {
       if (dead || !el.current) return;
       map.current ??= new k.maps.Map(el.current, { center: new k.maps.LatLng(37.5665, 126.978), level: 8 });
       objs.current.forEach((o) => o.setMap(null));
-      const pts = places.filter((p) => p.lat != null && p.lng != null);
-      const ll = pts.map((p) => new k.maps.LatLng(p.lat, p.lng));
-      objs.current = ll.map((pos, i) => new k.maps.CustomOverlay({
-        map: map.current, position: pos, yAnchor: 1,
-        content: `<div style="background:#33241b;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;border:2px solid #fff;box-shadow:0 1px 4px #0006">${i + 1}</div>`,
-      }));
-      if (ll.length > 1) objs.current.push(new k.maps.Polyline({ map: map.current, path: ll, strokeWeight: 3, strokeColor: "#b0682f", strokeOpacity: 0.7 }));
+      pins.current = list.map(([id, lat, lng], i) => {
+        const pos = new k.maps.LatLng(lat, lng);
+        return { id, pos, n: i + 1, o: new k.maps.CustomOverlay({ map: map.current, position: pos, yAnchor: 1, content: pin(i + 1, false, star) }) };
+      });
+      objs.current = pins.current.map((p) => p.o);
+      const ll = pins.current.map((p) => p.pos);
+      if (ll.length > 1 && !star) objs.current.push(new k.maps.Polyline({ map: map.current, path: ll, strokeWeight: 3, strokeColor: "#c05f58", strokeOpacity: 0.7 }));
       if (ll.length) { const b = new k.maps.LatLngBounds(); ll.forEach((p) => b.extend(p)); map.current.setBounds(b); }
+      setReady((r) => r + 1);
     }).catch((e) => { if (el.current) el.current.textContent = String(e.message); });
     return () => { dead = true; };
-  }, [places]);
+  }, [sig]);
+
+  useEffect(() => {
+    for (const p of pins.current) { p.o.setContent(pin(p.n, p.id === sel, star)); p.o.setZIndex(p.id === sel ? 10 : 1); }
+    const s = pins.current.find((p) => p.id === sel);
+    if (s) map.current?.panTo(s.pos);
+  }, [sel, ready]);
 
   return (
     <div className="relative h-[40dvh] min-h-56 w-full md:h-full md:min-h-96">
       <div ref={el} className="h-full w-full rounded-2xl bg-ink/10 p-3 text-sm text-ink/55" />
-      {!active && <button onClick={() => setActive(true)} className="absolute inset-0 rounded-2xl bg-transparent text-xs text-ink/60 [align-items:flex-end] flex justify-center pb-2">탭하면 지도를 움직일 수 있어요</button>}
+      {!active && <button onClick={() => setActive(true)} className="absolute inset-0 flex items-end justify-center rounded-2xl bg-transparent pb-2 text-xs text-ink/60">탭하면 지도를 움직일 수 있어요</button>}
       {active && <button onClick={() => setActive(false)} className="absolute right-2 top-2 rounded-full bg-white/90 px-3 text-xs shadow md:hidden">지도 잠금</button>}
     </div>
   );

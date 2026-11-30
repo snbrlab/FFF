@@ -1,74 +1,105 @@
 "use client";
-import { Who, colorOf } from "@/lib/who";
+// 여행방 = 3층 집. 1F 일정 · 2F 가계부 · 3F 입주민(공사 일지) · 4F 사랑방
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { tripClient } from "@/lib/supabase";
-import type { Expense, Hist, Place, Trip } from "@/lib/types";
+import type { Expense, Hist, Memo, Place, Trip } from "@/lib/types";
+import { unitOf } from "@/lib/who";
+import { md, tripDays } from "@/lib/when";
+import House, { Door, Ground, Roof, type FloorDef } from "./House";
 import Plan from "./Plan";
-import Ledger from "./Ledger";
-import History from "./History";
+import Ledger, { SETTLE } from "./Ledger";
+import { settle } from "@/lib/settle";
+import Residents from "./Residents";
+import Lounge from "./Lounge";
+import Wishes from "./Wishes";
 
-const TABS = ["일정", "가계부", "편집이력"] as const;
+const won = (n: number) => n.toLocaleString("ko-KR") + "원";
 
 export default function TripView({ id }: { id: string }) {
   const db = useMemo(() => tripClient(id), [id]);
   const [trip, setTrip] = useState<Trip | null | undefined>(undefined);
   const [places, setPlaces] = useState<Place[]>([]);
   const [exps, setExps] = useState<Expense[]>([]);
+  const [memos, setMemos] = useState<Memo[]>([]);
   const [hist, setHist] = useState<Hist[]>([]);
   const [nick, setNick] = useState("");
-  const [tab, setTab] = useState<(typeof TABS)[number]>("일정");
+  const [copied, setCopied] = useState(false);
 
   const key = `cc:nick:${id}`;
   useEffect(() => { try { setNick(localStorage.getItem(key) ?? ""); } catch {} }, [key]);
 
   const load = useCallback(async () => {
-    const [t, p, e, h] = await Promise.all([
+    const [t, p, e, m, h] = await Promise.all([
       db.from("trips").select("*").maybeSingle(),
       db.from("places").select("*"),
       db.from("expenses").select("*").order("updated_at", { ascending: false }),
+      db.from("memos").select("*").order("created_at", { ascending: false }),
       db.from("history").select("*").order("id", { ascending: false }).limit(200),
     ]);
+    if (t.error) return; // 네트워크 오류 등: 화면을 비우지 않고 다음 폴링에 다시
     setTrip(t.data as Trip | null);
-    setPlaces((p.data ?? []) as Place[]); setExps((e.data ?? []) as Expense[]); setHist((h.data ?? []) as Hist[]);
+    setPlaces((p.data ?? []) as Place[]); setExps((e.data ?? []) as Expense[]);
+    setMemos((m.data ?? []) as Memo[]); setHist((h.data ?? []) as Hist[]);
     if (t.data) try {
       const seen = JSON.parse(localStorage.getItem("cc:trips") ?? "[]").filter((x: { id: string }) => x.id !== id);
       localStorage.setItem("cc:trips", JSON.stringify([{ id, name: (t.data as Trip).name }, ...seen].slice(0, 20)));
     } catch {}
   }, [db, id]);
 
-  // ponytail: 5초 폴링. 4명이면 충분, 느리면 Supabase Realtime(broadcast)으로
+  // 5초 폴링. 4명이면 충분, 느리면 Supabase Realtime(broadcast)으로
   useEffect(() => { load(); const i = setInterval(() => !document.hidden && load(), 5000); return () => clearInterval(i); }, [load]);
 
   if (trip === undefined) return <p className="p-6 text-ink/55">불러오는 중…</p>;
-  if (trip === null) return <p className="p-6">없는 여행이에요. 링크를 다시 확인해 주세요.</p>;
+  if (trip === null) return <p className="p-6">없는 집이에요. 링크를 다시 확인해 주세요.</p>;
 
-  if (!nick || !trip.members.includes(nick)) return (
-    <div className="mx-auto max-w-sm p-6 text-center">
-      <h1 className="mb-1 text-3xl">{trip.name}</h1>
-      <p className="mb-4 text-sm text-ink/55">누구세요? 수정 이력에 이름이 남아요</p>
-      <div className="grid grid-cols-2 gap-2">
-        {trip.members.map((m) => <button key={m} style={{ background: colorOf(m, trip.members) }} className="rounded-2xl py-4 text-lg font-bold text-white shadow-sm"
-          onClick={() => { try { localStorage.setItem(key, m); } catch {} setNick(m); }}>{m}</button>)}
+  const members = trip.members;
+  const subtitle = `${md(trip.start_date)} ~ ${md(trip.end_date)}`;
+  const pick = (m: string) => { try { localStorage.setItem(key, m); } catch {} setNick(m); };
+
+  // 입장: 내 호실 문을 누르고 들어온다
+  if (!nick || !members.includes(nick)) return (
+    <div className="mx-auto max-w-md p-3 pt-6">
+      <div className="px-4">
+        <Roof title={trip.name} subtitle={subtitle} />
+        <div className="border-x-[8px] border-b-[8px] border-ink bg-paper p-4">
+          <p className="mb-1 text-center font-title text-lg">누구세요?</p>
+          <p className="mb-4 text-center text-xs text-ink/55">내 호실 문을 눌러 들어오세요. 고친 내용마다 호실이 남아요</p>
+          <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3">
+            {members.map((m) => <Door key={m} name={m} members={members} onClick={() => pick(m)} />)}
+          </div>
+        </div>
+        <Ground />
       </div>
     </div>
   );
 
-  const days = Math.max(1, Math.round((+new Date(trip.end_date) - +new Date(trip.start_date)) / 864e5) + 1);
+  const days = tripDays(trip);
+  const total = exps.filter((e) => e.category !== SETTLE).reduce((a, e) => a + e.amount, 0);
+  const left = settle(exps, members).length;
+  const copy = () => navigator.clipboard.writeText(location.href).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); });
+
+  const floors: FloorDef[] = [
+    { k: "4F", name: "사랑방", summary: `메모 ${memos.length}장 · ★ ${places.filter((p) => p.day === 0).length}곳`,
+      body: <div className="space-y-8">
+        <Lounge db={db} tripId={trip.id} memos={memos} nick={nick} members={members} reload={load} />
+        <Wishes db={db} trip={trip} places={places} nick={nick} reload={load} days={days} />
+      </div> },
+    { k: "3F", name: "입주민", summary: `입주민 ${members.length}명 · 기록 ${hist.length}${hist.length >= 200 ? "+" : ""}건`,
+      body: <Residents db={db} hist={hist} nick={nick} reload={load} members={members} /> },
+    { k: "2F", name: "가계부", summary: `총 ${won(total)}${total ? (left ? ` · 송금 ${left}건 남음` : " · 정산 끝") : ""}`,
+      body: <Ledger db={db} trip={trip} exps={exps} places={places} nick={nick} reload={load} /> },
+    { k: "1F", name: "일정", summary: `${places.filter((p) => p.day >= 1).length}곳 · ${days}일`,
+      body: <Plan db={db} trip={trip} places={places} nick={nick} reload={load} days={days} /> },
+  ];
+
   return (
-    <div className="mx-auto max-w-5xl p-3 md:p-6">
-      <header className="mb-3 flex items-baseline justify-between">
-        <div><h1 className="text-2xl">{trip.name}</h1>
-          <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-ink/55"><span>{trip.start_date} ~ {trip.end_date}</span>{trip.members.map((m) => <Who key={m} name={m} members={trip.members} />)}</p></div>
-        <div className="text-right text-xs"><button className="underline" onClick={() => { try { localStorage.removeItem(key); } catch {} setNick(""); }}>{nick}</button>
-          <br /><button className="text-ink/55 underline" onClick={() => navigator.clipboard.writeText(location.href).then(() => alert("링크 복사됨! 친구들에게 보내세요"))}>링크 복사</button></div>
-      </header>
-      <nav className="mb-4 flex gap-1 border-b">
-        {TABS.map((t) => <button key={t} onClick={() => setTab(t)}
-          className={`px-4 py-2 text-sm ${t === tab ? "border-b-2 border-ink font-bold" : "text-ink/55"}`}>{t}</button>)}
-      </nav>
-      {tab === "일정" && <Plan db={db} trip={trip} places={places} nick={nick} reload={load} days={days} />}
-      {tab === "가계부" && <Ledger db={db} trip={trip} exps={exps} places={places} nick={nick} reload={load} />}
-      {tab === "편집이력" && <History db={db} hist={hist} nick={nick} reload={load} members={trip.members} />}
-    </div>
+    <House title={trip.name} subtitle={subtitle} floors={floors} members={members} me={nick}
+      top={
+        <div className="mb-3 flex items-center justify-end gap-3 text-xs text-ink/60">
+          <button className="underline" onClick={copy}>{copied ? "복사됨! 친구들에게 보내세요" : "초대 링크 복사"}</button>
+          <button className="underline" onClick={() => { try { localStorage.removeItem(key); } catch {} setNick(""); }}>
+            {unitOf(nick, members)}호 {nick} · 바꾸기</button>
+        </div>
+      } />
   );
 }
