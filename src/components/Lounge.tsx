@@ -11,6 +11,18 @@ export type Note = { id: string | number; text: string; by: string; pinned: bool
 // id 로 기울기를 고정 (새로고침해도 같은 각도)
 const tilt = (id: string | number) => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return ((Math.abs(h) % 5) - 2) * 0.9; };
 
+// 메모 속 주소에 링크 걸기: http(s)://… 또는 www.… . 문장 끝 마침표·괄호는 링크에서 뺀다
+const URL_RE = /((?:https?:\/\/|www\.)[^\s<]+)/g;
+export function Linkify({ text }: { text: string }) {
+  return <>{text.split(URL_RE).map((part, i) => {
+    if (i % 2 === 0) return part; // split 의 홀수 칸이 매치된 주소
+    const tail = part.match(/[.,!?)\]}'"]+$/)?.[0] ?? "";
+    const url = tail ? part.slice(0, -tail.length) : part;
+    return <span key={i}><a href={url.startsWith("www.") ? `https://${url}` : url} target="_blank" rel="noopener noreferrer"
+      className="break-all text-brick underline underline-offset-2">{url}</a>{tail}</span>;
+  })}</>;
+}
+
 export function MemoBoard({ notes, members, onPost, onPin, onRemove, err }: {
   notes: Note[]; members: string[]; onPost: (text: string) => Promise<boolean> | boolean;
   onPin: (n: Note) => void; onRemove: (n: Note) => void; err?: string;
@@ -36,7 +48,7 @@ export function MemoBoard({ notes, members, onPost, onPin, onRemove, err }: {
             style={{ background: `color-mix(in srgb, ${colorOf(n.by, members)} 28%, #fffaf6)`, transform: `rotate(${tilt(n.id)}deg)` }}>
             <button onClick={() => onPin(n)} aria-label={n.pinned ? "고정 해제" : "맨 위에 고정"} aria-pressed={n.pinned}
               className={`absolute -top-2 left-1/2 -translate-x-1/2 text-lg ${n.pinned ? "" : "opacity-30 hover:opacity-80"}`}>📌</button>
-            <p className="flex-1 whitespace-pre-wrap break-words">{n.text}</p>
+            <p className="flex-1 whitespace-pre-wrap break-words"><Linkify text={n.text} /></p>
             <div className="mt-2 flex items-end justify-between gap-1 text-xs text-ink/60">
               <span className="min-w-0"><Who name={n.by} members={members} /><br />{n.at}</span>
               <button onClick={() => onRemove(n)} className="shrink-0 text-m0 underline">철거</button></div>
