@@ -53,18 +53,16 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
                   <button onClick={() => setSel(sel === p.id ? null : p.id)} className="compact min-w-0 flex-1 break-words pt-0.5 text-left">
                     <b>{p.name}</b><span className="block text-xs text-ink/55">{p.address}</span></button>
                 </div>
-                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 pl-9 text-xs text-ink/45">
-                  <span className="min-w-0"><Who name={p.updated_by} members={trip.members} unit /></span>
-                  {/* 일정에 넣기 + 이미 들어간 일차 표시 */}
-                  <span className="flex items-center gap-1.5">
-                    {inDays(p).length > 0 && <span className="whitespace-nowrap rounded-full bg-m2/30 px-2 py-1 text-ink">✓ {inDays(p).join("·")}일차에 있음</span>}
-                    <select aria-label="일정에 넣기" className="!min-h-0 rounded-full !py-1 text-xs" value=""
+                <p className="mt-1 pl-9 text-xs text-ink/45"><Who name={p.updated_by} members={trip.members} unit /></p>
+                {/* 일정에 넣기 + 이미 들어간 일차 표시: 한 줄을 통째로 써서 좁은 카드에서도 넘치지 않게 */}
+                <div className="mt-2 flex items-center gap-1.5 pl-9 text-xs">
+                  {inDays(p).length > 0 && <span className="shrink-0 whitespace-nowrap rounded-full bg-m2/30 px-2 py-1 text-ink">✓ {inDays(p).join("·")}일차에 있음</span>}
+                    <select aria-label="일정에 넣기" className="!min-h-0 w-full min-w-0 flex-1 rounded-full !py-1 text-ink/70" value=""
                       onChange={(e) => e.target.value && toDay(p, Number(e.target.value))}>
                       <option value="">{inDays(p).length ? "다른 날에도 넣기 ▾" : "일정에 넣기 ▾"}</option>
                       {Array.from({ length: days }, (_, i) => i + 1).map((d) => (
                         <option key={d} value={d} disabled={inDays(p).includes(d)}>{d}일차 · {dayDate(trip, d)}{inDays(p).includes(d) ? " ✓ 있음" : ""}</option>))}
                     </select>
-                  </span>
                 </div>
               </li>))}
           </ul>
