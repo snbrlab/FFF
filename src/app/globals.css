@@ -24,7 +24,8 @@
   button { cursor: pointer; }
   button:disabled { opacity: .35; cursor: default; }
   html { -webkit-text-size-adjust: 100%; }
-  body { min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom); }
+  /* 홈 화면 앱(iOS)은 시계·배터리 줄 밑까지 그려진다 → 위·아래 안전 영역만큼 띄운다 */
+  body { min-height: 100dvh; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
   button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   @media (pointer: coarse) {
     button { min-height: 44px; min-width: 44px; }

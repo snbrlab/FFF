@@ -57,10 +57,11 @@ export default function House({ title, subtitle, floors, members, me, top, here,
           <div className="border-x-[8px] border-ink bg-paper">
             {floors.map(({ k, name, summary, body }) => {
               const open = openF.includes(k);
+              // 펼친 층 머리는 시계 줄 바로 아래에 고정 (safe-area: 홈 화면 앱에서 시계 뒤로 들어가지 않게)
               return (
-                <section key={k} id={`floor-${k}`} className="scroll-mt-4 border-b-[8px] border-ink" aria-label={`${k} ${name}`}>
+                <section key={k} id={`floor-${k}`} className="scroll-mt-[calc(env(safe-area-inset-top)+1rem)] border-b-[8px] border-ink" aria-label={`${k} ${name}`}>
                   <button onClick={() => toggle(k)} aria-expanded={open}
-                    className={`flex w-full items-center gap-3 p-3 text-left transition ${open ? "sticky top-0 z-20 bg-blush" : "hover:bg-ink/5"}`}>
+                    className={`flex w-full items-center gap-3 p-3 text-left transition ${open ? "sticky top-[env(safe-area-inset-top)] z-20 bg-blush" : "hover:bg-ink/5"}`}>
                     <span className={`flex h-14 w-16 shrink-0 items-center justify-center rounded-md font-title text-3xl ring-2 ${open ? "bg-ink text-brick ring-brick" : "bg-ink/80 text-paper/70 ring-transparent"}`}>{k}</span>
                     <span className="min-w-0 flex-1"><span className="block font-title text-lg">{name}</span><span className="block truncate text-xs text-ink/55">{summary}</span></span>
                     <span className="text-ink/40" aria-hidden>{open ? "▴" : "▾"}</span>
@@ -81,6 +82,11 @@ export default function House({ title, subtitle, floors, members, me, top, here,
 export function Roof({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div className="relative">
+      {/* 시계 줄 가리개: 홈 화면 앱에서 스크롤한 내용이 시계·배터리 뒤로 비치지 않게 (사파리 탭에서는 높이 0) */}
+      <div className="fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-paper" aria-hidden />
+      {/* 새로고침: 홈 화면 앱에는 주소창·당겨서 새로고침이 없다. 지붕 왼쪽 위 빈 곳 */}
+      <button onClick={() => location.reload()} aria-label="새로고침" title="새로고침"
+        className="compact absolute left-0 top-1 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-ink/10 text-lg text-ink/60 hover:bg-ink/20">↻</button>
       {/* 굴뚝: 지붕 오른쪽 경사 뒤에서 솟는다 (지붕보다 먼저 그려서 아랫부분은 지붕에 가려짐) */}
       <div className="absolute left-[69%] top-2 w-8" aria-hidden>
         <div className="mx-auto mb-0.5 flex w-6 justify-between opacity-70">
