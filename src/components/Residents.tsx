@@ -75,6 +75,21 @@ export function LogBook({ count, children }: { count: number; children: ReactNod
   );
 }
 
+// 같은 사람이 같은 장소의 순서(pos)만 10분 안에 연달아 바꾼 기록은 한 줄로 묶는다 (↑↓ 여러 번 → "순서 변경 ×7").
+// list 는 최근 것이 위. h = 묶음의 가장 최근 기록(보여 줄 시각), first = 가장 오래된 기록(원상복구 대상)
+const onlyPos = (h: Hist) => h.op === "UPDATE" && h.tbl === "places" &&
+  Object.keys(h.new!).every((k) => ["pos", "updated_at", "updated_by", "created_by"].includes(k) || JSON.stringify(h.new![k]) === JSON.stringify(h.old![k]));
+export function groupMoves(list: Hist[]): { h: Hist; first: Hist; n: number }[] {
+  const out: { h: Hist; first: Hist; n: number }[] = [];
+  for (const h of list) {
+    const g = out.at(-1);
+    if (g && onlyPos(h) && onlyPos(g.first) && g.first.row_id === h.row_id && g.first.actor === h.actor
+      && Date.parse(g.first.at) - Date.parse(h.at) < 10 * 60e3) { g.first = h; g.n++; continue; }
+    out.push({ h, first: h, n: 1 });
+  }
+  return out;
+}
+
 // 호실 문들. 문마다 그 입주민의 신축/보수/철거 횟수
 export function Doors({ members, me, kinds, here }: { members: string[]; me: string; kinds: { who: string; kind: Kind }[]; here?: (m: string) => Here }) {
   return (
@@ -91,8 +106,10 @@ export function Doors({ members, me, kinds, here }: { members: string[]; me: str
 
 export default function Residents({ db, hist, nick, reload, members, here, starred }: { db: SupabaseClient; hist: Hist[]; nick: string; reload: () => void; members: string[]; here?: (m: string) => Here; starred?: Set<string> }) {
   const shown = hist.filter((h) => describe(h) !== ""); // 의미 없는 수정 기록은 빼고 보여 준다
-  async function revert(h: Hist) {
-    if (!confirm(`${unitOf(h.actor, members)}호 ${h.actor}의 [${KIND[h.op]}]을 원상복구할까요?`)) return;
+  const rows = groupMoves(shown);
+  // 원상복구: 묶인 순서 변경이면 묶음의 가장 오래된 기록을 되돌린다 → 옮기기 전 자리로 한 번에
+  async function revert(h: Hist, n = 1) {
+    if (!confirm(`${unitOf(h.actor, members)}호 ${h.actor}의 [${KIND[h.op]}]${n > 1 ? ` ${n}번` : ""}을 원상복구할까요?`)) return;
     const { error } = await db.rpc("revert_history", { p_id: h.id, p_actor: nick });
     if (error) alert(error.message); else reload();
   }
@@ -100,8 +117,9 @@ export default function Residents({ db, hist, nick, reload, members, here, starr
     <div className="space-y-5">
       <Doors members={members} me={nick} here={here} kinds={shown.map((h) => ({ who: h.actor, kind: KIND[h.op] }))} />
       <section>
-        <LogBook count={shown.length}>
-          {shown.map((h) => <LogRow key={h.id} who={h.actor} members={members} kind={KIND[h.op]} text={describe(h, starred)} at={when(h.at)} onUndo={() => revert(h)} />)}
+        <LogBook count={rows.length}>
+          {rows.map(({ h, first, n }) => <LogRow key={h.id} who={h.actor} members={members} kind={KIND[h.op]}
+            text={describe(h, starred) + (n > 1 ? ` ×${n}` : "")} at={when(h.at)} onUndo={() => revert(first, n)} />)}
         </LogBook>
       </section>
     </div>
