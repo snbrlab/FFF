@@ -5,6 +5,7 @@ import { tripClient } from "@/lib/supabase";
 import type { Expense, Hist, Memo, Place, Trip } from "@/lib/types";
 import { unitOf } from "@/lib/who";
 import { md, tripDays } from "@/lib/when";
+import { hereOf, matText, type Visit } from "@/lib/presence";
 import House, { Door, Ground, Roof, type FloorDef } from "./House";
 import Plan from "./Plan";
 import Ledger, { SETTLE } from "./Ledger";
@@ -22,6 +23,8 @@ export default function TripView({ id }: { id: string }) {
   const [exps, setExps] = useState<Expense[]>([]);
   const [memos, setMemos] = useState<Memo[]>([]);
   const [hist, setHist] = useState<Hist[]>([]);
+  const [visits, setVisits] = useState<Visit[]>([]);
+  const [offset, setOffset] = useState(0); // 서버 시계 - 내 시계 (문 열림 판단을 서버 시각 기준으로)
   const [nick, setNick] = useState("");
   const [copied, setCopied] = useState(false);
 
@@ -29,22 +32,37 @@ export default function TripView({ id }: { id: string }) {
   useEffect(() => { try { setNick(localStorage.getItem(key) ?? ""); } catch {} }, [key]);
 
   const load = useCallback(async () => {
-    const [t, p, e, m, h] = await Promise.all([
+    const [t, p, e, m, h, v] = await Promise.all([
       db.from("trips").select("*").maybeSingle(),
       db.from("places").select("*"),
       db.from("expenses").select("*").order("updated_at", { ascending: false }),
       db.from("memos").select("*").order("created_at", { ascending: false }),
       db.from("history").select("*").order("id", { ascending: false }).limit(200),
+      db.from("visits").select("*"), // 0005 전이면 에러 → 빈 목록
     ]);
     if (t.error) return; // 네트워크 오류 등: 화면을 비우지 않고 다음 폴링에 다시
     setTrip(t.data as Trip | null);
     setPlaces((p.data ?? []) as Place[]); setExps((e.data ?? []) as Expense[]);
-    setMemos((m.data ?? []) as Memo[]); setHist((h.data ?? []) as Hist[]);
+    setMemos((m.data ?? []) as Memo[]); setHist((h.data ?? []) as Hist[]); setVisits((v.data ?? []) as Visit[]);
     if (t.data) try {
       const seen = JSON.parse(localStorage.getItem("cc:trips") ?? "[]").filter((x: { id: string }) => x.id !== id);
       localStorage.setItem("cc:trips", JSON.stringify([{ id, name: (t.data as Trip).name }, ...seen].slice(0, 20)));
     } catch {}
   }, [db, id]);
+
+  // "나 지금 집에 있어요" 신호: 방을 보고 있는 동안 1분마다 (탭을 내리면 멈춤 → 2분 뒤 문이 닫히기 시작)
+  const beat = useCallback(async () => {
+    if (!nick || document.hidden) return;
+    const sent = Date.now();
+    const { data } = await db.from("visits").upsert({ trip_id: id, member: nick }).select("seen_at").single();
+    if (data) setOffset(Date.parse((data as { seen_at: string }).seen_at) - (sent + Date.now()) / 2);
+  }, [db, id, nick]);
+  useEffect(() => {
+    beat();
+    const i = setInterval(beat, 60e3), onShow = () => { if (!document.hidden) beat(); };
+    document.addEventListener("visibilitychange", onShow);
+    return () => { clearInterval(i); document.removeEventListener("visibilitychange", onShow); };
+  }, [beat]);
 
   // 5초 폴링. 4명이면 충분, 느리면 Supabase Realtime(broadcast)으로
   useEffect(() => { load(); const i = setInterval(() => !document.hidden && load(), 5000); return () => clearInterval(i); }, [load]);
@@ -78,6 +96,9 @@ export default function TripView({ id }: { id: string }) {
   const left = settle(exps, members).length;
   const copy = () => navigator.clipboard.writeText(location.href).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); });
 
+  const serverNow = Date.now() + offset; // 5초 폴링마다 다시 그려져서 문 상태도 따라 바뀐다
+  const here = (m: string) => hereOf(visits, m, serverNow);
+
   const floors: FloorDef[] = [
     { k: "4F", name: "사랑방", summary: `메모 ${memos.length}장 · ★ ${places.filter((p) => p.day === 0).length}곳`,
       body: <div className="space-y-8">
@@ -85,7 +106,7 @@ export default function TripView({ id }: { id: string }) {
         <Wishes db={db} trip={trip} places={places} nick={nick} reload={load} days={days} />
       </div> },
     { k: "3F", name: "입주민", summary: `입주민 ${members.length}명 · 기록 ${hist.length}${hist.length >= 200 ? "+" : ""}건`,
-      body: <Residents db={db} hist={hist} nick={nick} reload={load} members={members} /> },
+      body: <Residents db={db} hist={hist} nick={nick} reload={load} members={members} here={here} /> },
     { k: "2F", name: "가계부", summary: `총 ${won(total)}${total ? (left ? ` · 송금 ${left}건 남음` : " · 정산 끝") : ""}`,
       body: <Ledger db={db} trip={trip} exps={exps} places={places} nick={nick} reload={load} /> },
     { k: "1F", name: "일정", summary: `${places.filter((p) => p.day >= 1).length}곳 · ${days}일`,
@@ -93,7 +114,7 @@ export default function TripView({ id }: { id: string }) {
   ];
 
   return (
-    <House title={trip.name} subtitle={subtitle} floors={floors} members={members} me={nick}
+    <House title={trip.name} subtitle={subtitle} floors={floors} members={members} me={nick} here={here} mat={matText(trip)}
       top={
         <div className="mb-3 flex items-center justify-end gap-3 text-xs text-ink/60">
           <button className="underline" onClick={copy}>{copied ? "복사됨! 친구들에게 보내세요" : "초대 링크 복사"}</button>

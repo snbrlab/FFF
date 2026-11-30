@@ -3,12 +3,15 @@
 // 실제 앱(TripView)과 /demo 가 같이 쓴다. 층 내용은 바깥에서 넣는다.
 import { useState, type ReactNode } from "react";
 import { colorOf, unitOf } from "@/lib/who";
+import type { Here } from "@/lib/presence";
 
 export type FloorKey = "4F" | "3F" | "2F" | "1F";
 export type FloorDef = { k: FloorKey; name: string; summary: string; body: ReactNode };
 
-export default function House({ title, subtitle, floors, members, me, top }: {
+// here: 입주민이 지금 집에 있는지 (3F 문 열기·안내판 불빛). mat: 현관 매트 글자 (D-day)
+export default function House({ title, subtitle, floors, members, me, top, here, mat }: {
   title: string; subtitle: string; floors: FloorDef[]; members: string[]; me: string; top?: ReactNode;
+  here?: (m: string) => Here; mat?: string;
 }) {
   const [openF, setOpenF] = useState<FloorKey[]>(["1F"]); // 처음엔 1F만
   const toggle = (k: FloorKey) => setOpenF((o) => (o.includes(k) ? o.filter((x) => x !== k) : [...o, k]));
@@ -39,7 +42,9 @@ export default function House({ title, subtitle, floors, members, me, top }: {
               {members.map((m) => (
                 <li key={m} className="flex items-center gap-2 py-1 text-sm">
                   <i className="h-2.5 w-2.5 rounded-full" style={{ background: colorOf(m, members) }} />
-                  <span className="text-ink/50">{unitOf(m, members)}호</span>{m}{m === me && <span className="text-xs text-brick">(나)</span>}</li>))}
+                  <span className="text-ink/50">{unitOf(m, members)}호</span>{m}{m === me && <span className="text-xs text-brick">(나)</span>}
+                  {here && here(m).open > 0 && <i title={here(m).note} aria-label={here(m).note}
+                    className={`ml-auto h-2 w-2 rounded-full bg-m3 ${here(m).open === 2 ? "shadow-[0_0_6px_2px_#f2c96b]" : "opacity-50"}`} />}</li>))}
             </ul>
             <div className="mt-4 flex gap-2 text-xs">
               <button onClick={() => setOpenF(floors.map((f) => f.k))} className="flex-1 rounded-lg bg-blush/60 px-2 py-1.5 hover:bg-blush">모두 펴기</button>
@@ -64,7 +69,7 @@ export default function House({ title, subtitle, floors, members, me, top }: {
                 </section>);
             })}
           </div>
-          <Ground />
+          <Ground mat={mat} />
           <Credits />
         </div>
       </div>
@@ -105,25 +110,41 @@ export function Credits() {
 }
 
 // 지면 + 현관
-export function Ground() {
-  return <div className="relative h-5 rounded-b-md bg-m2/50"><div className="absolute left-1/2 top-0 h-5 w-24 -translate-x-1/2 rounded-b-md bg-ink/20" aria-hidden /></div>;
+// mat: 현관 앞 매트 글자 (여행방에서 D-day). 술 달린 작은 매트
+export function Ground({ mat }: { mat?: string }) {
+  return (
+    <div className={`relative rounded-b-md bg-m2/50 ${mat ? "h-9" : "h-5"}`}>
+      <div className="absolute left-1/2 top-0 h-5 w-24 -translate-x-1/2 rounded-b-md bg-ink/20" aria-hidden />
+      {mat && <div className="absolute left-1/2 top-2 -translate-x-1/2 whitespace-nowrap rounded-sm border-x-4 border-dotted border-m3 bg-brick px-3 py-0.5 text-xs text-white shadow-sm"
+        title="현관 매트" aria-label={`여행 ${mat}`}>{mat}</div>}
+    </div>
+  );
 }
 
 // 호실 문 (3F 입주민, 입장 화면). children 은 문 아래쪽 내용.
-export function Door({ name, members, me, children, onClick }: {
-  name: string; members: string[]; me?: string; children?: ReactNode; onClick?: () => void;
+// here: 지금 집에 있으면 문이 활짝(2), 방금 나갔으면 살짝(1) 열리고 안쪽 불빛이 보인다. note 는 문 아래 글씨
+const DOOR_DEG = [0, -16, -46] as const;
+const LIGHT = ["#3e3b2f", "radial-gradient(circle at 70% 55%, #f5e3b8, #c9a35c 75%)", "radial-gradient(circle at 70% 55%, #fff6d8, #f2c96b 55%, #d4a24c)"];
+export function Door({ name, members, me, children, onClick, here }: {
+  name: string; members: string[]; me?: string; children?: ReactNode; onClick?: () => void; here?: Here;
 }) {
   const Tag = onClick ? "button" : "div";
+  const open = here?.open ?? 0;
   return (
     <div className="flex flex-col items-center">
-      <Tag onClick={onClick} className={`relative block w-full rounded-t-[999px] px-2 pb-3 pt-9 text-center shadow-sm ring-4 ring-ink ${onClick ? "transition hover:-translate-y-0.5" : ""}`}
-        style={{ background: `color-mix(in srgb, ${colorOf(name, members)} 30%, white)` }}>
-        <span className="mx-auto block w-fit rounded bg-ink px-2 py-0.5 text-sm text-brick">{unitOf(name, members)}호</span>
-        <span className="mt-1 block truncate text-lg">{name}{name === me && <span className="ml-1 text-xs text-ink/50">(나)</span>}</span>
-        {children}
-        <i className="absolute right-3 top-[62%] h-2.5 w-2.5 rounded-full bg-ink/70" aria-hidden />
-      </Tag>
+      {/* 문틀(잉크 테두리) 안쪽 = 방 불빛. 문짝은 왼쪽 경첩으로 돈다 */}
+      <div className="relative w-full rounded-t-[999px] ring-4 ring-ink" style={{ perspective: 700 }}>
+        <div className="absolute inset-0 rounded-t-[999px]" style={{ background: LIGHT[open] }} aria-hidden />
+        <Tag onClick={onClick} className={`relative block w-full rounded-t-[999px] px-2 pb-3 pt-9 text-center shadow-sm transition-transform duration-700 ease-out motion-reduce:transition-none ${onClick ? "hover:-translate-y-0.5" : ""}`}
+          style={{ background: `color-mix(in srgb, ${colorOf(name, members)} 30%, white)`, transform: `rotateY(${DOOR_DEG[open]}deg)`, transformOrigin: "left center" }}>
+          <span className="mx-auto block w-fit rounded bg-ink px-2 py-0.5 text-sm text-brick">{unitOf(name, members)}호</span>
+          <span className="mt-1 block truncate text-lg">{name}{name === me && <span className="ml-1 text-xs text-ink/50">(나)</span>}</span>
+          {children}
+          <i className="absolute right-3 top-[62%] h-2.5 w-2.5 rounded-full bg-ink/70" aria-hidden />
+        </Tag>
+      </div>
       <div className="h-1.5 w-[104%] rounded-sm bg-ink" aria-hidden />
+      {here && <span className={`mt-1 h-4 text-[11px] ${open === 2 ? "text-brick" : "text-ink/45"}`}>{here.note}</span>}
     </div>
   );
 }

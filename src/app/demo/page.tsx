@@ -7,6 +7,7 @@ import { Who, unitOf } from "@/lib/who";
 import House, { type FloorDef, type FloorKey } from "@/components/House";
 import { Doors, LogBook, LogRow, type Kind } from "@/components/Residents";
 import { MemoBoard, type Note } from "@/components/Lounge";
+import type { Here } from "@/lib/presence";
 
 type P = { id: number; day: number; name: string; addr: string; x: number; y: number; time: string; memo: string; by: string };
 type E = { id: number; title: string; amount: number; paid: string; split: string[]; cat: string; by: string };
@@ -80,6 +81,8 @@ export default function Demo() {
   const total = es.reduce((a, e) => a + e.amount, 0);
   const card = "rounded-2xl bg-white shadow-sm ring-1 ring-ink/5";
 
+  // 데모용 문 상태: 나는 집에 있고, 지은은 방금 나감
+  const here = (m: string): Here => m === me ? { open: 2, note: "지금 집에 있어요" } : m === "지은" ? { open: 1, note: "4분 전에 나감" } : { open: 0, note: "" };
   const body: Record<FloorKey, ReactNode> = {
     "4F": <MemoBoard notes={memos} members={M} onPost={post} onPin={pin} onRemove={unpost} />,
       "1F": (
@@ -132,7 +135,7 @@ export default function Demo() {
 
       "3F": (
         <div className="space-y-5">
-          <Doors members={M} me={me} kinds={hs} />
+          <Doors members={M} me={me} kinds={hs} here={here} />
           <section>
             <LogBook count={hs.length}>
               {hs.map((h) => <LogRow key={h.id} who={h.who} members={M} kind={h.kind} text={h.text} at={h.at}
@@ -149,7 +152,7 @@ export default function Demo() {
   ];
 
   return (
-    <House title="강릉 1박 2일" subtitle="12.6 ~ 12.7" floors={floors} members={M} me={me} top={<>
+    <House title="강릉 1박 2일" subtitle="12.6 ~ 12.7" floors={floors} members={M} me={me} here={here} mat="D-6" top={<>
       <div className="mb-2 flex items-center justify-end gap-2 text-xs text-ink/60">
         <label>로그인한 입주민{" "}
           <select value={me} onChange={(e) => setMe(e.target.value)}>{M.map((m) => <option key={m} value={m}>{unitOf(m, M)}호 {m}</option>)}</select></label>

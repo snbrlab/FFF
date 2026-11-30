@@ -6,6 +6,7 @@ import type { Hist } from "@/lib/types";
 import { colorOf, unitOf } from "@/lib/who";
 import { when } from "@/lib/when";
 import { Door } from "./House";
+import type { Here } from "@/lib/presence";
 
 export type Kind = "신축" | "보수" | "철거";
 export const KIND: Record<Hist["op"], Kind> = { INSERT: "신축", UPDATE: "보수", DELETE: "철거" };
@@ -73,12 +74,12 @@ export function LogBook({ count, children }: { count: number; children: ReactNod
 }
 
 // 호실 문들. 문마다 그 입주민의 신축/보수/철거 횟수
-export function Doors({ members, me, kinds }: { members: string[]; me: string; kinds: { who: string; kind: Kind }[] }) {
+export function Doors({ members, me, kinds, here }: { members: string[]; me: string; kinds: { who: string; kind: Kind }[]; here?: (m: string) => Here }) {
   return (
     <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 md:grid-cols-4">
       {members.map((m) => {
         const n = (k: Kind) => kinds.filter((h) => h.who === m && h.kind === k).length;
-        return <Door key={m} name={m} members={members} me={me}>
+        return <Door key={m} name={m} members={members} me={me} here={here?.(m)}>
           <span className="mt-1 block text-[11px] leading-tight text-ink/60">신축 {n("신축")} · 보수 {n("보수")} · 철거 {n("철거")}</span>
         </Door>;
       })}
@@ -86,7 +87,7 @@ export function Doors({ members, me, kinds }: { members: string[]; me: string; k
   );
 }
 
-export default function Residents({ db, hist, nick, reload, members }: { db: SupabaseClient; hist: Hist[]; nick: string; reload: () => void; members: string[] }) {
+export default function Residents({ db, hist, nick, reload, members, here }: { db: SupabaseClient; hist: Hist[]; nick: string; reload: () => void; members: string[]; here?: (m: string) => Here }) {
   async function revert(h: Hist) {
     if (!confirm(`${unitOf(h.actor, members)}호 ${h.actor}의 [${KIND[h.op]}]을 원상복구할까요?`)) return;
     const { error } = await db.rpc("revert_history", { p_id: h.id, p_actor: nick });
@@ -94,7 +95,7 @@ export default function Residents({ db, hist, nick, reload, members }: { db: Sup
   }
   return (
     <div className="space-y-5">
-      <Doors members={members} me={nick} kinds={hist.map((h) => ({ who: h.actor, kind: KIND[h.op] }))} />
+      <Doors members={members} me={nick} here={here} kinds={hist.map((h) => ({ who: h.actor, kind: KIND[h.op] }))} />
       <section>
         <LogBook count={hist.length}>
           {hist.map((h) => <LogRow key={h.id} who={h.actor} members={members} kind={KIND[h.op]} text={describe(h)} at={when(h.at)} onUndo={() => revert(h)} />)}

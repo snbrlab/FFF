@@ -27,7 +27,7 @@
  ├────────────┤
  │ 1F 일정     │  지도 + 날짜별 장소 목록
  └────────────┘
- ▒▒▒▒ 현관 ▒▒▒▒  ← 지면
+ ▒▒▒▒ 현관 ▒▒▒▒  ← 지면 + 현관 매트(D-n · D-DAY · n일차 · 다녀옴)
 ```
 
 | 앱 기능 | 집 컨셉 | 이유 |
@@ -81,6 +81,7 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 | `places` | trip_id, day(**0 = 4F 가고 싶은 곳 ★**, 1~ = n일차), pos(1024 간격), name, address, lat, lng, kakao_id, time, memo, updated_by |
 | `expenses` | trip_id, title, `amount int`(원), paid_by, `split_among text[]`, category, place_id, updated_by |
 | `memos` | trip_id, text, pinned, created_by(포스트잇 색), updated_by (`0002_memos.sql`) |
+| `visits` | (trip_id, member) PK, seen_at(서버 시각). 방을 보는 동안 1분마다 upsert → 3F 호실 문이 2분 안 활짝·10분 안 살짝 열림. 이력 안 남김 (`0005_presence.sql`, `src/lib/presence.ts`) |
 | `history` | trip_id, at, actor, tbl(places/expenses/memos), row_id, op(INSERT/UPDATE/DELETE), old jsonb, new jsonb |
 
 ### 편집이력: 앱이 아니라 DB가 기록한다
@@ -109,7 +110,7 @@ src/app/globals.css         디자인 토큰(@theme) + 모바일 공통 규칙
 src/app/fonts/              이서윤체·Cloudsofa 공식 원본 ttf (변환 금지)
 src/components/             House(지붕·층·안내도·호실 문 셸), TripView, Plan(1F), Ledger(2F), Residents(3F), Lounge(4F 메모), Wishes(4F 가고 싶은 곳 ★), KakaoMap
 src/lib/                    supabase(헤더 클라이언트), settle(+test), who(멤버 색·호실), types
-supabase/migrations/        0001_init.sql, 0002_memos.sql, 0003_wishlist.sql(places.day ≥ 0), 0004_trip_delete.sql(방 삭제 시 연쇄 삭제는 이력 안 남김)
+supabase/migrations/        0001_init.sql, 0002_memos.sql, 0003_wishlist.sql(places.day ≥ 0), 0004_trip_delete.sql(방 삭제 시 연쇄 삭제는 이력 안 남김), 0005_presence.sql(visits: 지금 보는 입주민)
 supabase/tests/rls.sql      로컬 Postgres 검증(이력·복원·다른 방 차단)
 fonts-src/                  폰트 원본 (git 제외, 라이선스)
 ```
