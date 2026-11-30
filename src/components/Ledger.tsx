@@ -2,7 +2,7 @@
 // 2F 가계부: 지출 + 정산(화면에서 계산).
 // 송금 완료는 category "정산" 인 expenses 행으로 남긴다: 보낸 사람이 paid_by, 받은 사람이 split_among=[받은 사람].
 // → 잔액 계산에 그대로 들어가 남은 송금이 줄어들고, 공사 일지·원상복구도 공짜로 따라온다.
-import { Who, colorOf, unitOf } from "@/lib/who";
+import { Who, colorOf } from "@/lib/who";
 import { useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Expense, Place, Trip } from "@/lib/types";
@@ -45,7 +45,7 @@ export default function Ledger({ db, trip, exps, places, nick, reload }: {
     if (error) setErr(error.message); else reload();
   }
   async function sent(t: Transfer) {
-    if (!confirm(`${unitOf(t.from, trip.members)}호 ${t.from} → ${unitOf(t.to, trip.members)}호 ${t.to} ${won(t.amount)}, 보냈나요?`)) return;
+    if (!confirm(`${t.from} → ${t.to} ${won(t.amount)}, 보냈나요?`)) return;
     const { error } = await db.from("expenses").insert({ trip_id: trip.id, title: `${t.from} → ${t.to} 송금`, amount: t.amount,
       paid_by: t.from, split_among: [t.to], category: SETTLE, day: todayDay(trip), updated_by: nick });
     if (error) setErr(error.message); else reload();
@@ -75,7 +75,7 @@ export default function Ledger({ db, trip, exps, places, nick, reload }: {
             <ul className="space-y-1.5">
               {transfers.map((t) => (
                 <li key={t.from + t.to} className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1"><Who name={t.from} members={trip.members} unit /> → <Who name={t.to} members={trip.members} unit /> <span className="text-brick">{won(t.amount)}</span></span>
+                  <span className="min-w-0 flex-1"><Who name={t.from} members={trip.members} /> → <Who name={t.to} members={trip.members} /> <span className="text-brick">{won(t.amount)}</span></span>
                   <button onClick={() => sent(t)} className="shrink-0 rounded-full bg-ink px-3 py-1 text-xs text-paper">보냈어요</button>
                 </li>))}
             </ul>
@@ -141,9 +141,9 @@ export default function Ledger({ db, trip, exps, places, nick, reload }: {
             <ul className="space-y-2">{items.map((e) => (
               <li key={e.id} className="rounded-2xl bg-white p-3 text-sm shadow-sm ring-1 ring-ink/5">
                 <div className="flex items-center gap-2"><b className="min-w-0 flex-1 truncate">{e.title}</b><b>{won(e.amount)}</b></div>
-                <p className="text-xs text-ink/55"><Who name={e.paid_by} members={trip.members} unit /> 결제 · {e.split_among.length === trip.members.length ? "전원" : e.split_among.join(", ")} · {e.category}
+                <p className="text-xs text-ink/55"><Who name={e.paid_by} members={trip.members} /> 결제 · {e.split_among.length === trip.members.length ? "전원" : e.split_among.join(", ")} · {e.category}
                   {e.place_id && ` · ${places.find((p) => p.id === e.place_id)?.name ?? ""}`}</p>
-                <div className="mt-1 flex justify-between text-xs text-ink/40"><span>마지막 공사 <Who name={e.updated_by} members={trip.members} unit /></span>
+                <div className="mt-1 flex justify-between text-xs text-ink/40"><span>마지막 공사 <Who name={e.updated_by} members={trip.members} /></span>
                   <span><button onClick={() => edit(e)} className="mr-3 underline">수정</button><button onClick={() => del(e)} className="text-m0 underline">철거</button></span></div>
               </li>))}</ul>
           </section>

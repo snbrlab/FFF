@@ -97,7 +97,7 @@ export default function Demo() {
                 <div className="ml-8 mt-2 flex gap-2">
                   <input type="time" className="w-36 shrink-0" defaultValue={p.time} key={p.time} onBlur={(e) => editP(p, "time", e.target.value)} />
                   <input className="min-w-0 flex-1" placeholder="메모" defaultValue={p.memo} key={p.memo} onBlur={(e) => editP(p, "memo", e.target.value)} /></div>
-                <div className="ml-8 mt-1 flex justify-between text-xs text-ink/40"><span>마지막 보수 <Who name={p.by} members={M} unit /></span><span className="text-brick underline">카카오맵 길찾기</span></div>
+                <div className="ml-8 mt-1 flex justify-between text-xs text-ink/40"><span>마지막 보수 <Who name={p.by} members={M} /></span><span className="text-brick underline">카카오맵 길찾기</span></div>
               </li>))}</ol>
           </div>
           <svg viewBox="0 0 100 80" preserveAspectRatio="xMidYMid slice" className="order-first h-56 w-full rounded-2xl md:order-none md:h-full md:min-h-96" role="img" aria-label="데모 지도">
@@ -116,7 +116,7 @@ export default function Demo() {
             <div className={`${card} space-y-1 p-3 text-sm`}>
               <p>총 지출 <b>{won(total)}</b> · 1인당 평균 <b>{won(Math.round(total / 4))}</b></p>
               {settle(es.map((e) => ({ amount: e.amount, paid_by: e.paid, split_among: e.split })), M).map((t, i) =>
-                <p key={i}><Who name={t.from} members={M} unit /> → <Who name={t.to} members={M} unit /> <span className="text-brick">{won(t.amount)}</span></p>)}</div>
+                <p key={i}><Who name={t.from} members={M} /> → <Who name={t.to} members={M} /> <span className="text-brick">{won(t.amount)}</span></p>)}</div>
             <div className={`${card} flex flex-wrap gap-2 p-3`}>
               <input className="min-w-0 basis-full sm:basis-0 sm:flex-1" placeholder="항목" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
               <input className="min-w-0 flex-1 sm:w-24 sm:flex-none" placeholder="금액" inputMode="numeric" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value.replace(/\D/g, "") })} />
@@ -126,8 +126,8 @@ export default function Demo() {
           <ul className="space-y-2">{es.map((e) => (
             <li key={e.id} className={`${card} p-3 text-sm`}>
               <div className="flex"><b className="flex-1">{e.title}</b><b>{won(e.amount)}</b></div>
-              <p className="text-xs text-ink/55"><Who name={e.paid} members={M} unit /> 결제 · {e.split.length === 4 ? "전원" : e.split.join(", ")} · {e.cat}</p>
-              <div className="flex justify-between text-xs text-ink/40"><span><Who name={e.by} members={M} unit /></span><button onClick={() => delE(e)} className="text-m0 underline">철거</button></div></li>))}</ul>
+              <p className="text-xs text-ink/55"><Who name={e.paid} members={M} /> 결제 · {e.split.length === 4 ? "전원" : e.split.join(", ")} · {e.cat}</p>
+              <div className="flex justify-between text-xs text-ink/40"><span><Who name={e.by} members={M} /></span><button onClick={() => delE(e)} className="text-m0 underline">철거</button></div></li>))}</ul>
         </div>),
 
       "3F": (

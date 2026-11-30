@@ -72,7 +72,7 @@ export default function Plan({ db, trip, places, nick, reload, days }: {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
       <div className="space-y-3">
-        <div className="flex gap-1 overflow-x-auto">
+        <div className="flex flex-wrap gap-1.5">
           {Array.from({ length: days }, (_, i) => i + 1).map((d) => (
             <button key={d} onClick={() => { setDay(d); setSel(null); setPending(null); }}
               className={`whitespace-nowrap rounded-full px-4 py-1.5 text-sm ${d === day ? "bg-ink text-paper" : "bg-ink/10"}`}>{d}일차</button>
@@ -110,7 +110,7 @@ export default function Plan({ db, trip, places, nick, reload, days }: {
                   <Extra kind="memo" value={p.memo} onSave={(v) => patch(p, { memo: v })} />
                 </div>
                 <div className="mt-1.5 flex justify-between gap-2 text-xs text-ink/40">
-                  <span>마지막 공사 <Who name={p.updated_by} members={trip.members} unit /></span>
+                  <span>마지막 공사 <Who name={p.updated_by} members={trip.members} /></span>
                   {p.lat != null && <a href={kakaoLink(p)} target="_blank" rel="noreferrer" className="shrink-0 text-brick underline">카카오맵 길찾기</a>}
                 </div>
               </div>

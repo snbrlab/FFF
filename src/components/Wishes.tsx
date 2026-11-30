@@ -53,7 +53,7 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
                   <button onClick={() => setSel(sel === p.id ? null : p.id)} className="compact min-w-0 flex-1 break-words pt-0.5 text-left">
                     <b>{p.name}</b><span className="block text-xs text-ink/55">{p.address}</span></button>
                 </div>
-                <p className="mt-1 pl-9 text-xs text-ink/45"><Who name={p.updated_by} members={trip.members} unit /></p>
+                <p className="mt-1 pl-9 text-xs text-ink/45"><Who name={p.updated_by} members={trip.members} /></p>
                 {/* 일정에 넣기 + 이미 들어간 일차 표시: 한 줄을 통째로 써서 좁은 카드에서도 넘치지 않게 */}
                 <div className="mt-2 flex items-center gap-1.5 pl-9 text-xs">
                   {inDays(p).length > 0 && <span className="shrink-0 whitespace-nowrap rounded-full bg-m2/30 px-2 py-1 text-ink">✓ {inDays(p).join("·")}일차에 있음</span>}

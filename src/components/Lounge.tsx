@@ -38,7 +38,7 @@ export function MemoBoard({ notes, members, onPost, onPin, onRemove, err }: {
               className={`absolute -top-2 left-1/2 -translate-x-1/2 text-lg ${n.pinned ? "" : "opacity-30 hover:opacity-80"}`}>📌</button>
             <p className="flex-1 whitespace-pre-wrap break-words">{n.text}</p>
             <div className="mt-2 flex items-end justify-between gap-1 text-xs text-ink/60">
-              <span className="min-w-0"><Who name={n.by} members={members} unit /><br />{n.at}</span>
+              <span className="min-w-0"><Who name={n.by} members={members} /><br />{n.at}</span>
               <button onClick={() => onRemove(n)} className="shrink-0 text-m0 underline">철거</button></div>
           </li>))}
         {notes.length === 0 && <p className="col-span-full py-6 text-center text-sm text-ink/40">비어 있어요. 첫 메모를 붙여 보세요</p>}
