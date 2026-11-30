@@ -1,29 +1,150 @@
-# 친친친 — 친구의 친구는 친구다
+# 3F — Friend of a Friend is a Friend
 
-4명이 같이 짜는 국내 여행 일정 웹앱. 로그인 없음, 링크 하나로 입장.
-**일정(카카오맵) · 가계부/정산 · 편집이력(되돌리기)**
+> 친구의 친구는 친구다. 처음 보는 사이가 섞인 4명이 **같이 짜고, 같이 쓰고, 같이 보는** 국내 여행 일정 웹앱.
 
-## 구조
-- Next.js 15 + Supabase(Postgres) + Tailwind. 로그인 없이 방 id(비밀 uuid)를 아는 사람만 접근.
-  클라이언트가 `x-trip-id` 헤더를 보내고 RLS(`cur_trip()`)가 그 방 행만 허용 (`supabase/migrations/0001_init.sql`).
-- **편집이력**: `places`/`expenses` 의 모든 변경을 트리거가 `history` 에 OLD/NEW 로 기록. 되돌리기=`revert_history()`.
-  삭제는 작성자 기록 위해 `remove_row()` RPC 로만.
-- **지도/검색**: 카카오맵 JS SDK 의 `services.Places` (REST 키 불필요). 도메인 등록 필요.
-- **정산**: `src/lib/settle.ts` (원 단위 정수, 끝수는 결제자 부담, 송금 ≤ 인원-1).
-- 동기화는 5초 폴링 (`TripView.tsx`). 느리면 Realtime 으로.
+로그인 없음. 링크 하나로 입장. 일정(카카오맵) · 가계부(정산) · 편집이력(되돌리기) · 사랑방(메모보드).
 
-## 실행
+## 1. 왜 만드나
+
+- 트리플처럼 **같이 일정을 보고 고치는 앱**이 사라졌다. 4명이 가는데 한 명만 모두를 알고, 나머지는 서로 처음 본다.
+- 처음 보는 사이일수록 "누가 이걸 바꿨지?"가 불편의 근원이다 → 투표 대신 **나무위키식 편집이력**(누가·언제·무엇을·되돌리기)을 핵심으로 잡았다.
+- 일정만으로는 부족하다 → 지도(동선), 가계부(정산), 공용 메모보드를 한곳에.
+- 범위: **국내 여행 전용**(원 단위 정수, 카카오맵). 해외는 나중에.
+
+## 2. 컨셉: 3층 집에 친구 4명이 입주한다
+
+이름 **3F**는 `F`riend of a `F`riend is a `F`riend 의 F가 세 번이라서 3F이고, 그래서 화면도 **3층짜리 집**이다.
+
 ```
-cp .env.example .env.local   # Supabase URL/anon key, Kakao JS key
-# Supabase SQL editor 에 supabase/migrations/0001_init.sql 적용
-npm run dev
+        /\   ← 지붕: 3F · 여행 제목 · 날짜 (굴뚝 포함)
+       /  \
+ ┌────────────┐
+ │ 4F 사랑방   │  공용 메모보드 (포스트잇)
+ ├────────────┤  ← 층마다 두꺼운 바닥 벽으로 확실히 분리
+ │ 3F 입주민   │  호실 문 301~304 + 공사 일지(편집이력)
+ ├────────────┤
+ │ 2F 가계부   │  지출 + 정산
+ ├────────────┤
+ │ 1F 일정     │  지도 + 날짜별 장소 목록
+ └────────────┘
+ ▒▒▒▒ 현관 ▒▒▒▒  ← 지면
 ```
-Node 18: tailwind 는 4.3.3 고정 (4.3.5+ 는 magic-string ESM 때문에 빌드 실패), 폰트는 이서윤체(src/app/fonts, 원본 fonts-src/). oxide-linux 바인딩은 devDependency 로 고정.
 
-## 검증
-- `npm test` — 정산 로직
-- 로컬 Postgres: `0001_init.sql` 적용 후 `supabase/tests/rls.sql` (이력 4건·복원·다른 방 차단)
-- **미검증**: 실제 Supabase 연동(PostgREST 의 `request.headers`), 카카오맵 SDK 실동작(키 필요)
+| 앱 기능 | 집 컨셉 | 이유 |
+|---|---|---|
+| 일정 | **1F** (맨 아래, 로비) | 가장 먼저 쓰는 층이라 현관과 가깝다 |
+| 가계부 | **2F** | |
+| 편집이력 + 멤버 | **3F 입주민** | 누가 뭘 했는지를 호실별로 본다 |
+| 공용 메모 | **4F 사랑방** | 건물 이름(3F)과 어긋나지만 "3층 건물 위에 얹은 옥탑방"으로 둔다 (표지판을 `옥탑`으로 바꿀 여지) |
+| 멤버 4명 | 입주민, **301~304호** | 멤버 순서대로 호실 부여 (`unitOf`) |
+| 멤버별 색 | 호실 문 색, 창문 색, 포스트잇 색 | 처음 보는 사이에서 "누가 고쳤나"를 이름보다 먼저 색으로 알아본다 |
 
-## 나중에
-해외(외화·환율), 동시편집 충돌, Realtime, 영수증, 송금 딥링크, Capacitor 앱 포장
+### 편집이력의 공사 용어
+
+| 동작 | 용어 | 되돌리기 |
+|---|---|---|
+| 추가 | **신축** | 철거(삭제)로 |
+| 수정 | **보수** | 이전 값으로 |
+| 삭제 | **철거** | 복원으로 |
+| 되돌리기 버튼 | **원상복구** | |
+
+3F의 "관리사무소 공사 일지"에 `301호 나 · 보수 · '초당순두부마을' 시간 11:30 → 12:00` 처럼 쌓인다.
+
+## 3. 디자인 원칙
+
+- **층 구분이 최우선**: 탭/엘리베이터 방식은 "층이 나뉜 집"처럼 안 보여서 폐기. 집 모양 하나 안에 층을 굵은 바닥 벽으로 나누고, **층 머리를 눌러 한 층씩 펼치는 아코디언**으로 한다 (한 번에 한 층만 → 폰에서 지도+목록이 한꺼번에 길어지지 않음).
+- **색 (커피/에스프레소, 따뜻하게)**: 바탕 우유색 `#F7F3EE` · 잉크 에스프레소 `#33241B` · 포인트 카라멜 `#B0682F`. 멤버색은 산호 `#F26B5B` · 해 `#F2B134` · 민트 `#2FAE8F` · 보라 `#7B6CF0` (6명까지 확장 토큰). 토큰은 `src/app/globals.css`의 `@theme` 한 곳.
+- **폰트**: 이서윤체(흥국생명) 단일. 굵기가 하나라 Bold는 브라우저 합성 → 제목은 굵기 대신 크기로 강조.
+- **모바일 우선** (폰으로 보는 사람이 대부분):
+  - 터치 기기에서 모든 버튼 최소 44px, 입력창 16px 이상(iOS 확대 방지), `100dvh`, safe-area, `theme-color`
+  - 열린 층 머리는 스크롤해도 위에 고정(sticky)
+  - 1F: 폰에서는 지도가 목록 위. 장소 이름을 누르면 지도 핀 강조
+  - 카카오맵: 터치 기기에서는 평소 잠가 두고(페이지 스크롤 우선) 탭하면 조작, "지도 잠금"으로 다시 잠금
+  - **함정**: CSS grid 칸은 기본 `min-width:auto`라 안쪽 입력창 폭만큼 벌어져 집 벽을 뚫는다 → 칸마다 `minmax(0,1fr)`, 입력창 `min-w-0`
+
+## 4. 구현
+
+### 스택
+Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS) · 카카오맵 JS SDK · Vercel 배포 예정. 나중에 PWA → 필요하면 Capacitor로 앱 포장(재작성 없음).
+
+### 접근 제어: 로그인 없이 "방 링크를 아는 사람만"
+- 방 id는 추측 불가능한 `uuid`. 링크 = 열쇠.
+- 클라이언트가 모든 요청에 헤더 `x-trip-id: <방 id>`를 붙이고(`src/lib/supabase.ts`), RLS 정책이 `trip_id = cur_trip()`(헤더 값)인 행만 허용한다 (`0001_init.sql`).
+- 방 생성만 RPC `create_trip()`(id를 돌려줘야 하므로).
+- 입장하면 "누구세요?"에서 이름을 고르고 `localStorage`에 기억 → 모든 수정에 `updated_by`로 실린다. 4명 용도라 이름 사칭은 위험으로 보지 않는다.
+
+### 데이터 모델 (`supabase/migrations/0001_init.sql`)
+| 테이블 | 핵심 컬럼 |
+|---|---|
+| `trips` | name, start_date, end_date, `members text[]` |
+| `places` | trip_id, day, pos, name, address, lat, lng, kakao_id, time, memo, updated_by |
+| `expenses` | trip_id, title, `amount int`(원), paid_by, `split_among text[]`, category, place_id, updated_by |
+| `history` | trip_id, at, actor, tbl, row_id, op(INSERT/UPDATE/DELETE), old jsonb, new jsonb |
+
+### 편집이력: 앱이 아니라 DB가 기록한다
+- `places`/`expenses`에 `AFTER INSERT/UPDATE/DELETE` 트리거 `log_history()` → 앱 코드가 기록을 빼먹을 수 없다.
+- 의미 없는 UPDATE(실제 값 변화 없음, `updated_at`/`updated_by`만 바뀜)는 기록하지 않는다.
+- **삭제는 `remove_row()` RPC로만**: 트리거는 "누가 지웠는지" 알 수 없으므로 RPC가 먼저 `updated_by`를 찍고 지운다.
+- **원상복구 = `revert_history(id, actor)`**: INSERT는 삭제로, UPDATE/DELETE는 `old` 스냅샷으로 upsert. 되돌린 행동도 새 이력으로 남는다(이력은 지우지 않는 append-only).
+
+### 정산 (`src/lib/settle.ts`)
+1. 사람별 순잔액 = 낸 돈 − 부담할 돈. 지출마다 `amount / split_among` 을 내림(`floor`)해 부담, **나머지 끝수는 결제자 부담** (원 단위 정수라 합계가 항상 0).
+2. 가장 많이 줄 사람 → 가장 많이 받을 사람으로 반복 → 송금 횟수 ≤ 인원−1.
+- 저장하지 않고 화면에서 계산. 테스트: `npm test`.
+
+### 지도·장소 검색
+카카오 JS SDK의 `services.Places`를 브라우저에서 직접 호출 → **REST 키/서버 라우트 불필요**. 번호 핀(`CustomOverlay`) + 경로선(`Polyline`). 길찾기는 `map.kakao.com/link/to/이름,위도,경도` 링크(폰에서 카카오맵 앱이 열림). SDK 키는 도메인 등록 필요.
+
+### 동기화
+**5초 폴링**(탭이 숨겨져 있으면 멈춤). 이유: Supabase Realtime `postgres_changes`는 RLS를 JWT로 평가해서 헤더 기반 RLS와 맞지 않고, 4명이면 폴링으로 충분. 느리면 방 id 채널 broadcast("바뀜" 신호 → 재조회)로 교체 예정.
+
+### 디렉터리
+```
+src/app/page.tsx            첫 화면(방 만들기, 최근 방)
+src/app/t/[id]/page.tsx     여행방 (→ components/TripView)
+src/app/demo/page.tsx       ★ 새 디자인(3층 집) 데모. Supabase/카카오 없이 메모리 상태
+src/app/globals.css         디자인 토큰(@theme) + 모바일 공통 규칙
+src/app/fonts/              이서윤체 woff2
+src/components/             TripView, Plan(1F), Ledger(2F), History(3F), KakaoMap
+src/lib/                    supabase(헤더 클라이언트), settle(+test), who(멤버 색·호실), types
+supabase/migrations/        0001_init.sql
+supabase/tests/rls.sql      로컬 Postgres 검증(이력·복원·다른 방 차단)
+fonts-src/                  폰트 원본 (git 제외, 라이선스)
+```
+
+## 5. 지금 상태
+
+| 항목 | 상태 |
+|---|---|
+| 새 디자인(3층 집, 사랑방, 호실, 공사 일지, 모바일) | **`/demo` 에만** 있음 (메모리 상태, 새로고침하면 초기화) |
+| 실제 앱 `/t/[id]` | **구 디자인(탭 3개)**. 새 컨셉으로 이식 필요. 화면 제목도 아직 "친친친" |
+| DB 마이그레이션 | `0001_init.sql` 작성·로컬 검증 완료, **Supabase에는 아직 미적용** |
+| 카카오 JS 키 | 미설정 (`.env.local`) |
+| 사랑방(메모) 테이블 | 미작성 — 아래 로드맵 |
+| 검증 | 정산 `npm test` ✓, 로컬 Postgres RLS/이력/복원 ✓, `next build` ✓. **실제 Supabase 헤더 RLS, 카카오맵 실동작, 실기기 모바일은 미검증** |
+
+## 6. 실행
+
+```bash
+cp .env.example .env.local
+#  NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY (publishable 키 가능)
+#  NEXT_PUBLIC_KAKAO_JS_KEY  (developers.kakao.com → 플랫폼 > Web 에 localhost:3000 + 배포 도메인)
+#  ※ service_role / secret 키는 쓰지 않는다. 브라우저에 노출되는 값만 NEXT_PUBLIC_ 에.
+# Supabase SQL Editor 에 supabase/migrations/0001_init.sql 통째로 실행
+npm run dev          # http://localhost:3000  (/demo 에서 새 디자인)
+npm test             # 정산 로직
+```
+
+## 7. 로드맵
+
+1. **새 디자인을 실제 앱으로 이식**: 3층 집 레이아웃, 호실, 공사 일지 용어, 이름 3F 반영
+2. **사랑방(4F)**: `memos`(id, trip_id, text, pinned, updated_by, updated_at) + 이력 트리거, `remove_row`/`revert_history`에 `memos` 분기 추가, `history.tbl`에 포함
+3. Supabase 적용 → 헤더 RLS·이력·원상복구 실연동 검증, 카카오 키 연결
+4. PWA(manifest·아이콘·홈 화면 추가), Vercel 배포(도메인을 카카오에 등록)
+5. 나중에: 해외(외화·환율), 동시 수정 충돌, Realtime broadcast, 영수증 사진, 송금 딥링크, Capacitor 앱
+
+## 8. 알아둘 함정
+
+- **Node 18**: Tailwind는 `4.3.3` 고정(4.3.5+는 ESM 전용 magic-string 때문에 빌드 실패). `@tailwindcss/oxide-linux-x64-gnu`는 npm optional 의존성 버그로 빠지므로 devDependency로 고정.
+- **폰트 라이선스**: 이서윤체는 "수정 후 재배포 금지". woff2 변환본은 **비공개 저장소일 때만** 커밋. 저장소를 공개하면 제거하고 라이선스 재확인. 제주돌담체는 웹폰트 사용 시 별도 문의 문구가 있어 보류.
+- 키: `.env*`는 git 제외. secret 키는 앱 코드에 쓰지 않는다.

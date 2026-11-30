@@ -90,7 +90,7 @@ export default function Demo() {
         <div className="flex gap-2">
           <textarea className="min-w-0 flex-1 resize-none" rows={2} placeholder="다 같이 볼 메모를 붙여요 (공지, 준비물, 먹고 싶은 것…)" value={note} onChange={(e) => setNote(e.target.value)} />
           <button onClick={post} className="rounded-lg bg-ink px-4 text-white">붙이기</button></div>
-        <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <ul className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 md:grid-cols-3">
           {[...memos].sort((a, b) => +b.pinned - +a.pinned).map((m) => (
             <li key={m.id} className="relative flex min-h-32 flex-col rounded-sm p-3 pt-5 text-sm shadow-md"
               style={{ background: `color-mix(in srgb, ${colorOf(m.by, M)} 28%, #fffdf5)`, transform: `rotate(${((m.id % 5) - 2) * 0.9}deg)` }}>
@@ -105,11 +105,11 @@ export default function Demo() {
         </ul>
       </div>),
       "1F": (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
           <div className="space-y-3">
             <div className="flex gap-1">{[1, 2].map((d) => <button key={d} onClick={() => setDay(d)}
               className={`rounded-full px-4 py-1.5 text-sm ${d === day ? "bg-ink text-paper" : "bg-ink/10"}`}>{d}일차</button>)}</div>
-            <div className="flex gap-2"><input className="flex-1" placeholder="장소 검색 (실제 앱에서는 카카오 검색)" disabled /><button disabled className="rounded-lg bg-ink px-3 text-white">검색</button></div>
+            <div className="flex gap-2"><input className="min-w-0 flex-1" placeholder="장소 검색 (실제 앱에서는 카카오 검색)" disabled /><button disabled className="rounded-lg bg-ink px-3 text-white">검색</button></div>
             <ol className="space-y-2">{list.map((p, i) => (
               <li key={p.id} className={`${card} p-3`}>
                 <div className="flex items-center gap-2">
@@ -117,12 +117,12 @@ export default function Demo() {
                   <button onClick={() => setSel(p.id)} className="flex-1 !justify-start text-left"><b>{p.name}</b></button><button onClick={() => delP(p)} className="px-2 text-m0" aria-label="철거">✕</button></div>
                 <p className="ml-8 text-xs text-ink/55">{p.addr}</p>
                 <div className="ml-8 mt-2 flex gap-2">
-                  <input type="time" defaultValue={p.time} key={p.time} onBlur={(e) => editP(p, "time", e.target.value)} />
+                  <input type="time" className="w-36 shrink-0" defaultValue={p.time} key={p.time} onBlur={(e) => editP(p, "time", e.target.value)} />
                   <input className="min-w-0 flex-1" placeholder="메모" defaultValue={p.memo} key={p.memo} onBlur={(e) => editP(p, "memo", e.target.value)} /></div>
                 <div className="ml-8 mt-1 flex justify-between text-xs text-ink/40"><span>마지막 보수 <Who name={p.by} members={M} unit /></span><span className="text-caramel underline">카카오맵 길찾기</span></div>
               </li>))}</ol>
           </div>
-          <svg viewBox="0 0 100 80" className="order-first h-56 w-full rounded-2xl md:order-none md:h-full md:min-h-96" role="img" aria-label="데모 지도">
+          <svg viewBox="0 0 100 80" preserveAspectRatio="xMidYMid slice" className="order-first h-56 w-full rounded-2xl md:order-none md:h-full md:min-h-96" role="img" aria-label="데모 지도">
             <path d="M0 0H100V80H0Z" fill="#ece5da" /><path d="M85 0Q70 40 100 80V0Z" fill="#cfe0e6" />
             <polyline fill="none" stroke="#b0682f" strokeWidth="0.8" strokeOpacity="0.8" points={list.map((p) => `${p.x},${p.y}`).join(" ")} />
             {list.map((p, i) => <g key={p.id}><circle cx={p.x} cy={p.y} r={sel === p.id ? 4.8 : 3.2} fill={sel === p.id ? "#b0682f" : "#33241b"} stroke="#fff" strokeWidth="0.6" />
@@ -133,7 +133,7 @@ export default function Demo() {
         </div>),
 
       "2F": (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
           <div className="space-y-3">
             <div className={`${card} space-y-1 p-3 text-sm`}>
               <p>총 지출 <b>{won(total)}</b> · 1인당 평균 <b>{won(Math.round(total / 4))}</b></p>
@@ -155,7 +155,7 @@ export default function Demo() {
       "3F": (
         <div className="space-y-5">
           {/* 호실 문패 */}
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 md:grid-cols-4">
             {M.map((m) => {
               const mine = hs.filter((h) => h.who === m), n = (k: Kind) => mine.filter((h) => h.kind === k).length;
               return (

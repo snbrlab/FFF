@@ -36,7 +36,7 @@ export default function Ledger({ db, trip, exps, places, nick, reload }: {
     split: e.split_among, category: e.category ?? "기타", place_id: e.place_id ?? "" }); };
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
       <div className="space-y-3">
         <div className="rounded-2xl bg-white shadow-sm ring-1 ring-ink/5 p-3 text-sm space-y-1">
           <p>총 지출 <b>{won(total)}</b> · 1인당 평균 <b>{won(Math.round(total / trip.members.length))}</b></p>

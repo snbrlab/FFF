@@ -49,7 +49,7 @@ export default function Plan({ db, trip, places, nick, reload, days }: {
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
       <div className="space-y-3">
         <div className="flex gap-1 overflow-x-auto">
           {Array.from({ length: days }, (_, i) => i + 1).map((d) => (
@@ -58,7 +58,7 @@ export default function Plan({ db, trip, places, nick, reload, days }: {
           ))}
         </div>
         <div className="flex gap-2">
-          <input className="flex-1" placeholder="장소 검색 (예: 성수 카페)" value={q}
+          <input className="min-w-0 flex-1" placeholder="장소 검색 (예: 성수 카페)" value={q}
             onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && search()} />
           <button onClick={search} className="rounded-lg bg-ink px-3 text-white">검색</button>
         </div>
@@ -83,7 +83,7 @@ export default function Plan({ db, trip, places, nick, reload, days }: {
               </div>
               <p className="ml-8 text-xs text-ink/55">{p.address}</p>
               <div className="ml-8 mt-2 flex gap-2">
-                <input type="time" defaultValue={p.time ?? ""} onBlur={(e) => e.target.value !== (p.time ?? "") && patch(p, { time: e.target.value || null })} />
+                <input type="time" className="w-36 shrink-0" defaultValue={p.time ?? ""} onBlur={(e) => e.target.value !== (p.time ?? "") && patch(p, { time: e.target.value || null })} />
                 <input className="flex-1" placeholder="메모" defaultValue={p.memo ?? ""} onBlur={(e) => e.target.value !== (p.memo ?? "") && patch(p, { memo: e.target.value || null })} />
               </div>
               <div className="ml-8 mt-1 flex justify-between text-xs text-ink/40">
