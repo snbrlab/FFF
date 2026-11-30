@@ -72,11 +72,10 @@ export default function House({ title, subtitle, floors, members, me, top }: {
   );
 }
 
-// 지붕 (굴뚝 포함). 입장 화면에서도 쓴다.
+// 지붕. 입장 화면·첫 화면에서도 쓴다.
 export function Roof({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div className="relative">
-      <div className="absolute left-[68%] top-3 h-14 w-7 bg-ink" aria-hidden />
       <div className="relative text-center text-paper" style={{ width: "108%", marginLeft: "-4%", height: 156, background: "var(--color-brick)", clipPath: "polygon(50% 0,100% 100%,0 100%)" }}>
         <div className="absolute inset-x-0 bottom-3 px-[18%]">
           <h1 className="font-title text-6xl leading-none text-white">3F</h1>

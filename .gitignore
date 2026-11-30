@@ -8,3 +8,5 @@ fonts-src/
 
 # 폰트 라이선스: 파일 재배포 금지 → 공개 저장소에 올리지 않는다 (배포는 vercel CLI 로 로컬에서)
 src/app/fonts/
+
+.vercel

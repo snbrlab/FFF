@@ -44,7 +44,6 @@ export default function Home() {
       </div>
       {recent.length > 0 && <section className="px-4 pt-6"><h2 className="mb-2 text-sm text-ink/60">최근 집</h2>
         <ul className="space-y-1">{recent.map((t) => <li key={t.id}><a href={`/t/${t.id}`} className="block rounded-lg bg-white px-3 py-2.5 shadow-sm ring-1 ring-ink/5">{t.name}</a></li>)}</ul></section>}
-      <p className="px-4 pt-6 text-center text-xs text-ink/40"><a href="/demo" className="underline">데모 집 둘러보기</a></p>
       <Credits />
     </main>
   );
