@@ -93,8 +93,11 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-8 text-xs">
                   <Extra kind="memo" value={p.memo} onSave={async (v) => done((await db.from("places").update({ memo: v, updated_by: nick }).eq("id", p.id)).error)} />
                   {ds.length > 0 && <span className="shrink-0 whitespace-nowrap rounded-full bg-m2/30 px-2 py-1 text-ink">✓ {ds.join("·")}일차</span>}
+                  {/* 카카오맵 장소 페이지(사진·리뷰·영업시간). 카카오 id 가 없으면 지도 위치 */}
+                  <a href={p.kakao_id ? `https://place.map.kakao.com/${p.kakao_id}` : `https://map.kakao.com/link/map/${encodeURIComponent(p.name)},${p.lat},${p.lng}`}
+                    target="_blank" rel="noreferrer" className="ml-auto shrink-0 text-brick underline">카카오맵</a>
                   <button onClick={() => setPicking(picking === p.id ? null : p.id)} aria-expanded={picking === p.id}
-                    className={`compact ml-auto shrink-0 rounded-full px-2.5 py-1 ${picking === p.id ? "bg-ink text-paper" : "bg-ink/5 text-ink/70 hover:bg-ink/10"}`}>→ 일정</button>
+                    className={`compact shrink-0 rounded-full px-2.5 py-1 ${picking === p.id ? "bg-ink text-paper" : "bg-ink/5 text-ink/70 hover:bg-ink/10"}`}>→ 일정</button>
                 </div>
                 {picking === p.id && <div className="mt-2 flex flex-wrap gap-1 pl-8">
                   {Array.from({ length: days }, (_, i) => i + 1).map((d) => (

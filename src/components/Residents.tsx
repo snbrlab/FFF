@@ -17,7 +17,8 @@ const LABEL: Record<string, string> = { day: "일차", pos: "순서", name: "이
 const show = (v: unknown) => (v == null || v === "" ? "없음" : Array.isArray(v) ? v.join(", ") : String(v));
 const cut = (s: unknown, n = 20) => { const t = String(s ?? ""); return t.length > n ? t.slice(0, n) + "…" : t; };
 
-export function describe(h: Hist): string {
+// starred: 지금 별표돼 있는 장소의 카카오 id → 일정에 들어온 장소가 별표에서 온 것인지 알아본다
+export function describe(h: Hist, starred?: Set<string>): string {
   const r = (h.new ?? h.old)!;
   if (h.tbl === "expenses" && r.category === "정산") // 송금 기록
     return `송금 ${r.paid_by} → ${(r.split_among as string[])[0]} ${Number(r.amount).toLocaleString("ko-KR")}원 ${h.op === "DELETE" ? "기록 취소" : h.op === "INSERT" ? "완료" : "수정"}`;
@@ -25,8 +26,8 @@ export function describe(h: Hist): string {
     const o = h.old?.day as number | undefined, n = h.new?.day as number | undefined;
     if (h.op === "INSERT" && n === 0) return `★ '${r.name}' 가고 싶은 곳에 별표`;
     if (h.op === "DELETE" && o === 0) return `★ '${r.name}' 별표 빼기`;
-    if (h.op === "UPDATE" && o === 0 && n! >= 1) return `★ '${r.name}' ${n}일차 일정에 넣기`;
-    if (h.op === "UPDATE" && n === 0 && o! >= 1) return `장소 '${r.name}' 일정에서 빼서 가고 싶은 곳으로`;
+    // 일정에 넣기 = 별표는 두고 n일차에 복사(INSERT). 같은 카카오 장소가 별표돼 있으면 별표에서 온 것
+    if (h.op === "INSERT" && n! >= 1) return starred?.has(String(r.kakao_id)) ? `★ '${r.name}' ${n}일차 일정에 넣기` : `장소 '${r.name}' ${n}일차에 추가`;
   }
   const what = h.tbl === "places" ? `장소 '${r.name}'` : h.tbl === "expenses" ? `지출 '${r.title}'` : (r.parent_id ? `사랑방 인덱스 '${cut(r.text)}'` : `사랑방 메모 '${cut(r.text)}'`);
   if (h.op === "INSERT") return `${what} ${h.tbl === "memos" ? (r.parent_id ? "붙이기" : "게시") : "추가"}`;
@@ -88,7 +89,7 @@ export function Doors({ members, me, kinds, here }: { members: string[]; me: str
   );
 }
 
-export default function Residents({ db, hist, nick, reload, members, here }: { db: SupabaseClient; hist: Hist[]; nick: string; reload: () => void; members: string[]; here?: (m: string) => Here }) {
+export default function Residents({ db, hist, nick, reload, members, here, starred }: { db: SupabaseClient; hist: Hist[]; nick: string; reload: () => void; members: string[]; here?: (m: string) => Here; starred?: Set<string> }) {
   const shown = hist.filter((h) => describe(h) !== ""); // 의미 없는 수정 기록은 빼고 보여 준다
   async function revert(h: Hist) {
     if (!confirm(`${unitOf(h.actor, members)}호 ${h.actor}의 [${KIND[h.op]}]을 원상복구할까요?`)) return;
@@ -100,7 +101,7 @@ export default function Residents({ db, hist, nick, reload, members, here }: { d
       <Doors members={members} me={nick} here={here} kinds={shown.map((h) => ({ who: h.actor, kind: KIND[h.op] }))} />
       <section>
         <LogBook count={shown.length}>
-          {shown.map((h) => <LogRow key={h.id} who={h.actor} members={members} kind={KIND[h.op]} text={describe(h)} at={when(h.at)} onUndo={() => revert(h)} />)}
+          {shown.map((h) => <LogRow key={h.id} who={h.actor} members={members} kind={KIND[h.op]} text={describe(h, starred)} at={when(h.at)} onUndo={() => revert(h)} />)}
         </LogBook>
       </section>
     </div>

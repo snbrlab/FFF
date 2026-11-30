@@ -106,7 +106,8 @@ export default function TripView({ id }: { id: string }) {
         <Wishes db={db} trip={trip} places={places} nick={nick} reload={load} days={days} />
       </div> },
     { k: "3F", name: "입주민", summary: `입주민 ${members.length}명 · 기록 ${hist.filter((h) => describe(h) !== "").length}${hist.length >= 200 ? "+" : ""}건`,
-      body: <Residents db={db} hist={hist} nick={nick} reload={load} members={members} here={here} /> },
+      body: <Residents db={db} hist={hist} nick={nick} reload={load} members={members} here={here}
+        starred={new Set(places.filter((p) => p.day === 0 && p.kakao_id).map((p) => p.kakao_id!))} /> },
     { k: "2F", name: "가계부", summary: `총 ${won(total)}${total ? (left ? ` · 송금 ${left}건 남음` : " · 정산 끝") : ""}`,
       body: <Ledger db={db} trip={trip} exps={exps} places={places} nick={nick} reload={load} /> },
     { k: "1F", name: "일정", summary: `${places.filter((p) => p.day >= 1).length}곳 · ${days}일`,
