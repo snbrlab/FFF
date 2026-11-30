@@ -28,8 +28,8 @@ export function describe(h: Hist): string {
     if (h.op === "UPDATE" && o === 0 && n! >= 1) return `★ '${r.name}' ${n}일차 일정에 넣기`;
     if (h.op === "UPDATE" && n === 0 && o! >= 1) return `장소 '${r.name}' 일정에서 빼서 가고 싶은 곳으로`;
   }
-  const what = h.tbl === "places" ? `장소 '${r.name}'` : h.tbl === "expenses" ? `지출 '${r.title}'` : `사랑방 메모 '${cut(r.text)}'`;
-  if (h.op === "INSERT") return `${what} ${h.tbl === "memos" ? "게시" : "추가"}`;
+  const what = h.tbl === "places" ? `장소 '${r.name}'` : h.tbl === "expenses" ? `지출 '${r.title}'` : (r.parent_id ? `사랑방 인덱스 '${cut(r.text)}'` : `사랑방 메모 '${cut(r.text)}'`);
+  if (h.op === "INSERT") return `${what} ${h.tbl === "memos" ? (r.parent_id ? "붙이기" : "게시") : "추가"}`;
   if (h.op === "DELETE") return `${what} 삭제`;
   const changed = Object.keys(h.new!).filter((k) => JSON.stringify(h.new![k]) !== JSON.stringify(h.old![k]));
   if (changed.includes("pinned")) return `${what} ${h.new!.pinned ? "고정" : "고정 해제"}`;

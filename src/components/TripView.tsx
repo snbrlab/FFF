@@ -100,7 +100,7 @@ export default function TripView({ id }: { id: string }) {
   const here = (m: string) => hereOf(visits, m, serverNow);
 
   const floors: FloorDef[] = [
-    { k: "4F", name: "사랑방", summary: `메모 ${memos.length}장 · ★ ${places.filter((p) => p.day === 0).length}곳`,
+    { k: "4F", name: "사랑방", summary: `메모 ${memos.filter((m) => !m.parent_id).length}장 · ★ ${places.filter((p) => p.day === 0).length}곳`,
       body: <div className="space-y-8">
         <Lounge db={db} tripId={trip.id} memos={memos} nick={nick} members={members} reload={load} />
         <Wishes db={db} trip={trip} places={places} nick={nick} reload={load} days={days} />

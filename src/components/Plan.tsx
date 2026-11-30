@@ -126,7 +126,7 @@ export default function Plan({ db, trip, places, nick, reload, days }: {
 }
 
 // 시간·메모: 비어 있으면 "+ 시간" 버튼만, 누르면 입력창. 값이 있으면 칩으로 보이고 누르면 고친다.
-function Extra({ kind, value, onSave }: { kind: "time" | "memo"; value: string | null; onSave: (v: string | null) => void }) {
+export function Extra({ kind, value, onSave }: { kind: "time" | "memo"; value: string | null; onSave: (v: string | null) => void }) {
   const [open, setOpen] = useState(false);
   const label = kind === "time" ? "시간" : "메모";
   if (open) {

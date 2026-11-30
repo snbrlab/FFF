@@ -7,7 +7,7 @@ import type { Place, Trip } from "@/lib/types";
 import { Who } from "@/lib/who";
 import { dayDate } from "@/lib/when";
 import KakaoMap from "./KakaoMap";
-import { Finder, GAP, type Hit } from "./Plan";
+import { Extra, Finder, GAP, type Hit } from "./Plan";
 
 export default function Wishes({ db, trip, places, nick, reload, days }: {
   db: SupabaseClient; trip: Trip; places: Place[]; nick: string; reload: () => void; days: number;
@@ -29,8 +29,8 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
   async function toDay(p: Place, d: number) { // 그날 일정 맨 끝에 복사 (별표는 그대로)
     if (places.some((x) => x.day === d && same(x, p))) return setErr(`'${p.name}'은(는) 이미 ${d}일차 일정에 있어요`);
     const last = Math.max(0, ...places.filter((x) => x.day === d).map((x) => x.pos));
-    const { lat, lng, name, address, kakao_id } = p;
-    done((await db.from("places").insert({ trip_id: trip.id, day: d, pos: last + GAP, name, address, lat, lng, kakao_id, updated_by: nick })).error);
+    const { lat, lng, name, address, kakao_id, memo } = p; // 별표에 적은 메모도 같이 가져간다
+    done((await db.from("places").insert({ trip_id: trip.id, day: d, pos: last + GAP, name, address, lat, lng, kakao_id, memo, updated_by: nick })).error);
   }
   // 이 별표 장소가 들어간 일정 일차들
   // 같은 장소 = 카카오 장소 id 가 같을 때 (장소는 모두 카카오 검색으로 넣으므로 id 가 있다. 이름은 동명 지점이 있어 쓰지 않는다)
@@ -52,6 +52,9 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
                   <button onClick={() => unstar(p)} aria-label="별표 빼기" title="별표 빼기" className="compact h-7 w-7 shrink-0 rounded-full text-lg leading-none text-m3 hover:bg-m3/15">★</button>
                   <button onClick={() => setSel(sel === p.id ? null : p.id)} className="compact min-w-0 flex-1 break-words pt-0.5 text-left">
                     <b>{p.name}</b><span className="block text-xs text-ink/55">{p.address}</span></button>
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-9">
+                  <Extra kind="memo" value={p.memo} onSave={async (v) => done((await db.from("places").update({ memo: v, updated_by: nick }).eq("id", p.id)).error)} />
                 </div>
                 <p className="mt-1 pl-9 text-xs text-ink/45"><Who name={p.updated_by} members={trip.members} /></p>
                 {/* 일정에 넣기 + 이미 들어간 일차 표시: 한 줄을 통째로 써서 좁은 카드에서도 넘치지 않게 */}
