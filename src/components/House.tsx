@@ -129,7 +129,7 @@ export function Door({ name, members, me, children, onClick, here }: {
   const Tag = onClick ? "button" : "div";
   const open = here?.open ?? 0;
   return (
-    <div className="flex flex-col items-center">
+    <div className="mx-auto flex w-full max-w-[11rem] flex-col items-center"> {/* 폭 상한: 넓은 칸에서 아치가 반원 돔처럼 퍼지지 않게 (폰에서 보이는 크기) */}
       <Tag onClick={onClick} className={`relative block w-full rounded-t-[999px] px-2 pb-3 pt-9 text-center shadow-sm ring-4 ring-ink ${onClick ? "transition hover:-translate-y-0.5" : ""}`}
         style={{ background: `color-mix(in srgb, ${colorOf(name, members)} 30%, white)` }}>
         <span className="mx-auto flex w-fit items-center gap-1.5 rounded bg-ink px-2 py-0.5 text-sm text-brick">
