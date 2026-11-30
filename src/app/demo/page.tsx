@@ -43,7 +43,7 @@ const H0: H[] = [
 
 export default function Demo() {
   const [me, setMe] = useState("나");
-  const [floor, setFloor] = useState<Floor>("1F");
+  const [openF, setOpenF] = useState<Floor[]>(["1F"]); // 층마다 따로 접고 펴기
   const [day, setDay] = useState(1);
   const [sel, setSel] = useState<number | null>(null);
   const [ps, setPs] = useState(P0);
@@ -83,6 +83,13 @@ export default function Demo() {
   const list = ps.filter((p) => p.day === day);
   const total = es.reduce((a, e) => a + e.amount, 0);
   const card = "rounded-2xl bg-white shadow-sm ring-1 ring-ink/5";
+
+  const summary = (k: Floor) => k === "4F" ? `메모 ${memos.length}장` : k === "3F" ? `입주민 4명 · 기록 ${hs.length}건` : k === "2F" ? `총 ${won(total)}` : `${ps.length}곳 · 2일`;
+  const toggle = (k: Floor) => setOpenF((o) => (o.includes(k) ? o.filter((x) => x !== k) : [...o, k]));
+  const go = (k: Floor) => { // 안내도에서 누르면 펴고 그 층으로 스크롤
+    setOpenF((o) => (o.includes(k) ? o : [...o, k]));
+    setTimeout(() => document.getElementById(`floor-${k}`)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }), 50);
+  };
 
   const body: Record<Floor, ReactNode> = {
     "4F": (
@@ -174,13 +181,16 @@ export default function Demo() {
           {/* 공사 일지 */}
           <section>
             <h2 className="mb-2 text-lg">관리사무소 공사 일지</h2>
-            <ul className="space-y-2">{hs.map((h) => (
-              <li key={h.id} className={`${card} flex items-start gap-3 p-3 text-sm`} style={{ borderLeft: `4px solid ${colorOf(h.who, M)}` }}>
-                <div className="flex-1">
-                  <p><Who name={h.who} members={M} unit /> <span className={`ml-1 rounded-full px-2 py-0.5 text-xs ${KIND_STYLE[h.kind]}`}>{h.kind}</span></p>
-                  <p className="mt-0.5">{h.text}</p>
-                  <p className="text-xs text-ink/40">{h.at}</p></div>
-                {h.undo && <button onClick={() => { h.undo!(); setHs((a) => a.filter((x) => x.id !== h.id)); }} className="shrink-0 rounded-lg bg-ink/5 px-2 py-1 text-xs">원상복구</button>}
+            <ul className="divide-y divide-ink/10 rounded-2xl bg-white px-3 shadow-sm ring-1 ring-ink/5">{hs.map((h) => (
+              <li key={h.id} className="flex items-center gap-x-2 py-2 text-sm">
+                <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colorOf(h.who, M) }} aria-hidden />
+                <span className="w-12 shrink-0 text-xs tabular-nums text-ink/40">{h.at}</span>
+                <span className="min-w-0 flex-1">
+                  <b>{unitOf(h.who, M)}호 {h.who}</b>
+                  <span className={`mx-1.5 rounded px-1.5 py-0.5 text-xs ${KIND_STYLE[h.kind]}`}>{h.kind}</span>
+                  {h.text}
+                </span>
+                {h.undo && <button onClick={() => { h.undo!(); setHs((a) => a.filter((x) => x.id !== h.id)); }} className="shrink-0 px-1 text-xs text-ink/50 underline">원상복구</button>}
               </li>))}</ul>
           </section>
         </div>),
@@ -192,9 +202,35 @@ export default function Demo() {
         <label>로그인한 입주민{" "}
           <select value={me} onChange={(e) => setMe(e.target.value)}>{M.map((m) => <option key={m} value={m}>{unitOf(m, M)}호 {m}</option>)}</select></label>
       </div>
-      <p className="mb-3 text-xs text-ink/55">데모 화면 — 저장되지 않아요. 층 머리를 눌러 층을 옮기세요. 1F에서 고치고, 2F에서 지출을 넣고, 3F에서 원상복구해 보세요.</p>
+      <p className="mb-3 text-xs text-ink/55">데모 화면 — 저장되지 않아요. 층 머리를 눌러 접고 펴세요. 1F에서 고치고, 2F에서 지출을 넣고, 3F에서 원상복구해 보세요.</p>
 
-      <div className="mx-auto max-w-2xl px-4">
+      <div className="mx-auto grid max-w-4xl gap-6 md:grid-cols-[13rem_minmax(0,1fr)]">
+        {/* 층별 안내도 (데스크톱만): 건물 옆 빈 공간 */}
+        <aside className="hidden self-end md:sticky md:bottom-4 md:block">
+          <div className="rounded-2xl bg-ink p-4 text-paper shadow-md">
+            <p className="text-xs text-paper/50">층별 안내</p>
+            <ul className="mt-1 divide-y divide-paper/10">
+              {FLOORS.map(([k, name]) => (
+                <li key={k}>
+                  <button onClick={() => go(k)} className="flex w-full items-center gap-3 py-2.5 text-left hover:text-caramel">
+                    <span className="w-9 text-xl text-caramel">{k}</span>
+                    <span className="min-w-0 flex-1">{name}<span className="block truncate text-xs text-paper/50">{summary(k)}</span></span>
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${openF.includes(k) ? "bg-caramel" : "bg-paper/20"}`} title={openF.includes(k) ? "펼침" : "접힘"} />
+                  </button></li>))}
+            </ul>
+            <p className="mt-4 text-xs text-paper/50">입주민 명부</p>
+            <ul className="mt-1">
+              {M.map((m) => (
+                <li key={m} className="flex items-center gap-2 py-1 text-sm">
+                  <i className="h-2.5 w-2.5 rounded-full" style={{ background: colorOf(m, M) }} />
+                  <span className="text-paper/50">{unitOf(m, M)}호</span>{m}{m === me && <span className="text-xs text-caramel">(나)</span>}</li>))}
+            </ul>
+            <div className="mt-4 flex gap-2 text-xs">
+              <button onClick={() => setOpenF(FLOORS.map(([k]) => k))} className="flex-1 rounded-lg bg-paper/10 px-2 py-1.5 hover:bg-paper/20">모두 펴기</button>
+              <button onClick={() => setOpenF([])} className="flex-1 rounded-lg bg-paper/10 px-2 py-1.5 hover:bg-paper/20">모두 접기</button></div>
+          </div>
+        </aside>
+        <div className="min-w-0 px-4 md:px-0">
         {/* 지붕 */}
         <div className="relative">
           <div className="absolute left-[68%] top-3 h-14 w-7 bg-ink" aria-hidden />
@@ -209,11 +245,11 @@ export default function Demo() {
         {/* 집 몸통: 층마다 두꺼운 바닥 벽으로 분리 */}
         <div className="border-x-[8px] border-ink bg-paper">
           {FLOORS.map(([k, name]) => {
-            const open = floor === k;
-            const sum = k === "4F" ? `메모 ${memos.length}장` : k === "3F" ? `입주민 4명 · 기록 ${hs.length}건` : k === "2F" ? `총 ${won(total)}` : `${ps.length}곳 · 2일`;
+            const open = openF.includes(k);
+            const sum = summary(k);
             return (
-              <section key={k} className="border-b-[8px] border-ink" aria-label={`${k} ${name}`}>
-                <button onClick={() => setFloor(k)} aria-expanded={open}
+              <section key={k} id={`floor-${k}`} className="scroll-mt-4 border-b-[8px] border-ink" aria-label={`${k} ${name}`}>
+                <button onClick={() => toggle(k)} aria-expanded={open}
                   className={`flex w-full items-center gap-3 p-3 text-left transition ${open ? "sticky top-0 z-20 bg-[#efdcc8]" : "hover:bg-ink/5"}`}>
                   <span className={`flex h-14 w-16 shrink-0 items-center justify-center rounded-md text-3xl ring-2 ${open ? "bg-ink text-caramel ring-caramel" : "bg-ink/80 text-paper/70 ring-transparent"}`}>{k}</span>
                   <span className="flex-1"><span className="block text-lg">{name}</span><span className="block text-xs text-ink/55">{sum}</span></span>
@@ -225,6 +261,7 @@ export default function Demo() {
         </div>
         {/* 지면 + 현관 */}
         <div className="relative h-5 rounded-b-md bg-m2/50"><div className="absolute left-1/2 top-0 h-5 w-24 -translate-x-1/2 rounded-b-md bg-ink/20" aria-hidden /></div>
+      </div>
       </div>
     </div>
   );
