@@ -10,7 +10,7 @@ import House, { Door, Ground, Roof, type FloorDef } from "./House";
 import Plan from "./Plan";
 import Ledger, { SETTLE } from "./Ledger";
 import { settle } from "@/lib/settle";
-import Residents from "./Residents";
+import Residents, { describe } from "./Residents";
 import Lounge from "./Lounge";
 import Wishes from "./Wishes";
 
@@ -105,7 +105,7 @@ export default function TripView({ id }: { id: string }) {
         <Lounge db={db} tripId={trip.id} memos={memos} nick={nick} members={members} reload={load} />
         <Wishes db={db} trip={trip} places={places} nick={nick} reload={load} days={days} />
       </div> },
-    { k: "3F", name: "입주민", summary: `입주민 ${members.length}명 · 기록 ${hist.length}${hist.length >= 200 ? "+" : ""}건`,
+    { k: "3F", name: "입주민", summary: `입주민 ${members.length}명 · 기록 ${hist.filter((h) => describe(h) !== "").length}${hist.length >= 200 ? "+" : ""}건`,
       body: <Residents db={db} hist={hist} nick={nick} reload={load} members={members} here={here} /> },
     { k: "2F", name: "가계부", summary: `총 ${won(total)}${total ? (left ? ` · 송금 ${left}건 남음` : " · 정산 끝") : ""}`,
       body: <Ledger db={db} trip={trip} exps={exps} places={places} nick={nick} reload={load} /> },

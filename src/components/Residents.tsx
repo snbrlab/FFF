@@ -34,6 +34,7 @@ export function describe(h: Hist): string {
   const changed = Object.keys(h.new!).filter((k) => JSON.stringify(h.new![k]) !== JSON.stringify(h.old![k]));
   if (changed.includes("pinned")) return `${what} ${h.new!.pinned ? "고정" : "고정 해제"}`;
   const diffs = changed.filter((k) => LABEL[k]).map((k) => k === "pos" ? "순서 변경" : `${LABEL[k]} ${show(k === "text" ? cut(h.old![k]) : h.old![k])} → ${show(k === "text" ? cut(h.new![k]) : h.new![k])}`);
+  if (!diffs.length) return ""; // 보여 줄 변경이 없는 수정(예: 처음 넣은 사람만 바뀜) → 목록에서 숨김
   return `${what} 수정 (${diffs.join(", ")})`;
 }
 
@@ -88,6 +89,7 @@ export function Doors({ members, me, kinds, here }: { members: string[]; me: str
 }
 
 export default function Residents({ db, hist, nick, reload, members, here }: { db: SupabaseClient; hist: Hist[]; nick: string; reload: () => void; members: string[]; here?: (m: string) => Here }) {
+  const shown = hist.filter((h) => describe(h) !== ""); // 의미 없는 수정 기록은 빼고 보여 준다
   async function revert(h: Hist) {
     if (!confirm(`${unitOf(h.actor, members)}호 ${h.actor}의 [${KIND[h.op]}]을 원상복구할까요?`)) return;
     const { error } = await db.rpc("revert_history", { p_id: h.id, p_actor: nick });
@@ -95,10 +97,10 @@ export default function Residents({ db, hist, nick, reload, members, here }: { d
   }
   return (
     <div className="space-y-5">
-      <Doors members={members} me={nick} here={here} kinds={hist.map((h) => ({ who: h.actor, kind: KIND[h.op] }))} />
+      <Doors members={members} me={nick} here={here} kinds={shown.map((h) => ({ who: h.actor, kind: KIND[h.op] }))} />
       <section>
-        <LogBook count={hist.length}>
-          {hist.map((h) => <LogRow key={h.id} who={h.actor} members={members} kind={KIND[h.op]} text={describe(h)} at={when(h.at)} onUndo={() => revert(h)} />)}
+        <LogBook count={shown.length}>
+          {shown.map((h) => <LogRow key={h.id} who={h.actor} members={members} kind={KIND[h.op]} text={describe(h)} at={when(h.at)} onUndo={() => revert(h)} />)}
         </LogBook>
       </section>
     </div>
