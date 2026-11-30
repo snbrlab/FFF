@@ -56,10 +56,12 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="flex min-w-0 flex-1 items-baseline gap-2"><span className="font-title text-lg">★ 가고 싶은 곳</span><span className="text-xs text-ink/50">{wishes.length}곳 · 별표해 두고 같이 골라요</span></h2>
+        {/* 제목은 한 줄로(줄바꿈 금지), 설명은 아래 줄 → 좁은 화면에서 버튼과 부딪혀 잘리지 않게 */}
+        <h2 className="min-w-0 flex-1"><span className="whitespace-nowrap font-title text-lg">★ 가고 싶은 곳 <span className="text-sm text-ink/50">{wishes.length}곳</span></span>
+          <span className="block text-xs text-ink/50">별표해 두고 같이 골라요</span></h2>
         {wishes.length > 0 && (["map", "list"] as const).map((k) => (
           <button key={k} onClick={() => toggle(k)} aria-pressed={view[k]}
-            className={`compact rounded-full px-3 py-1 text-xs ${view[k] ? "bg-ink text-paper" : "bg-ink/10 text-ink/60"}`}>
+            className={`compact shrink-0 rounded-full px-3 py-1 text-xs ${view[k] ? "bg-ink text-paper" : "bg-ink/10 text-ink/60"}`}>
             {k === "map" ? "지도" : "목록"} {view[k] ? "▴" : "▾"}</button>))}
       </div>
       {(wishes.length === 0 || !view.map) && search /* 지도가 없을 땐 위에 */}
