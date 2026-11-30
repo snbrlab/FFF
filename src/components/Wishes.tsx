@@ -27,13 +27,15 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
     done((await db.rpc("remove_row", { p_tbl: "places", p_id: p.id, p_actor: nick })).error);
   }
   async function toDay(p: Place, d: number) { // 그날 일정 맨 끝에 복사 (별표는 그대로)
-    if (places.some((x) => x.day === d && x.kakao_id && x.kakao_id === p.kakao_id)) return setErr(`'${p.name}'은(는) 이미 ${d}일차 일정에 있어요`);
+    if (places.some((x) => x.day === d && same(x, p))) return setErr(`'${p.name}'은(는) 이미 ${d}일차 일정에 있어요`);
     const last = Math.max(0, ...places.filter((x) => x.day === d).map((x) => x.pos));
     const { lat, lng, name, address, kakao_id } = p;
     done((await db.from("places").insert({ trip_id: trip.id, day: d, pos: last + GAP, name, address, lat, lng, kakao_id, updated_by: nick })).error);
   }
   // 이 별표 장소가 들어간 일정 일차들
-  const inDays = (p: Place) => places.filter((x) => x.day >= 1 && x.kakao_id && x.kakao_id === p.kakao_id).map((x) => x.day).sort((a, b) => a - b);
+  // 같은 장소 = 카카오 장소 id 가 같거나(검색으로 넣은 경우) 이름이 같을 때
+  const same = (x: Place, p: Place) => (x.kakao_id && x.kakao_id === p.kakao_id) || x.name === p.name;
+  const inDays = (p: Place) => [...new Set(places.filter((x) => x.day >= 1 && same(x, p)).map((x) => x.day))].sort((a, b) => a - b);
 
   return (
     <section className="space-y-3">
@@ -51,14 +53,18 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
                   <button onClick={() => setSel(sel === p.id ? null : p.id)} className="compact min-w-0 flex-1 break-words pt-0.5 text-left">
                     <b>{p.name}</b><span className="block text-xs text-ink/55">{p.address}</span></button>
                 </div>
-                <div className="mt-1.5 flex items-center justify-between gap-2 pl-9 text-xs text-ink/45">
-                  <span className="min-w-0"><Who name={p.updated_by} members={trip.members} unit />
-                    {inDays(p).length > 0 && <span className="ml-1.5 rounded-full bg-m2/30 px-2 py-0.5 text-ink">✓ {inDays(p).join("·")}일차 일정</span>}</span>
-                  <select aria-label="일정에 넣기" className="!min-h-0 rounded-full !py-1 text-xs" value=""
-                    onChange={(e) => e.target.value && toDay(p, Number(e.target.value))}>
-                    <option value="">일정에 넣기 ▾</option>
-                    {Array.from({ length: days }, (_, i) => i + 1).map((d) => <option key={d} value={d}>{d}일차 · {dayDate(trip, d)}</option>)}
-                  </select>
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 pl-9 text-xs text-ink/45">
+                  <span className="min-w-0"><Who name={p.updated_by} members={trip.members} unit /></span>
+                  {/* 일정에 넣기 + 이미 들어간 일차 표시 */}
+                  <span className="flex items-center gap-1.5">
+                    {inDays(p).length > 0 && <span className="whitespace-nowrap rounded-full bg-m2/30 px-2 py-1 text-ink">✓ {inDays(p).join("·")}일차에 있음</span>}
+                    <select aria-label="일정에 넣기" className="!min-h-0 rounded-full !py-1 text-xs" value=""
+                      onChange={(e) => e.target.value && toDay(p, Number(e.target.value))}>
+                      <option value="">{inDays(p).length ? "다른 날에도 넣기 ▾" : "일정에 넣기 ▾"}</option>
+                      {Array.from({ length: days }, (_, i) => i + 1).map((d) => (
+                        <option key={d} value={d} disabled={inDays(p).includes(d)}>{d}일차 · {dayDate(trip, d)}{inDays(p).includes(d) ? " ✓ 있음" : ""}</option>))}
+                    </select>
+                  </span>
                 </div>
               </li>))}
           </ul>
