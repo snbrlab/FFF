@@ -22,8 +22,9 @@ export function loadKakao(): Promise<any> {
 const pin = (n: number, on: boolean, star = false, color = "#d4a24c") => `<div style="background:${star ? color : on ? "#c05f58" : "#3e3b2f"};color:#fff;border-radius:50%;width:${on ? 34 : 26}px;height:${on ? 34 : 26}px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:${on ? 15 : 13}px;border:${star && on ? "3px solid #3e3b2f" : "2px solid #fff"};box-shadow:0 1px 4px #0006">${star ? "★" : n}</div>`;
 
 // sel: 목록에서 누른 장소 id → 그 핀을 크게 + 카라멜색 + 가운데로
-// size: 기본은 넓은 화면에서 칸 높이를 꽉 채움(1F 일정). 아래에 다른 게 붙는 곳(가고 싶은 곳)은 높이를 고정해서 넘치지 않게
-export default function KakaoMap({ places, sel, star = false, pinColor, size = "relative h-[40dvh] min-h-56 w-full md:h-full md:min-h-96" }: { places: Place[]; sel?: string | null; star?: boolean; pinColor?: (p: Place) => string; size?: string }) {
+// size: 기본(1F 일정)은 넓은 화면에서 높이를 고정하고 목록을 스크롤해도 옆에 붙어 따라온다(sticky, 층 머리 아래).
+// 칸 높이를 꽉 채우게 하면 목록이 길 때 카카오맵이 처음 크기만 그려서 아래가 회색으로 비었다
+export default function KakaoMap({ places, sel, star = false, pinColor, size = "h-[40dvh] min-h-56 w-full md:sticky md:top-24 md:h-[70vh] md:max-h-[640px] md:min-h-96" }: { places: Place[]; sel?: string | null; star?: boolean; pinColor?: (p: Place) => string; size?: string }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<any>(null);
   const objs = useRef<any[]>([]);
@@ -33,6 +34,13 @@ export default function KakaoMap({ places, sel, star = false, pinColor, size = "
   const [ready, setReady] = useState(0);
   useEffect(() => setActive(!matchMedia("(pointer: coarse)").matches), []);
   useEffect(() => { map.current?.setDraggable(active); map.current?.setZoomable(active); }, [active, ready]);
+  // 지도 칸 크기가 바뀌면(화면 회전, 층 펼침 등) 카카오맵이 다시 그리게 → 빈 회색 영역 방지
+  useEffect(() => {
+    if (!el.current || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => map.current?.relayout());
+    ro.observe(el.current);
+    return () => ro.disconnect();
+  }, [ready]);
 
   // 폴링마다 새 배열이 오므로 좌표가 실제로 바뀔 때만 다시 그린다 (안 그러면 5초마다 지도 범위가 리셋됨)
   const pts = places.filter((p) => p.lat != null && p.lng != null);
