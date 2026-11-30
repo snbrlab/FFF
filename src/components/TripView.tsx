@@ -13,6 +13,7 @@ import { settle } from "@/lib/settle";
 import Residents, { describe } from "./Residents";
 import Lounge from "./Lounge";
 import Wishes from "./Wishes";
+import TripDates from "./TripDates";
 
 const won = (n: number) => n.toLocaleString("ko-KR") + "원";
 
@@ -117,7 +118,8 @@ export default function TripView({ id }: { id: string }) {
   return (
     <House title={trip.name} subtitle={subtitle} floors={floors} members={members} me={nick} here={here} mat={matText(trip)}
       top={
-        <div className="mb-3 flex items-center justify-end gap-3 text-xs text-ink/60">
+        <div className="mb-3 flex flex-wrap items-center justify-end gap-3 text-xs text-ink/60">
+          <TripDates db={db} trip={trip} places={places} exps={exps} reload={load} />
           <button className="underline" onClick={copy}>{copied ? "복사됨! 친구들에게 보내세요" : "초대 링크 복사"}</button>
           <button className="underline" onClick={() => { try { localStorage.removeItem(key); } catch {} setNick(""); }}>
             {unitOf(nick, members)}호 {nick} · 바꾸기</button>
