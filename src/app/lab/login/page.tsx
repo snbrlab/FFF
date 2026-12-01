@@ -24,8 +24,22 @@ export default function LoginLab() {
     const q = new URLSearchParams(location.search + "&" + location.hash.slice(1));
     const e = q.get("error_description") || q.get("error");
     if (e) note(`돌아온 오류: ${e}`);
-    if (q.get("code")) note("카카오에서 code 를 받아 돌아왔어요 → 세션 만드는 중");
-    sb.auth.getUser().then(({ data }) => setUser(data.user));
+    // 우리 콜백(/api/kakao/callback)이 # 뒤로 넘긴 카카오 결과
+    const kErr = q.get("kakao_error"), token = q.get("kakao_id_token"), st = q.get("kakao_state");
+    if (kErr) note(`카카오 오류: ${kErr}`);
+    if (token || kErr) history.replaceState(null, "", location.pathname); // 토큰을 주소에서 지운다
+    sb.auth.getUser().then(async ({ data }) => {
+      setUser(data.user);
+      if (!token) return;
+      const mine = localStorage.getItem("fff-lab-kakao-state");
+      note(st && st === mine ? "카카오에서 이 화면으로 돌아왔어요 (같은 앱)" : "⚠ 시작한 곳과 다른 창으로 돌아왔어요 (사파리로 튕겼을 수 있어요)");
+      // 익명이면 같은 계정에 카카오를 붙이고, 아니면 카카오로 로그인
+      const r = data.user?.is_anonymous
+        ? await sb.auth.linkIdentity({ provider: "kakao", token })
+        : await sb.auth.signInWithIdToken({ provider: "kakao", token });
+      note(r.error ? `카카오 연결 실패: ${r.error.message}` : data.user?.is_anonymous ? "익명 계정에 카카오 연결 성공" : "카카오로 로그인 성공");
+      const { data: d2 } = await sb.auth.getUser(); setUser(d2.user);
+    });
     const { data: sub } = sb.auth.onAuthStateChange((ev, s) => { setUser(s?.user ?? null); note(`상태: ${ev}`); });
     return () => sub.subscription.unsubscribe();
   }, [sb]);
@@ -35,11 +49,14 @@ export default function LoginLab() {
     const { error } = await sb.auth.signInAnonymously();
     note(error ? `익명 로그인 실패: ${error.message}` : "익명 로그인 성공");
   }
-  async function kakao() {
-    // 익명이면 같은 계정에 카카오를 붙이고(linkIdentity), 아니면 카카오로 로그인
-    const opt = { provider: "kakao" as const, options: { redirectTo: back() } };
-    const { error } = user?.is_anonymous ? await sb.auth.linkIdentity(opt) : await sb.auth.signInWithOAuth(opt);
-    if (error) note(`카카오 시작 실패: ${error.message}`);
+  // 카카오 로그인 (이메일 없이): openid + 닉네임 + 프로필 사진만 요청 → /api/kakao/callback 이 ID 토큰으로 바꿔 돌려준다
+  function kakao() {
+    const rest = process.env.NEXT_PUBLIC_KAKAO_REST_KEY;
+    if (!rest) return note("NEXT_PUBLIC_KAKAO_REST_KEY 가 없어요 (환경변수)");
+    const st = crypto.randomUUID(); localStorage.setItem("fff-lab-kakao-state", st);
+    const q = new URLSearchParams({ client_id: rest, redirect_uri: `${location.origin}/api/kakao/callback`, response_type: "code",
+      scope: "openid profile_nickname profile_image", state: `${back().replace(location.origin, "")}|${st}` });
+    location.href = `https://kauth.kakao.com/oauth/authorize?${q}`;
   }
   async function out() { await sb.auth.signOut(); note("로그아웃"); }
 
