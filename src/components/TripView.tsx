@@ -15,6 +15,7 @@ import Lounge from "./Lounge";
 import Wishes from "./Wishes";
 import TripDates from "./TripDates";
 import Invite from "./Invite";
+import Notice from "./Notice";
 import AddMembers from "./AddMembers";
 
 type Snap = { trip: Trip | null; places: Place[]; expenses: Expense[]; memos: Memo[]; history: Hist[]; visits: Visit[] };
@@ -153,6 +154,7 @@ export default function TripView({ id }: { id: string }) {
   return (
     <House title={trip.name} subtitle={subtitle} floors={floors} members={members} me={nick} here={here} mat={matText(trip)}
       top={
+        <>
         <div className="mb-3 flex items-center gap-2">
           <a href="/" title="우리 동네로 나가기" className="flex items-center gap-1.5 rounded-full bg-blush px-3 py-1.5 text-sm text-ink transition hover:bg-blush/70">
             <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -164,6 +166,8 @@ export default function TripView({ id }: { id: string }) {
               className="compact rounded bg-ink px-2.5 py-1.5 text-sm text-brick">{unitOf(nick, members)}호 {nick}</button>
           </div>
         </div>
+        <Notice />
+        </>
       }
       footer={
         // 여행 기간은 일정 전체를 바꾸는 일이라 눈에 잘 안 띄는 맨 아래에 두고, 한 번 더 확인받는다

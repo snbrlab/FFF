@@ -45,3 +45,13 @@ input, select, textarea { font-size: 16px; }
 @keyframes smoke-rise { 0% { opacity: 0; transform: translateY(6px) scale(.6); } 30% { opacity: .55; } 100% { opacity: 0; transform: translateY(-16px) scale(1.25); } }
 @media (prefers-reduced-motion: no-preference) { .smoke { animation: smoke-rise 2.6s ease-out 1 both; transform-box: fill-box; transform-origin: center; } .smoke.d2 { animation-delay: .5s; } }
 @media (prefers-reduced-motion: reduce) { .smoke { display: none; } }
+
+/* 관리사무소 방송 전광판: 같은 문장을 두 번 이어 붙이고 정확히 한 문장(=50%)만큼 밀어서 끊김 없이 돈다 */
+@keyframes notice-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.notice-track { animation: notice-scroll var(--dur, 20s) linear infinite; }
+.notice:hover .notice-track, .notice:focus-within .notice-track, .notice:focus .notice-track { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .notice-track { animation: none; width: 100%; }
+  .notice-track > span:first-child { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .notice-track > span:nth-child(2) { display: none; }
+}
