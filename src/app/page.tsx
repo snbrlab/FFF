@@ -34,13 +34,32 @@ function MiniHouse({ t, onRemove }: { t: Entry; onRemove: () => void }) {
   );
 }
 
-// 로고: 작은 집. 지붕 안에 3F. 위로 슬레이트·머스터드·빨강 창문 층(층마다 같은 색), 1층은 창문 없이 작은 문만
-// (층 수는 앱의 1F 일정 · 2F 가계부 · 3F 입주민 · 4F 사랑방과 같은 4개)
-function Logo() {
-  const wx = [24.5, 55.5, 86.5, 117.5];
-  const floors = [{ y: 66, color: "var(--color-m1)" }, { y: 94, color: "var(--color-m3)" }, { y: 122, color: "var(--color-m0)" }]; // 4F, 3F, 2F
+// 공사장 소품: 사선 줄무늬 테이프(머스터드·잉크), 라바콘, 안전모
+const hazard = { background: "repeating-linear-gradient(-45deg, var(--color-m3) 0 12px, var(--color-ink) 12px 24px)" };
+function Cone() {
   return (
-    <svg viewBox="0 -18 160 194" className="mx-auto w-32" role="img" aria-label="집 로고">
+    <svg viewBox="0 0 28 34" className="h-9 w-7 shrink-0" aria-hidden>
+      <rect x="2" y="28" width="24" height="5" rx="1.5" style={{ fill: "var(--color-ink)" }} />
+      <path d="M14 2l9 26H5z" style={{ fill: "var(--color-brick)" }} />
+      <path d="M10.5 14h7l1.4 4H9.1z" fill="#fff" />
+    </svg>
+  );
+}
+function HardHat() {
+  return (
+    <svg viewBox="0 0 20 20" className="h-6 w-6" aria-hidden>
+      <path d="M3 13a7 7 0 0 1 14 0z" style={{ fill: "var(--color-ink)" }} />
+      <rect x="1.5" y="13" width="17" height="3" rx="1.2" style={{ fill: "var(--color-ink)" }} />
+      <path d="M9 5.5h2V10H9z" style={{ fill: "var(--color-m3)" }} />
+    </svg>
+  );
+}
+
+// 로고: 작은 집. 지붕 안에 3F, 벽 안에 세 줄 "Friend of a / Friend is a / Friend"(가운데 정렬, 층 구분선 없음), 아래에 작은 문
+function Logo() {
+  const lines = [{ y: 88, t: "Friend of a" }, { y: 110, t: "Friend is a" }, { y: 132, t: "Friend" }]; // 위에서부터 4F·3F·2F
+  return (
+    <svg viewBox="0 -18 160 194" className="mx-auto w-40" role="img" aria-label="3F — Friend of a Friend is a Friend">
       <g aria-hidden>
         <rect x="108" y="12" width="12" height="28" style={{ fill: "color-mix(in srgb, var(--color-brick) 70%, black)" }} />
         <circle className="smoke" cx="114" cy="4" r="4.5" style={{ fill: "var(--color-ink)", opacity: 0 }} />
@@ -48,9 +67,7 @@ function Logo() {
         <polygon points="80,6 154,58 6,58" style={{ fill: "var(--color-brick)" }} />
         <text x="80" y="52" textAnchor="middle" fontSize="26" fill="#fff" className="font-title">3F</text>
         <rect x="18" y="58" width="124" height="112" rx="2" fill="#fff" style={{ stroke: "var(--color-ink)" }} strokeWidth="3" />
-        <path d="M18 86H142M18 114H142M18 142H142" style={{ stroke: "var(--color-ink)" }} strokeWidth="3" />
-        {floors.map(({ y, color }) => wx.map((x) =>
-          <rect key={`${y}-${x}`} x={x} y={y} width="18" height="14" rx="1.5" style={{ fill: color, stroke: "var(--color-ink)" }} strokeWidth="2" />))}
+        {lines.map(({ y, t }) => <text key={t} x="80" y={y} textAnchor="middle" fontSize="15" className="font-title" style={{ fill: "var(--color-ink)" }}>{t}</text>)}
         <path d="M72 170V159a8 8 0 0 1 16 0v11z" style={{ fill: "var(--color-ink)" }} />
         <rect x="0" y="170" width="160" height="4" rx="2" style={{ fill: "var(--color-m2)", opacity: .5 }} />
       </g>
@@ -111,17 +128,19 @@ export default function Home() {
       <header className="mb-5 text-center">
         <h1 className="sr-only">3F</h1>
         <Logo />
-        <p className="mt-2 text-sm text-ink">Friend of a Friend is a Friend</p>
-        <p className="mt-0.5 font-title text-xl">우리 동네</p>
+        <p className="mt-2 font-title text-xl">우리 동네</p>
       </header>
 
       {/* 골목길 위: 새 집 짓기 → 공사 안내판 */}
       <section aria-label="새 집 짓기">
         {!building ? (
-          <button onClick={() => setBuilding(true)}
-            className="mx-auto flex items-center gap-2 rounded-full border-2 border-dashed border-ink/40 bg-white/60 px-6 py-3 text-lg shadow-sm transition hover:border-brick hover:text-brick">
-            <span aria-hidden className="text-2xl leading-none">＋</span>새 집 짓기
-          </button>
+          <div className="flex items-end justify-center gap-4">
+            <Cone />
+            <button onClick={() => setBuilding(true)} className="rounded-md p-1.5 shadow-md transition hover:-translate-y-0.5" style={hazard}>
+              <span className="flex items-center gap-2 rounded-sm bg-m3 px-6 py-3 text-lg text-ink"><HardHat />새 집 짓기</span>
+            </button>
+            <Cone />
+          </div>
         ) : (
           <div className="overflow-hidden rounded-lg border-4 border-ink bg-white shadow-md">
             <div className="flex items-center justify-between bg-ink px-4 py-2 text-paper">
@@ -155,6 +174,7 @@ export default function Home() {
             </dl>
             {err && <p className="px-4 pb-2 text-sm text-m0">{err}</p>}
             <div className="p-3 pt-1"><button onClick={create} disabled={busy} className="w-full rounded-2xl bg-ink py-3.5 text-lg text-paper shadow-sm">{busy ? "짓는 중…" : "새 집 짓기"}</button></div>
+            <div className="h-2.5" style={hazard} aria-hidden />
           </div>
         )}
       </section>
