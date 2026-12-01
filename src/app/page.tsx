@@ -5,6 +5,7 @@ import { anonClient, tripClient } from "@/lib/supabase";
 import { matText } from "@/lib/presence";
 import { Credits } from "@/components/House";
 import PasteLink from "@/components/PasteLink";
+import NewsPole from "@/components/NewsPole";
 
 type Entry = { id: string; name: string; start_date?: string; end_date?: string };
 const KEY = "cc:trips";
@@ -60,7 +61,7 @@ function HardHat() {
 function Logo() {
   const lines = [{ y: 88, t: "Friend of a" }, { y: 110, t: "Friend is a" }, { y: 132, t: "Friend" }]; // 위에서부터 4F·3F·2F
   return (
-    <svg viewBox="0 -18 160 194" className="mx-auto w-40" role="img" aria-label="3F — Friend of a Friend is a Friend">
+    <svg viewBox="0 -18 160 194" className="w-full" role="img" aria-label="3F — Friend of a Friend is a Friend">
       <g aria-hidden>
         <rect x="108" y="12" width="12" height="28" style={{ fill: "color-mix(in srgb, var(--color-brick) 70%, black)" }} />
         <circle className="smoke" cx="114" cy="4" r="4.5" style={{ fill: "var(--color-ink)", opacity: 0 }} />
@@ -128,7 +129,11 @@ export default function Home() {
       {/* 동네 표지석 */}
       <header className="mb-5 text-center">
         <h1 className="sr-only">3F</h1>
-        <Logo />
+        {/* 로고 집 오른쪽에 같은 땅을 딛고 선 전봇대(동네 소식). 아주 좁은 폰(<360px)에서는 로고를 줄여 화면 밖으로 안 나가게 */}
+        <div className="relative mx-auto w-32 min-[360px]:w-40">
+          <Logo />
+          <div className="absolute bottom-0.5 left-full ml-1"><NewsPole /></div>
+        </div>
         <p className="mt-2 font-title text-xl">우리 동네</p>
       </header>
 

@@ -45,3 +45,7 @@ input, select, textarea { font-size: 16px; }
 @keyframes smoke-rise { 0% { opacity: 0; transform: translateY(6px) scale(.6); } 30% { opacity: .55; } 100% { opacity: 0; transform: translateY(-16px) scale(1.25); } }
 @media (prefers-reduced-motion: no-preference) { .smoke { animation: smoke-rise 2.6s ease-out 1 both; transform-box: fill-box; transform-origin: center; } .smoke.d2 { animation-delay: .5s; } }
 @media (prefers-reduced-motion: reduce) { .smoke { display: none; } }
+
+/* 동네 소식 판: 아래에서 올라온다 (모션 줄이기면 바로 나타남) */
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@media (prefers-reduced-motion: no-preference) { .sheet-up { animation: sheet-up .22s ease-out; } }
