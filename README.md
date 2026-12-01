@@ -54,6 +54,8 @@
 
 - **층 구분이 최우선**: 탭/엘리베이터 방식은 "층이 나뉜 집"처럼 안 보여서 폐기. 집 모양 하나 안에 층을 굵은 바닥 벽으로 나누고, **층 머리를 눌러 층마다 따로 접고 편다**(처음엔 4F 사랑방만 열림, 여러 층 동시에 열 수 있음. 폰에서는 쓰고 접는 식).
 - **층별 안내도(넓은 화면만)**: 건물 왼쪽 빈 공간에 안내판 — 층 목록(요약 한 줄 + 펼침 표시, 누르면 펴고 스크롤), 입주민 명부, 모두 펴기/접기. **1층 바닥(지면) 높이에 맞춰 아래 정렬**하고 스크롤해도 따라온다. 폰에서는 숨긴다.
+- **집 밖 = 우리 동네(첫 화면)**: 위에서부터 로고(**작은 집**: 벽돌 지붕 안에 `3F`, 4층 구조로 위에서부터 층마다 같은 색 창문 4칸(슬레이트·머스터드·빨강), 1층은 창문 없이 작은 흰 문만, 굴뚝 연기는 열릴 때 한 번 — 모션 줄이기면 생략) · `Friend of a Friend is a Friend` · `우리 동네` → **[＋ 새 집 짓기] 버튼 → 누르면 "공사 개요" 안내판**(공사명·공사기간·입주 예정 칩 입력, 적은 순서대로 301호~) → **골목길** → 그 아래로 내가 가 본 집들(지붕 색은 집마다 다름, 간판에 여행 이름, D-n/n일차/다녀옴). 집이 하나도 없으면 안내판이 펼쳐진 채 시작. 집의 ✕는 "동네 목록에서만 빼기"(집은 그대로), 열 때마다 조회해서 삭제돼 없어진 집은 자동으로 빠지고 "철거됐어요"로 알린다(네트워크 오류면 지우지 않음). **동네에 보이는 집은 이 브라우저에서 열어 본 집뿐**(`localStorage cc:trips`, 최대 20) — 계정이 없어서 다른 기기·다른 브라우저(iOS 홈 화면 앱은 사파리와 저장소가 따로)에는 안 보인다.
+- **집 안 위쪽 줄**: 왼쪽 **`동네로 나가기`** 버튼(→ 첫 화면), 오른쪽 **편지 초대장**(**폰(터치 기기)에서는 공유 창을 바로 열고, 웹(마우스)에서는 링크 복사** — PC 크롬은 `navigator.share` 가 있어도 메일 창이 떠서 버벅인다. 보내면 작은 새가 편지를 물고 날아감, 모션 줄이기 설정이면 생략)과 내 호실 명패(`301호 나`, 누르면 이름 바꾸기). 지붕의 여행 이름은 흰 글자에 짙은 잉크색 배경 띠. **여행 기간 변경은 일정 전체를 바꾸는 일이라 맨 아래 "집 관리"에 숨기고**, 바뀌는 내용(1일차 이동·장소/지출 이동 수·일수 변화)을 보여 준 뒤 "알고 있어요" 체크를 해야 저장된다.
 - **색 (빈티지: 벽돌·살구·슬레이트·올리브)**: 바탕 옅은 살구 `#F8EEE8` (+ 열린 층 머리 `blush #F1D7C8`) · 잉크 다크 올리브 `#3E3B2F` · 포인트 벽돌 `brick #C05F58`. 멤버색은 벽돌 `#C05F58` · 슬레이트 `#6A7F9C` · 올리브 `#9C9A6B` · 머스터드 `#D4A24C` (6명까지 확장 토큰). 올리브는 글자색으로 쓰면 대비가 낮아 배지는 색 바탕 + 잉크 글자. 토큰은 `src/app/globals.css`의 `@theme` 한 곳.
 - **폰트**: 본문 이서윤체(흥국생명), 제목(지붕 3F 로고·층 번호·층 이름·섹션 제목)은 `font-title` = Cloudsofa 남김체(Calligraphr 손글씨, 영문·숫자·문장부호 85자만) + 한글은 이서윤체로 글자 단위 대체. 둘 다 굵기가 하나라 Bold는 브라우저 합성 → 제목은 굵기 대신 크기로 강조.
 - **모바일 우선** (폰으로 보는 사람이 대부분):
@@ -103,12 +105,12 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 
 ### 디렉터리
 ```
-src/app/page.tsx            첫 화면(방 만들기, 최근 방)
+src/app/page.tsx            첫 화면 = 우리 동네 (새 집 짓기 공사 안내판 → 골목길 → 내가 가 본 집들)
 src/app/t/[id]/page.tsx     여행방 (→ components/TripView)
 src/app/demo/page.tsx       데모. Supabase/카카오 없이 메모리 상태 (House·Doors·LogRow·MemoBoard 는 실제 앱과 공유)
 src/app/globals.css         디자인 토큰(@theme) + 모바일 공통 규칙
 src/app/fonts/              이서윤체·Cloudsofa 공식 원본 ttf (변환 금지)
-src/components/             House(지붕·층·안내도·호실 문 셸), TripView, Plan(1F), Ledger(2F), Residents(3F), Lounge(4F 메모), Wishes(4F 가고 싶은 곳 ★), KakaoMap
+src/components/             House(지붕·층·안내도·호실 문·현관문 셸), Invite(편지 초대장 버튼), TripDates(여행 기간 변경), TripView, Plan(1F), Ledger(2F), Residents(3F), Lounge(4F 메모), Wishes(4F 가고 싶은 곳 ★), KakaoMap
 src/lib/                    supabase(헤더 클라이언트), settle(+test), who(멤버 색·호실), types
 supabase/migrations/        0001_init.sql, 0002_memos.sql, 0003_wishlist.sql(places.day ≥ 0), 0004_trip_delete.sql(방 삭제 시 연쇄 삭제는 이력 안 남김), 0005_presence.sql(visits: 지금 보는 입주민), 0006_memo_replies.sql(memos.parent_id: 메모 아래 인덱스 스티커), 0007_places_created_by.sql(places.created_by: 별표한 사람 → ★ 색)
 supabase/tests/rls.sql      로컬 Postgres 검증(이력·복원·다른 방 차단)

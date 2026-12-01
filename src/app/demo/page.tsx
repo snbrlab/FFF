@@ -29,15 +29,15 @@ const E0: E[] = [
   { id: 3, title: "카페", amount: 27500, paid: "지은", split: ["나", "지은", "철수"], cat: "식비", by: "지은" },
 ];
 const MEMO0: Note[] = [
-  { id: 1, text: "숙소 체크인 15시! 짐은 먼저 맡기자", by: "민수", pinned: true, at: "어제" },
-  { id: 2, text: "초당순두부 웨이팅 길면 → 순두부젤라또 먼저", by: "지은", pinned: false, at: "어제" },
+  { id: 1, text: "숙소 체크인 15시! 짐은 먼저 맡기자", by: "민수", pinned: true, at: "어제 20:15" },
+  { id: 2, text: "초당순두부 웨이팅 길면 → 순두부젤라또 먼저", by: "지은", pinned: false, at: "어제 20:32" },
   { id: 3, text: "나는 해산물 못 먹어요 ㅠ 2일차 점심 메뉴 같이 정해요", by: "철수", pinned: false, at: "오늘" },
 ];
 const H0: H[] = [
-  { id: -4, who: "철수", kind: "신축", text: "장소 '주문진 수산시장' 추가", at: "어제" },
-  { id: -3, who: "지은", kind: "신축", text: "장소 '안목해변 카페거리' 추가", at: "어제" },
-  { id: -2, who: "민수", kind: "보수", text: "장소 '초당순두부마을' 메모 수정 (없음 → 점심, 웨이팅 있음)", at: "어제" },
-  { id: -1, who: "나", kind: "신축", text: "장소 '강릉역' 추가", at: "어제" },
+  { id: -4, who: "철수", kind: "신축", text: "장소 '주문진 수산시장' 추가", at: "어제 22:41" },
+  { id: -3, who: "지은", kind: "신축", text: "장소 '안목해변 카페거리' 추가", at: "어제 22:30" },
+  { id: -2, who: "민수", kind: "보수", text: "장소 '초당순두부마을' 메모 수정 (없음 → 점심, 웨이팅 있음)", at: "어제 21:58" },
+  { id: -1, who: "나", kind: "신축", text: "장소 '강릉역' 추가", at: "어제 21:40" },
 ];
 
 export default function Demo() {

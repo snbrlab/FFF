@@ -9,9 +9,9 @@ export type FloorKey = "4F" | "3F" | "2F" | "1F";
 export type FloorDef = { k: FloorKey; name: string; summary: string; body: ReactNode };
 
 // here: 입주민이 지금 집에 있는지 (3F 문 열기·안내판 불빛). mat: 현관 매트 글자 (D-day)
-export default function House({ title, subtitle, floors, members, me, top, here, mat }: {
+export default function House({ title, subtitle, floors, members, me, top, here, mat, footer }: {
   title: string; subtitle: string; floors: FloorDef[]; members: string[]; me: string; top?: ReactNode;
-  here?: (m: string) => Here; mat?: string;
+  here?: (m: string) => Here; mat?: string; footer?: ReactNode;
 }) {
   const [openF, setOpenF] = useState<FloorKey[]>(["4F"]); // 처음엔 4F 사랑방만 (들어오면 메모·가고 싶은 곳부터)
   const toggle = (k: FloorKey) => setOpenF((o) => (o.includes(k) ? o.filter((x) => x !== k) : [...o, k]));
@@ -71,6 +71,7 @@ export default function House({ title, subtitle, floors, members, me, top, here,
             })}
           </div>
           <Ground mat={mat} />
+          {footer}
           <Credits />
         </div>
       </div>
@@ -99,7 +100,7 @@ export function Roof({ title, subtitle }: { title: string; subtitle: string }) {
         <div className="absolute inset-x-0 bottom-3 px-[18%]">
           <h1 className="font-title text-6xl leading-none text-white">3F</h1>
           <p className="mt-1.5 text-sm text-ink">Friend of a Friend is a Friend</p>
-          {(title || subtitle) && <p className="mt-0.5 truncate text-sm">{[title, subtitle].filter(Boolean).join(" · ")}</p>}
+          {(title || subtitle) && <p className="mt-1.5"><span className="inline-block max-w-full truncate rounded bg-ink px-3 py-0.5 align-top text-sm text-white">{[title, subtitle].filter(Boolean).join(" · ")}</span></p>}
         </div>
       </div>
     </div>
@@ -111,6 +112,7 @@ export function Credits() {
   return (
     <p className="mt-6 text-center text-[11px] leading-relaxed text-ink/40">
       제목 폰트 Cloudsofa 남김체 · 본문 폰트 흥국생명 이서윤체
+      <br />© 2026 snbrlab
     </p>
   );
 }

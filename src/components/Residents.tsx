@@ -46,13 +46,21 @@ export function LogRow({ who, members, kind, text, at, onUndo }: {
   return (
     <li className="flex items-center gap-x-2 py-2 text-sm">
       <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colorOf(who, members) }} aria-hidden />
-      <span className="min-w-12 shrink-0 whitespace-nowrap text-xs tabular-nums text-ink/40">{at}</span>
+      {/* 날짜·시간은 두 줄로 좁게 (오늘이면 시간만). 내용 칸을 넓히려고 */}
+      <span className="w-9 shrink-0 text-center text-[11px] leading-tight tabular-nums text-ink/40">
+        {at.split(" ").map((x, i) => <span key={i} className="block">{x}</span>)}
+      </span>
       <span className="min-w-0 flex-1 break-words">
         <b>{unitOf(who, members)}호 {who}</b>
         <span className={`mx-1.5 rounded px-1.5 py-0.5 text-xs ${KIND_STYLE[kind]}`}>{kind}</span>
         {text}
       </span>
-      {onUndo && <button onClick={onUndo} className="shrink-0 px-1 text-xs text-ink/50 underline">원상복구</button>}
+      {onUndo && (
+        <button onClick={onUndo} aria-label="원상복구" title="원상복구" className="compact flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink/50 hover:bg-ink/10 hover:text-ink">
+          <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M7.5 4 3.5 8l4 4M3.5 8H12a4.5 4.5 0 0 1 0 9H8" /></svg>
+        </button>
+      )}
     </li>
   );
 }

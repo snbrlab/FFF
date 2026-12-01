@@ -1,7 +1,9 @@
-// 오늘이면 "14:02", 아니면 "12.6 14:02"
+// 오늘이면 "14:02", 어제면 "어제 14:02", 그 전이면 "12.6 14:02" (공백 앞뒤가 두 줄로 나뉘어 보인다)
 export function when(iso: string): string {
   const d = new Date(iso), t = d.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
-  return d.toDateString() === new Date().toDateString() ? t : `${d.getMonth() + 1}.${d.getDate()} ${t}`;
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(new Date()) - day(d)) / 864e5);
+  return diff === 0 ? t : diff === 1 ? `어제 ${t}` : `${d.getMonth() + 1}.${d.getDate()} ${t}`;
 }
 // "2026-12-06" → "12.6"
 export const md = (ymd: string) => { const [, m, d] = ymd.split("-").map(Number); return `${m}.${d}`; };

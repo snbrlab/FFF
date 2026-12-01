@@ -14,6 +14,7 @@ import Residents, { describe } from "./Residents";
 import Lounge from "./Lounge";
 import Wishes from "./Wishes";
 import TripDates from "./TripDates";
+import Invite from "./Invite";
 
 const won = (n: number) => n.toLocaleString("ko-KR") + "원";
 
@@ -27,7 +28,6 @@ export default function TripView({ id }: { id: string }) {
   const [visits, setVisits] = useState<Visit[]>([]);
   const [offset, setOffset] = useState(0); // 서버 시계 - 내 시계 (문 열림 판단을 서버 시각 기준으로)
   const [nick, setNick] = useState("");
-  const [copied, setCopied] = useState(false);
 
   const key = `cc:nick:${id}`;
   useEffect(() => { try { setNick(localStorage.getItem(key) ?? ""); } catch {} }, [key]);
@@ -47,7 +47,7 @@ export default function TripView({ id }: { id: string }) {
     setMemos((m.data ?? []) as Memo[]); setHist((h.data ?? []) as Hist[]); setVisits((v.data ?? []) as Visit[]);
     if (t.data) try {
       const seen = JSON.parse(localStorage.getItem("cc:trips") ?? "[]").filter((x: { id: string }) => x.id !== id);
-      localStorage.setItem("cc:trips", JSON.stringify([{ id, name: (t.data as Trip).name }, ...seen].slice(0, 20)));
+      localStorage.setItem("cc:trips", JSON.stringify([{ id, name: (t.data as Trip).name, start_date: (t.data as Trip).start_date, end_date: (t.data as Trip).end_date }, ...seen].slice(0, 20)));
     } catch {}
   }, [db, id]);
 
@@ -95,7 +95,6 @@ export default function TripView({ id }: { id: string }) {
   const days = tripDays(trip);
   const total = exps.filter((e) => e.category !== SETTLE).reduce((a, e) => a + e.amount, 0);
   const left = settle(exps, members).length;
-  const copy = () => navigator.clipboard.writeText(location.href).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); });
 
   const serverNow = Date.now() + offset; // 5초 폴링마다 다시 그려져서 문 상태도 따라 바뀐다
   const here = (m: string) => hereOf(visits, m, serverNow);
@@ -118,12 +117,24 @@ export default function TripView({ id }: { id: string }) {
   return (
     <House title={trip.name} subtitle={subtitle} floors={floors} members={members} me={nick} here={here} mat={matText(trip)}
       top={
-        <div className="mb-3 flex flex-wrap items-center justify-end gap-3 text-xs text-ink/60">
-          <TripDates db={db} trip={trip} places={places} exps={exps} reload={load} />
-          <button className="underline" onClick={copy}>{copied ? "복사됨! 친구들에게 보내세요" : "초대 링크 복사"}</button>
-          <button className="underline" onClick={() => { try { localStorage.removeItem(key); } catch {} setNick(""); }}>
-            {unitOf(nick, members)}호 {nick} · 바꾸기</button>
+        <div className="mb-3 flex items-center gap-2">
+          <a href="/" title="우리 동네로 나가기" className="flex items-center gap-1.5 rounded-full bg-blush px-3 py-1.5 text-sm text-ink transition hover:bg-blush/70">
+            <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M5 17V4.5A1.5 1.5 0 0 1 6.5 3h7A1.5 1.5 0 0 1 15 4.5V17M3 17h14" /><circle cx="12" cy="10.5" r=".8" fill="currentColor" /></svg>
+            동네로 나가기</a>
+          <div className="ml-auto flex items-center gap-2">
+            <Invite title={trip.name} />
+            <button title="내 이름 바꾸기" aria-label="내 이름 바꾸기" onClick={() => { try { localStorage.removeItem(key); } catch {} setNick(""); }}
+              className="compact rounded bg-ink px-2.5 py-1.5 text-sm text-brick">{unitOf(nick, members)}호 {nick}</button>
+          </div>
         </div>
+      }
+      footer={
+        // 여행 기간은 일정 전체를 바꾸는 일이라 눈에 잘 안 띄는 맨 아래에 두고, 한 번 더 확인받는다
+        <details className="mt-5 text-xs text-ink/45">
+          <summary className="cursor-pointer select-none py-2 text-center">집 관리</summary>
+          <div className="mt-1 text-left"><TripDates db={db} trip={trip} places={places} exps={exps} reload={load} /></div>
+        </details>
       } />
   );
 }
