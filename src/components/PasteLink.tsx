@@ -1,0 +1,47 @@
+"use client";
+// 받은 링크 붙여넣기: 아이폰 홈 화면 앱은 주소창이 없고, 카톡에서 링크를 누르면 사파리로 열린다.
+// 그래서 앱 안으로 집을 들이려면 링크를 붙여 넣는 길이 필요하다. 붙이면 그 집을 동네(cc:trips)에 넣고 바로 들어간다.
+// 집 링크(/t/<id>)뿐 아니라 id 만 붙여도 된다. 집이 있는지 먼저 확인하고(없으면 안내), 네트워크 오류면 그대로 들어가 본다.
+import { useState } from "react";
+import { tripClient } from "@/lib/supabase";
+
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+export default function PasteLink() {
+  const [text, setText] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function go(raw = text) {
+    const id = raw.match(UUID)?.[0]?.toLowerCase();
+    if (!id) return setMsg("집 링크를 붙여 넣어 주세요 (예: …/t/1234abcd-…)");
+    setBusy(true); setMsg("");
+    const { data, error } = await tripClient(id).from("trips").select("id,name,start_date,end_date").maybeSingle();
+    if (!error && !data) { setBusy(false); return setMsg("없는 집이에요. 링크를 다시 확인해 주세요"); }
+    if (data) try {
+      const list = (JSON.parse(localStorage.getItem("cc:trips") ?? "[]") as { id: string }[]).filter((x) => x.id !== id);
+      localStorage.setItem("cc:trips", JSON.stringify([data, ...list].slice(0, 20)));
+    } catch {}
+    location.href = `/t/${id}`;
+  }
+  // 클립보드에서 바로: 아이폰은 "붙여넣기" 확인 말풍선이 뜬다. 안 되면 칸에 직접 붙이면 된다
+  async function fromClipboard() {
+    try { const t = await navigator.clipboard.readText(); setText(t); if (UUID.test(t)) go(t); else setMsg("복사된 내용에 집 링크가 없어요"); }
+    catch { setMsg("칸을 길게 눌러 붙여넣기 해 주세요"); }
+  }
+
+  return (
+    <section aria-label="받은 링크로 들어가기" className="mt-4">
+      <p className="mb-1.5 text-center text-xs text-ink/50">초대 링크를 받았어요? 붙여 넣으면 그 집으로 들어가요</p>
+      <div className="flex gap-2">
+        <input className="min-w-0 flex-1" placeholder="받은 집 링크 붙여넣기" aria-label="받은 집 링크" value={text} inputMode="url"
+          onChange={(e) => { setText(e.target.value); setMsg(""); }}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); go(); } }} />
+        {text.trim()
+          ? <button onClick={() => go()} disabled={busy} className="shrink-0 rounded-lg bg-ink px-4 text-paper">{busy ? "확인 중…" : "들어가기"}</button>
+          : <button onClick={fromClipboard} className="shrink-0 rounded-lg bg-blush px-4">붙여넣기</button>}
+      </div>
+      {msg && <p className="mt-1.5 text-center text-xs text-m0">{msg}</p>}
+    </section>
+  );
+}

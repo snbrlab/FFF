@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { anonClient, tripClient } from "@/lib/supabase";
 import { matText } from "@/lib/presence";
 import { Credits } from "@/components/House";
+import PasteLink from "@/components/PasteLink";
 
 type Entry = { id: string; name: string; start_date?: string; end_date?: string };
 const KEY = "cc:trips";
@@ -178,6 +179,7 @@ export default function Home() {
           </div>
         )}
       </section>
+      <PasteLink />
 
       {/* 골목길 */}
       <div className="relative my-5 h-7 rounded-sm bg-ink/15" aria-hidden>
