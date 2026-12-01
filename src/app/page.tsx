@@ -7,6 +7,7 @@ import type { MyComplex } from "@/lib/types";
 import { Credits } from "@/components/House";
 import { BuildSign, MiniHouse, type Entry } from "@/components/Town";
 import Notice from "@/components/Notice";
+import PasteLink from "@/components/PasteLink";
 
 const TRIPS = "cc:trips", MINE = "cc:mine"; // MINE: 지난번 받은 내 단지(먼저 그리기용 저장본)
 const read = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) ?? "null") ?? d; } catch { return d; } };
@@ -103,6 +104,7 @@ export default function Home() {
             buttonText="새 단지 세우기" heading="단 지 계 획" nameLabel="단지 이름" namePlaceholder="예: 대학 동기" withDates={false} submitText="단지 세우기"
             memberHint="같은 사람들과 가는 여행을 모아 두는 내 폴더예요(나만 보여요). 첫 번째가 나, 이 명단이 새 집의 기본 입주민이 돼요" onSubmit={buildComplex} />)}
       </section>
+      <PasteLink />
 
       {/* 골목길 */}
       <div className="relative my-5 h-7 rounded-sm bg-ink/15" aria-hidden>
