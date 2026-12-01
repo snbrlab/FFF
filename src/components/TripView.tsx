@@ -15,6 +15,7 @@ import Lounge from "./Lounge";
 import Wishes from "./Wishes";
 import TripDates from "./TripDates";
 import Invite from "./Invite";
+import AddMembers from "./AddMembers";
 
 type Snap = { trip: Trip | null; places: Place[]; expenses: Expense[]; memos: Memo[]; history: Hist[]; visits: Visit[] };
 let hasSnapshotRpc: boolean | undefined; // 0009 적용 여부 (없으면 예전 방식)
@@ -168,7 +169,10 @@ export default function TripView({ id }: { id: string }) {
         // 여행 기간은 일정 전체를 바꾸는 일이라 눈에 잘 안 띄는 맨 아래에 두고, 한 번 더 확인받는다
         <details className="mt-5 text-xs text-ink/45">
           <summary className="cursor-pointer select-none py-2 text-center">집 관리</summary>
-          <div className="mt-1 text-left"><TripDates db={db} trip={trip} places={places} exps={exps} reload={load} /></div>
+          <div className="mt-1 space-y-3 text-left">
+            <AddMembers db={db} trip={trip} reload={load} />
+            <TripDates db={db} trip={trip} places={places} exps={exps} reload={load} />
+          </div>
         </details>
       } />
   );

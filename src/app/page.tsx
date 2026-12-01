@@ -65,7 +65,7 @@ function Logo() {
         <circle className="smoke" cx="114" cy="4" r="4.5" style={{ fill: "var(--color-ink)", opacity: 0 }} />
         <circle className="smoke d2" cx="118" cy="-4" r="3.5" style={{ fill: "var(--color-ink)", opacity: 0 }} />
         <polygon points="80,6 154,58 6,58" style={{ fill: "var(--color-brick)" }} />
-        <text x="80" y="52" textAnchor="middle" fontSize="26" fill="#fff" className="font-title">3F</text>
+        <text x="80" y="46" textAnchor="middle" fontSize="26" fill="#fff" className="font-title">3F</text>
         <rect x="18" y="58" width="124" height="112" rx="2" fill="#fff" style={{ stroke: "var(--color-ink)" }} strokeWidth="3" />
         {lines.map(({ y, t }) => <text key={t} x="80" y={y} textAnchor="middle" fontSize="15" className="font-title" style={{ fill: "var(--color-ink)" }}>{t}</text>)}
         <path d="M72 170V159a8 8 0 0 1 16 0v11z" style={{ fill: "var(--color-ink)" }} />
