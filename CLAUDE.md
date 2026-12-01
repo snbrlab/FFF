@@ -92,7 +92,7 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 - **삭제는 `remove_row()` RPC로만**: 트리거는 "누가 지웠는지" 알 수 없으므로 RPC가 먼저 `updated_by`를 찍고 지운다.
 - **원상복구 = `revert_history(id, actor)`**: INSERT는 삭제로, UPDATE/DELETE는 `old` 스냅샷으로 upsert. 되돌린 행동도 새 이력으로 남는다(이력은 지우지 않는 append-only).
 
-### 계정과 개인 단지 (`0010_complex.sql`, 계획: `docs/LOGIN_PLAN.md`)
+### 계정과 개인 단지 (`0010_complex.sql`, 계획: `docs/PLAN.md`)
 - **익명 로그인 기본**: 단지를 세우거나 집을 지을 때 Supabase 익명 로그인(`ensureUser`)으로 계정이 생긴다(가입 화면 없음). 집 안 데이터는 지금처럼 집 링크(헤더 RLS)로 연다. 다음 단계에서 **카카오 연결**(같은 계정에 카카오를 붙여 다른 기기에서도 같은 단지·우리집).
 - **개인 단지 = 내 폴더**: `complexes(owner_id = auth.uid(), name, members)` + `complex_trips(complex_id, trip_id)`(다대다). 나만 보이고(RLS), 같은 집을 사람마다 다른 단지에 넣을 수 있다. 명단의 첫 번째 = 나(그 단지의 집에 그 이름으로 자동 입장), 명단 = 새 집의 기본 입주민(집마다 고칠 수 있음).
 - 단지 화면 `/c/<id>`: 새 집 짓기(`create_trip_in_complex`), 동네의 집 가져오기, 단지에서 빼기, 이름·명단 고치기, 단지 허물기(집은 남음). 메인은 `my_complexes()`로 내 단지와 그 안의 집을 한 번에 받는다.
