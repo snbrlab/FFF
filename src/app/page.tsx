@@ -34,7 +34,7 @@ function MiniHouse({ t, onRemove }: { t: Entry; onRemove: () => void }) {
   );
 }
 
-// 로고: 작은 집. 지붕 안에 3F. 위로 슬레이트·머스터드·빨강 창문 층(층마다 같은 색), 1층은 창문 없이 작은 흰 문만
+// 로고: 작은 집. 지붕 안에 3F. 위로 슬레이트·머스터드·빨강 창문 층(층마다 같은 색), 1층은 창문 없이 작은 문만
 // (층 수는 앱의 1F 일정 · 2F 가계부 · 3F 입주민 · 4F 사랑방과 같은 4개)
 function Logo() {
   const wx = [24.5, 55.5, 86.5, 117.5];
@@ -51,7 +51,7 @@ function Logo() {
         <path d="M18 86H142M18 114H142M18 142H142" style={{ stroke: "var(--color-ink)" }} strokeWidth="3" />
         {floors.map(({ y, color }) => wx.map((x) =>
           <rect key={`${y}-${x}`} x={x} y={y} width="18" height="14" rx="1.5" style={{ fill: color, stroke: "var(--color-ink)" }} strokeWidth="2" />))}
-        <path d="M72 170V159a8 8 0 0 1 16 0v11z" fill="#fff" style={{ stroke: "var(--color-ink)" }} strokeWidth="2" />
+        <path d="M72 170V159a8 8 0 0 1 16 0v11z" style={{ fill: "var(--color-ink)" }} />
         <rect x="0" y="170" width="160" height="4" rx="2" style={{ fill: "var(--color-m2)", opacity: .5 }} />
       </g>
     </svg>
