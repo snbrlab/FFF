@@ -100,8 +100,12 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 ### 지도·장소 검색
 카카오 JS SDK의 `services.Places`를 브라우저에서 직접 호출 → **REST 키/서버 라우트 불필요**. 번호 핀(`CustomOverlay`) + 경로선(`Polyline`). 길찾기는 `map.kakao.com/link/to/이름,위도,경도` 링크(폰에서 카카오맵 앱이 열림). SDK 키는 도메인 등록 필요.
 
-### 동기화
-**5초 폴링**(탭이 숨겨져 있으면 멈춤). 이유: Supabase Realtime `postgres_changes`는 RLS를 JWT로 평가해서 헤더 기반 RLS와 맞지 않고, 4명이면 폴링으로 충분. 느리면 방 id 채널 broadcast("바뀜" 신호 → 재조회)로 교체 예정.
+### 동기화·로딩 속도
+- **한 번에 가져오기**: 집을 열 때 방·장소·지출·메모·일지(최근 200건)·방문 기록을 DB 함수 `trip_snapshot()`(`0009_snapshot.sql`) 한 번으로 받는다(왕복 1번). SECURITY INVOKER 라 헤더 RLS 가 그대로 적용된다(`supabase/tests/snapshot.sql`로 검증). **함수가 없으면(0009 적용 전) 앱이 `PGRST202` 를 보고 예전 방식(쿼리 6개)으로 돌아간다** — 적용 순서는 상관없다.
+- **저장해 둔 걸 먼저 그리기**: 마지막으로 본 집 내용을 `localStorage cc:snap:<방id>`(최근 5곳만)에 두고, 다시 열면 "불러오는 중…" 없이 바로 그린 뒤 새 데이터로 바꾼다. 방이 사라졌으면 저장본을 지운다.
+- **폰트 미리 받기 끔**: 이서윤체(1.3MB)는 `preload:false` — 글자가 시스템 글꼴로 먼저 뜨고 폰트가 오면 바뀐다(첫 화면 데이터·스크립트와 다운로드를 다투지 않게).
+- **5초 폴링**(탭이 숨겨져 있으면 멈춤). 이유: Supabase Realtime `postgres_changes`는 RLS를 JWT로 평가해서 헤더 기반 RLS와 맞지 않고, 4명이면 폴링으로 충분. 느리면 방 id 채널 broadcast("바뀜" 신호 → 재조회)로 교체 예정.
+- **미룬 것**: 폴링 때 바뀐 게 있을 때만 받기(일지는 3F 열 때만), 카카오 지도 스크립트 늦게 불러오기. Supabase 프로젝트 지역이 서울이 아니면 요청마다 지연이 붙는다(지역은 못 바꿈).
 
 ### 디렉터리
 ```
@@ -112,7 +116,7 @@ src/app/globals.css         디자인 토큰(@theme) + 모바일 공통 규칙
 src/app/fonts/              이서윤체·Cloudsofa 공식 원본 ttf (변환 금지)
 src/components/             House(지붕·층·안내도·호실 문·현관문 셸), Invite(편지 초대장 버튼), TripDates(여행 기간 변경), TripView, Plan(1F), Ledger(2F), Residents(3F), Lounge(4F 메모), Wishes(4F 가고 싶은 곳 ★), KakaoMap
 src/lib/                    supabase(헤더 클라이언트), settle(+test), who(멤버 색·호실), types
-supabase/migrations/        0001_init.sql, 0002_memos.sql, 0003_wishlist.sql(places.day ≥ 0), 0004_trip_delete.sql(방 삭제 시 연쇄 삭제는 이력 안 남김), 0005_presence.sql(visits: 지금 보는 입주민), 0006_memo_replies.sql(memos.parent_id: 메모 아래 인덱스 스티커), 0007_places_created_by.sql(places.created_by: 별표한 사람 → ★ 색)
+supabase/migrations/        0001_init.sql, 0002_memos.sql, 0003_wishlist.sql(places.day ≥ 0), 0004_trip_delete.sql(방 삭제 시 연쇄 삭제는 이력 안 남김), 0005_presence.sql(visits: 지금 보는 입주민), 0006_memo_replies.sql(memos.parent_id: 메모 아래 인덱스 스티커), 0007_places_created_by.sql(places.created_by: 별표한 사람 → ★ 색), 0008_history_noise.sql, 0009_snapshot.sql(trip_snapshot: 집 데이터 한 번에)
 supabase/tests/rls.sql      로컬 Postgres 검증(이력·복원·다른 방 차단)
 fonts-src/                  폰트 원본 (git 제외, 라이선스)
 ```

@@ -16,6 +16,30 @@ import Wishes from "./Wishes";
 import TripDates from "./TripDates";
 import Invite from "./Invite";
 
+type Snap = { trip: Trip | null; places: Place[]; expenses: Expense[]; memos: Memo[]; history: Hist[]; visits: Visit[] };
+let hasSnapshotRpc: boolean | undefined; // 0009 적용 여부 (없으면 예전 방식)
+
+// 집 데이터 한 번에: DB 함수 trip_snapshot (왕복 1번). 함수가 없으면(0009 적용 전) 예전처럼 쿼리 6개
+async function fetchSnap(db: ReturnType<typeof tripClient>): Promise<Snap | null> {
+  if (hasSnapshotRpc !== false) {
+    const { data, error } = await db.rpc("trip_snapshot");
+    if (!error && data) { hasSnapshotRpc = true; return data as Snap; }
+    if (error?.code === "PGRST202") hasSnapshotRpc = false; // 함수 없음 → 아래 예전 방식
+    else return null;                                       // 네트워크 오류 등
+  }
+  const [t, p, e, m, h, v] = await Promise.all([
+    db.from("trips").select("*").maybeSingle(),
+    db.from("places").select("*"),
+    db.from("expenses").select("*").order("updated_at", { ascending: false }),
+    db.from("memos").select("*").order("created_at", { ascending: false }),
+    db.from("history").select("*").order("id", { ascending: false }).limit(200),
+    db.from("visits").select("*"),
+  ]);
+  if (t.error) return null;
+  return { trip: t.data as Trip | null, places: (p.data ?? []) as Place[], expenses: (e.data ?? []) as Expense[],
+    memos: (m.data ?? []) as Memo[], history: (h.data ?? []) as Hist[], visits: (v.data ?? []) as Visit[] };
+}
+
 const won = (n: number) => n.toLocaleString("ko-KR") + "원";
 
 export default function TripView({ id }: { id: string }) {
@@ -32,23 +56,34 @@ export default function TripView({ id }: { id: string }) {
   const key = `cc:nick:${id}`;
   useEffect(() => { try { setNick(localStorage.getItem(key) ?? ""); } catch {} }, [key]);
 
-  const load = useCallback(async () => {
-    const [t, p, e, m, h, v] = await Promise.all([
-      db.from("trips").select("*").maybeSingle(),
-      db.from("places").select("*"),
-      db.from("expenses").select("*").order("updated_at", { ascending: false }),
-      db.from("memos").select("*").order("created_at", { ascending: false }),
-      db.from("history").select("*").order("id", { ascending: false }).limit(200),
-      db.from("visits").select("*"), // 0005 전이면 에러 → 빈 목록
-    ]);
-    if (t.error) return; // 네트워크 오류 등: 화면을 비우지 않고 다음 폴링에 다시
-    setTrip(t.data as Trip | null);
-    setPlaces((p.data ?? []) as Place[]); setExps((e.data ?? []) as Expense[]);
-    setMemos((m.data ?? []) as Memo[]); setHist((h.data ?? []) as Hist[]); setVisits((v.data ?? []) as Visit[]);
-    if (t.data) try {
-      const seen = JSON.parse(localStorage.getItem("cc:trips") ?? "[]").filter((x: { id: string }) => x.id !== id);
-      localStorage.setItem("cc:trips", JSON.stringify([{ id, name: (t.data as Trip).name, start_date: (t.data as Trip).start_date, end_date: (t.data as Trip).end_date }, ...seen].slice(0, 20)));
+  // 저장해 둔 마지막 모습이 있으면 "불러오는 중…" 없이 바로 그리고, 아래 load 가 곧 새 데이터로 바꾼다
+  const snapKey = `cc:snap:${id}`;
+  useEffect(() => {
+    try {
+      const c = JSON.parse(localStorage.getItem(snapKey) ?? "null") as Snap | null;
+      if (c?.trip) applySnap(c);
     } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snapKey]);
+  function applySnap(s: Snap) {
+    setTrip(s.trip);
+    setPlaces(s.places); setExps(s.expenses); setMemos(s.memos); setHist(s.history); setVisits(s.visits);
+  }
+
+  const load = useCallback(async () => {
+    const s = await fetchSnap(db);
+    if (!s) return; // 네트워크 오류 등: 화면을 비우지 않고 다음 폴링에 다시
+    applySnap(s);
+    try {
+      if (!s.trip) { localStorage.removeItem(snapKey); return; }
+      localStorage.setItem(snapKey, JSON.stringify(s));
+      const seen = JSON.parse(localStorage.getItem("cc:trips") ?? "[]").filter((x: { id: string }) => x.id !== id);
+      const list = [{ id, name: s.trip.name, start_date: s.trip.start_date, end_date: s.trip.end_date }, ...seen].slice(0, 20);
+      localStorage.setItem("cc:trips", JSON.stringify(list));
+      // 저장 공간 아끼기: 저장본은 최근 5곳만
+      list.slice(5).forEach((x: { id: string }) => localStorage.removeItem(`cc:snap:${x.id}`));
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, id]);
 
   // "나 지금 집에 있어요" 신호: 방을 보고 있는 동안 1분마다 (탭을 내리면 멈춤 → 2분 뒤 문이 닫히기 시작)
