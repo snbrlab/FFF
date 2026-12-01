@@ -20,6 +20,12 @@ const cut = (s: unknown, n = 20) => { const t = String(s ?? ""); return t.length
 // starred: 지금 별표돼 있는 장소의 카카오 id → 일정에 들어온 장소가 별표에서 온 것인지 알아본다
 export function describe(h: Hist, starred?: Set<string>): string {
   const r = (h.new ?? h.old)!;
+  if (h.tbl === "memo_bundles") { // 사랑방 집게: 만들기 · 이름 바꾸기 · 풀기 (표지 바꾸기는 이력에 없음)
+    const name = (t: unknown) => (t ? `'${t}'` : "이름 없는");
+    if (h.op === "INSERT") return `사랑방 메모를 집게 ${name(r.title)}(으)로 묶기`;
+    if (h.op === "DELETE") return `사랑방 집게 ${name(r.title)} 풀기`;
+    return h.old!.title !== h.new!.title ? `사랑방 집게 이름 바꾸기 (${name(h.old!.title)} → ${name(h.new!.title)})` : "";
+  }
   if (h.tbl === "expenses" && r.category === "정산") // 송금 기록
     return `송금 ${r.paid_by} → ${(r.split_among as string[])[0]} ${Number(r.amount).toLocaleString("ko-KR")}원 ${h.op === "DELETE" ? "기록 취소" : h.op === "INSERT" ? "완료" : "수정"}`;
   if (h.tbl === "places") { // 0일차 = 사랑방 "가고 싶은 곳"
@@ -29,7 +35,8 @@ export function describe(h: Hist, starred?: Set<string>): string {
     // 일정에 넣기 = 별표는 두고 n일차에 복사(INSERT). 같은 카카오 장소가 별표돼 있으면 별표에서 온 것
     if (h.op === "INSERT" && n! >= 1) return starred?.has(String(r.kakao_id)) ? `★ '${r.name}' ${n}일차 일정에 넣기` : `장소 '${r.name}' ${n}일차에 추가`;
   }
-  const what = h.tbl === "places" ? `장소 '${r.name}'` : h.tbl === "expenses" ? `지출 '${r.title}'` : (r.parent_id ? `사랑방 인덱스 '${cut(r.text)}'` : `사랑방 메모 '${cut(r.text)}'`);
+  const memoLabel = r.text ? `'${cut(r.text)}'` : ""; // 사진만 있는 메모는 글이 없다
+  const what = h.tbl === "places" ? `장소 '${r.name}'` : h.tbl === "expenses" ? `지출 '${r.title}'` : (r.parent_id ? `사랑방 인덱스 '${cut(r.text)}'` : `사랑방 ${r.photo ? "사진 " : ""}메모 ${memoLabel}`.trimEnd());
   if (h.op === "INSERT") return `${what} ${h.tbl === "memos" ? (r.parent_id ? "붙이기" : "게시") : "추가"}`;
   if (h.op === "DELETE") return `${what} 삭제`;
   const changed = Object.keys(h.new!).filter((k) => JSON.stringify(h.new![k]) !== JSON.stringify(h.old![k]));
@@ -127,7 +134,7 @@ export default function Residents({ db, hist, nick, reload, members, here, starr
       <section>
         <LogBook count={rows.length}>
           {rows.map(({ h, first, n }) => <LogRow key={h.id} who={h.actor} members={members} kind={KIND[h.op]}
-            text={describe(h, starred) + (n > 1 ? ` ×${n}` : "")} at={when(h.at)} onUndo={() => revert(first, n)} />)}
+            text={describe(h, starred) + (n > 1 ? ` ×${n}` : "")} at={when(h.at)} onUndo={h.tbl === "memo_bundles" ? undefined : () => revert(first, n)} />)}
         </LogBook>
       </section>
     </div>

@@ -82,7 +82,8 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 | `trips` | name, start_date, end_date, `members text[]` |
 | `places` | trip_id, day(**0 = 4F 가고 싶은 곳 ★**, 1~ = n일차), pos(1024 간격), name, address, lat, lng, kakao_id, time, memo, updated_by |
 | `expenses` | trip_id, title, `amount int`(원), paid_by, `split_among text[]`, category, place_id, updated_by |
-| `memos` | trip_id, text, pinned, created_by(포스트잇 색), updated_by, parent_id(있으면 그 메모 아래 인덱스 스티커 = 댓글. 외래키 없음: 원래 메모를 철거하면 숨고 복구하면 다시 보임) (`0002`, `0006`) |
+| `memos` | trip_id, text(사진만 있으면 비어도 됨), pinned, created_by(포스트잇 색), updated_by, parent_id(있으면 그 메모 아래 인덱스 스티커 = 댓글. 외래키 없음: 원래 메모를 철거하면 숨고 복구하면 다시 보임), **photo**(사진 경로 `<trip>/<uuid>`, 메모당 1장), **bundle_id**(집게 묶음, 외래키 없음) (`0002`, `0006`, `0012`, `0013`) |
+| `memo_bundles` | trip_id, title(선택, 20자), cover_id(표지), created_by, updated_by. 남은 메모가 2장 이상일 때만 집게로 보임 (`0013`) |
 | `visits` | (trip_id, member) PK, seen_at(서버 시각). 방을 보는 동안 1분마다 upsert → 3F 호실 문의 호수 옆 작은 불이 2분 안 환하게·10분 안 희미하게 켜짐. 이력 안 남김 (`0005_presence.sql`, `src/lib/presence.ts`) |
 | `history` | trip_id, at, actor, tbl(places/expenses/memos), row_id, op(INSERT/UPDATE/DELETE), old jsonb, new jsonb |
 
@@ -91,6 +92,16 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 - 의미 없는 UPDATE(실제 값 변화 없음, `updated_at`/`updated_by`만 바뀜)는 기록하지 않는다.
 - **삭제는 `remove_row()` RPC로만**: 트리거는 "누가 지웠는지" 알 수 없으므로 RPC가 먼저 `updated_by`를 찍고 지운다.
 - **원상복구 = `revert_history(id, actor)`**: INSERT는 삭제로, UPDATE/DELETE는 `old` 스냅샷으로 upsert. 되돌린 행동도 새 이력으로 남는다(이력은 지우지 않는 append-only).
+
+### 사랑방 사진·집게 (`0012`, `0013`) — 용량 관리가 핵심
+- **메모당 사진 1장.** 원본은 안 올린다: 폰에서 큰 사진(긴 변 1440px, 350KB 넘으면 화질을 낮춰 다시)과 썸네일(480px)만 JPEG로 다시 그려 올린다 → **사진 속 위치 정보(EXIF GPS)도 이때 빠진다**(`src/lib/photo.ts`).
+- Storage 버킷 `memo-photos`: 공개(주소를 아는 사람만 = 링크 수준), **파일당 700KB · JPEG만**(서버가 거부). 경로 `<trip_id>/<uuid>.jpg` + `_t.jpg`.
+- 앱은 **올리기만** 한다(덮어쓰기·삭제·목록 조회 정책 없음). **집마다 사진 100장**(파일 200개) 상한을 정책에서 센다. 메모를 철거해도 사진은 남아 원상복구 때 같이 돌아온다.
+- **전송량 절약**: 포스트잇에는 썸네일만, 누르면 큰 사진. 정리돼서 없어진 사진은 "정리된 사진" 자리만 남긴다.
+- **정리(운영자)**: `node scripts/photo-cleanup.mjs`(서비스 키 `SUPABASE_SECRET`) — 사용량(집별) + 정리 대상(지워진 집 · 철거 후 30일 지난 메모 · 하루 넘게 안 쓰인 업로드)을 **미리보기만** 하고, `--go` 를 붙여야 지운다. `--days N` 으로 보관 기간 조절.
+- **집게 묶음**: 묶을지는 사용자가 정한다 — 사랑방의 "📎 메모 묶기"(고르기 모드) 또는 사진 여러 장을 한 번에 붙일 때 "한 집게로 묶어서 붙이기"(기본 켜짐, 둘째 장부터 한 줄 설명). 보드에는 표지 + 겹친 장 + 집게(이름·장수), 누르면 아래에서 판이 올라와 옆으로 넘겨 본다(표지 바꾸기 · 묶음에서 빼기 · 이름 · 집게 풀기). 공사 일지에는 **묶음 단위 한 줄**(집게 만들기·이름 바꾸기·풀기)만 남고 메모 이동·표지 변경은 안 남긴다. 집게 줄은 원상복구 대신 사랑방에서 다시 묶거나 푼다.
+- 검증: `supabase/tests/photos.sql`, `bundles.sql` (로컬은 `storage_shim.sql` 로 Storage 를 흉내).
+- ※ 마이그레이션 번호: `feat/complex-login` 브랜치가 `0010`·`0011`을 쓰고 있어서 main 은 `0012`부터. `0013`이 `trip_snapshot`을 다시 정의하므로(묶음 추가), 브랜치를 합칠 때 브랜치 `0010`의 `trip_snapshot`(단지 이름 추가)과 **두 내용을 합쳐야** 한다.
 
 ### 정산 (`src/lib/settle.ts`)
 1. 사람별 순잔액 = 낸 돈 − 부담할 돈. 지출마다 `amount / split_among` 을 내림(`floor`)해 부담, **나머지 끝수는 결제자 부담** (원 단위 정수라 합계가 항상 0).
@@ -117,9 +128,11 @@ src/app/fonts/              이서윤체·Cloudsofa 공식 원본 ttf (변환 �
 src/app/icon.png · apple-icon.png · manifest.ts, public/icon-*.png   앱 아이콘(메인 로고와 같은 집)·홈 화면 추가 정보. `python3 scripts/make-icons.py` 로 다시 만든다(Pillow, Cloudsofa 폰트 필요)
 src/components/             NewsPole(로고 옆 전봇대·동네 소식 판), PasteLink(받은 링크 붙여넣기), AddMembers(집 관리: 입주민 추가), House(지붕·층·안내도·호실 문·현관문 셸), Invite(편지 초대장 버튼), TripDates(여행 기간 변경), TripView, Plan(1F), Ledger(2F), Residents(3F), Lounge(4F 메모), Wishes(4F 가고 싶은 곳 ★), KakaoMap
 src/content/news.ts         동네 소식(릴리스 노트) 데이터 — 9. 작업 원칙 참고
+src/lib/photo.ts            사진 줄이기·올리기·주소
+scripts/photo-cleanup.mjs   사진 용량 점검·정리(운영자, 기본 미리보기 · --go 로 삭제)
 src/lib/                    supabase(헤더 클라이언트), settle(+test), who(멤버 색·호실), types
-supabase/migrations/        0001_init.sql, 0002_memos.sql, 0003_wishlist.sql(places.day ≥ 0), 0004_trip_delete.sql(방 삭제 시 연쇄 삭제는 이력 안 남김), 0005_presence.sql(visits: 지금 보는 입주민), 0006_memo_replies.sql(memos.parent_id: 메모 아래 인덱스 스티커), 0007_places_created_by.sql(places.created_by: 별표한 사람 → ★ 색), 0008_history_noise.sql, 0009_snapshot.sql(trip_snapshot: 집 데이터 한 번에)
-supabase/tests/rls.sql      로컬 Postgres 검증(이력·복원·다른 방 차단)
+supabase/migrations/        0001_init.sql, 0002_memos.sql, 0003_wishlist.sql(places.day ≥ 0), 0004_trip_delete.sql(방 삭제 시 연쇄 삭제는 이력 안 남김), 0005_presence.sql(visits: 지금 보는 입주민), 0006_memo_replies.sql(memos.parent_id: 메모 아래 인덱스 스티커), 0007_places_created_by.sql(places.created_by: 별표한 사람 → ★ 색), 0008_history_noise.sql, 0009_snapshot.sql(trip_snapshot: 집 데이터 한 번에), 0012_memo_photos.sql(사랑방 사진·버킷·상한·정리 함수), 0013_memo_bundles.sql(집게 묶음, trip_snapshot 에 묶음)
+supabase/tests/rls.sql      로컬 Postgres 검증(이력·복원·다른 방 차단). snapshot·photos·bundles.sql 도 같은 방식
 fonts-src/                  폰트 원본 (git 제외, 라이선스)
 ```
 
@@ -139,7 +152,7 @@ cp .env.example .env.local
 #  NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY (publishable 키 가능)
 #  NEXT_PUBLIC_KAKAO_JS_KEY  (developers.kakao.com → 플랫폼 > Web 에 localhost:3000 + 배포 도메인)
 #  ※ service_role / secret 키는 쓰지 않는다. 브라우저에 노출되는 값만 NEXT_PUBLIC_ 에.
-# Supabase SQL Editor 에 supabase/migrations/0001_init.sql → 0002_memos.sql 순서로 통째로 실행
+# Supabase SQL Editor 에 supabase/migrations/ 의 파일을 번호 순서로 통째로 실행 (main: 0001~0009, 0012, 0013 / 0010·0011 은 feat/complex-login 브랜치)
 npm run dev          # http://localhost:3000  (/demo 에서 새 디자인)
 npm test             # 정산 로직
 ```

@@ -2,7 +2,7 @@
 // 여행방 = 3층 집. 1F 일정 · 2F 가계부 · 3F 입주민(공사 일지) · 4F 사랑방
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { tripClient } from "@/lib/supabase";
-import type { Expense, Hist, Memo, Place, Trip } from "@/lib/types";
+import type { Bundle, Expense, Hist, Memo, Place, Trip } from "@/lib/types";
 import { unitOf } from "@/lib/who";
 import { md, tripDays } from "@/lib/when";
 import { hereOf, matText, type Visit } from "@/lib/presence";
@@ -17,7 +17,7 @@ import TripDates from "./TripDates";
 import Invite from "./Invite";
 import AddMembers from "./AddMembers";
 
-type Snap = { trip: Trip | null; places: Place[]; expenses: Expense[]; memos: Memo[]; history: Hist[]; visits: Visit[] };
+type Snap = { trip: Trip | null; places: Place[]; expenses: Expense[]; memos: Memo[]; bundles?: Bundle[]; history: Hist[]; visits: Visit[] }; // bundles: 0013 적용 전이면 없음
 let hasSnapshotRpc: boolean | undefined; // 0009 적용 여부 (없으면 예전 방식)
 
 // 집 데이터 한 번에: DB 함수 trip_snapshot (왕복 1번). 함수가 없으면(0009 적용 전) 예전처럼 쿼리 6개
@@ -28,17 +28,18 @@ async function fetchSnap(db: ReturnType<typeof tripClient>): Promise<Snap | null
     if (error?.code === "PGRST202") hasSnapshotRpc = false; // 함수 없음 → 아래 예전 방식
     else return null;                                       // 네트워크 오류 등
   }
-  const [t, p, e, m, h, v] = await Promise.all([
+  const [t, p, e, m, h, v, b] = await Promise.all([
     db.from("trips").select("*").maybeSingle(),
     db.from("places").select("*"),
     db.from("expenses").select("*").order("updated_at", { ascending: false }),
     db.from("memos").select("*").order("created_at", { ascending: false }),
     db.from("history").select("*").order("id", { ascending: false }).limit(200),
     db.from("visits").select("*"),
+    db.from("memo_bundles").select("*"), // 0013 전이면 오류 → 빈 목록
   ]);
   if (t.error) return null;
   return { trip: t.data as Trip | null, places: (p.data ?? []) as Place[], expenses: (e.data ?? []) as Expense[],
-    memos: (m.data ?? []) as Memo[], history: (h.data ?? []) as Hist[], visits: (v.data ?? []) as Visit[] };
+    memos: (m.data ?? []) as Memo[], bundles: (b.data ?? []) as Bundle[], history: (h.data ?? []) as Hist[], visits: (v.data ?? []) as Visit[] };
 }
 
 const won = (n: number) => n.toLocaleString("ko-KR") + "원";
@@ -49,6 +50,7 @@ export default function TripView({ id }: { id: string }) {
   const [places, setPlaces] = useState<Place[]>([]);
   const [exps, setExps] = useState<Expense[]>([]);
   const [memos, setMemos] = useState<Memo[]>([]);
+  const [bundles, setBundles] = useState<Bundle[]>([]);
   const [hist, setHist] = useState<Hist[]>([]);
   const [visits, setVisits] = useState<Visit[]>([]);
   const [offset, setOffset] = useState(0); // 서버 시계 - 내 시계 (문 열림 판단을 서버 시각 기준으로)
@@ -68,7 +70,7 @@ export default function TripView({ id }: { id: string }) {
   }, [snapKey]);
   function applySnap(s: Snap) {
     setTrip(s.trip);
-    setPlaces(s.places); setExps(s.expenses); setMemos(s.memos); setHist(s.history); setVisits(s.visits);
+    setPlaces(s.places); setExps(s.expenses); setMemos(s.memos); setBundles(s.bundles ?? []); setHist(s.history); setVisits(s.visits);
   }
 
   const load = useCallback(async () => {
@@ -138,7 +140,7 @@ export default function TripView({ id }: { id: string }) {
   const floors: FloorDef[] = [
     { k: "4F", name: "사랑방", summary: `메모 ${memos.filter((m) => !m.parent_id).length}장 · ★ ${places.filter((p) => p.day === 0).length}곳`,
       body: <div className="space-y-8">
-        <Lounge db={db} tripId={trip.id} memos={memos} nick={nick} members={members} reload={load} />
+        <Lounge db={db} tripId={trip.id} memos={memos} bundles={bundles} nick={nick} members={members} reload={load} />
         <Wishes db={db} trip={trip} places={places} nick={nick} reload={load} days={days} />
       </div> },
     { k: "3F", name: "입주민", summary: `입주민 ${members.length}명 · 기록 ${hist.filter((h) => describe(h) !== "").length}${hist.length >= 200 ? "+" : ""}건`,
