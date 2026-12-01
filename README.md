@@ -100,7 +100,7 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 - **전송량 절약**: 포스트잇에는 썸네일만, 누르면 큰 사진. 정리돼서 없어진 사진은 "정리된 사진" 자리만 남긴다.
 - **정리(운영자)**: `node scripts/photo-cleanup.mjs`(서비스 키 `SUPABASE_SECRET`) — 사용량(집별) + 정리 대상(지워진 집 · 철거 후 30일 지난 메모 · 하루 넘게 안 쓰인 업로드)을 **미리보기만** 하고, `--go` 를 붙여야 지운다. `--days N` 으로 보관 기간 조절.
 - **집게 묶음**: 묶을지는 사용자가 정한다 — 사랑방의 "📎 메모 묶기"(고르기 모드) 또는 사진 여러 장을 한 번에 붙일 때 "한 집게로 묶어서 붙이기"(기본 켜짐, 둘째 장부터 한 줄 설명). 보드에는 표지 + 겹친 장 + 집게(이름·장수), 누르면 아래에서 판이 올라와 옆으로 넘겨 본다(표지 바꾸기 · 묶음에서 빼기 · 이름 · 집게 풀기). 공사 일지에는 **묶음 단위 한 줄**(집게 만들기·이름 바꾸기·풀기)만 남고 메모 이동·표지 변경은 안 남긴다. 집게 줄은 원상복구 대신 사랑방에서 다시 묶거나 푼다.
-- 검증: `supabase/tests/photos.sql`, `bundles.sql` (로컬은 `storage_shim.sql` 로 Storage 를 흉내).
+- 검증: `supabase/tests/photos.sql`, `bundles.sql` (로컬은 `local_shim.sql`(auth·역할) + `storage_shim.sql`(Storage)로 흉내).
 - ※ 마이그레이션 번호: `feat/complex-login` 브랜치가 `0010`·`0011`을 쓰고 있어서 main 은 `0012`부터. `0013`이 `trip_snapshot`을 다시 정의하므로(묶음 추가), 브랜치를 합칠 때 브랜치 `0010`의 `trip_snapshot`(단지 이름 추가)과 **두 내용을 합쳐야** 한다.
 
 ### 정산 (`src/lib/settle.ts`)
@@ -169,6 +169,8 @@ npm test             # 정산 로직
 - **폰트 라이선스**: 이서윤체는 웹 임베딩·상업 사용 가능, "임의 수정·개작 후 재배포 금지, 배포되는 형태 그대로 사용" → woff2 변환본을 지우고 **공식 TTF 원본(1.3MB)**을 그대로 쓴다. 저장소가 **공개**라서 폰트 파일(`src/app/fonts/`)은 **git 에서 제외**(.gitignore). 원본은 Supabase Storage 공개 버킷 `fonts`에 두고, 빌드 전 `scripts/fetch-fonts.mjs`(npm prebuild)가 `FONT_BASE_URL`(= `<SUPABASE_URL>/storage/v1/object/public/fonts`, Vercel 환경변수)에서 받아 온다 → Git 자동 배포에서도 빌드된다. 로컬은 `src/app/fonts/`에 파일이 있으면 받지 않는다. 버킷 파일 이름은 `LeeSeoyun-Regular.ttf`, `Cloudsofa_namgim-Regular.ttf`(layout.tsx 와 같아야 함). 예전에 커밋된 이서윤체 woff2 는 git 기록에 남아 있다. 제주돌담체는 웹폰트 사용 시 별도 문의 문구가 있어 **앱에서 뺐다**(`fonts-src/`에만 보관, git 제외). 제목 영문은 Cloudsofa 남김체: 상업적 사용·웹 임베딩 가능, **파일 수정·복제·재배포 금지** → woff2로 변환하지 않고 원본 TTF(`src/app/fonts/Cloudsofa_namgim-Regular.ttf`)를 그대로 쓴다. 공개 저장소에 커밋하면 재배포가 되므로 **저장소는 비공개 유지**.
 - 키: `.env*`는 git 제외. secret 키는 앱 코드에 쓰지 않는다.
 - **카카오 JS 키는 맛집지도(lg_yummy_way) 카카오 앱과 공유**: 새 앱에서 카카오맵(OPEN_MAP_AND_LOCAL)을 켜면 유료라서 기존 앱 키를 재사용. 배포 도메인은 그 앱의 플랫폼 > Web 에 추가해야 한다. REST API 키를 넣으면 SDK가 401(`appKeyType is REST_API_KEY`).
+
+> **남은 일·집에서 이어서 하기**: `docs/BACKLOG.md` (큰 계획은 `feat/complex-login` 브랜치의 `docs/PLAN.md`)
 
 ## 9. 작업 원칙
 - **동네 소식(릴리스 노트)도 같이 쓴다**: 사용자에게 보이는 변경(새 기능·고침·없앤 기능)이 생기면 **같은 커밋에서** `src/content/news.ts` 맨 위 버전에 한 줄 더한다.

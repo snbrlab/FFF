@@ -1,4 +1,4 @@
--- 로컬 plain Postgres 검증: psql -f ../../boxing_gym/supabase/tests/local_shim.sql 후 0001, 0002 적용, 이 파일 실행
+-- 로컬 plain Postgres 검증: psql -f supabase/tests/local_shim.sql 후 0001, 0002 적용, 이 파일 실행
 \set ON_ERROR_STOP on
 do $$ begin
   if not exists (select 1 from pg_roles where rolname='anon') then create role anon; end if;

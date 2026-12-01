@@ -1,4 +1,4 @@
--- 사랑방 사진(0012) 검증. 로컬: local_shim.sql(boxing_gym) → storage_shim.sql → 0001~0009 → 0012 적용 후 psql -f.
+-- 사랑방 사진(0012) 검증. 로컬: local_shim.sql → storage_shim.sql → 0001~0009 → 0012 적용 후 psql -f.
 -- 핵심: 있는 집 폴더에만 올릴 수 있고, 집마다 파일 200개(사진 100장) 상한, 앱은 목록 조회 불가, 사진만 있는 메모 허용, 정리 대상 계산.
 \set ON_ERROR_STOP on
 begin;
