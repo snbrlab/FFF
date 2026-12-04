@@ -7,14 +7,14 @@ import type { Here } from "@/lib/presence";
 import type { Look } from "@/lib/region";
 
 // 나라별 지붕 (해외 집). 0~100 좌표, 지붕 칸 크기에 맞춰 늘린다. 동네의 작은 집도 같은 모양을 쓴다.
-// kr 벽돌 박공 · jp 휘어 내린 기와 · cn 끝이 들린 처마 + 붉은 용마루 · eu 망사르드(파리 지붕) · us 슬레이트 박공 + 다락 창 · sea 높은 초가 + 술 장식
+// kr 벽돌 박공 · jp 휘어 내린 기와 · cn 끝이 들린 처마 + 붉은 용마루 · eu 망사르드(파리 지붕) · us 슬레이트 박공 + 흰 처마 테두리 · sea 높은 초가 + 술 장식
 const fringe = Array.from({ length: 17 }, (_, i) => `L${100 - i * 6.25} ${i % 2 ? 100 : 94}`).join("");
 export const ROOF: Record<Look, { d: string; fill: string; extra?: string; extraFill?: string; dark?: boolean; chimney?: boolean; lines?: "h" | "v" }> = {
   kr: { d: "M50 0L100 100H0Z", fill: "var(--color-brick)", chimney: true },
   jp: { d: "M50 2C42 48 20 82 0 90V100H100V90C80 82 58 48 50 2Z", fill: "#5b594e", dark: true, lines: "h" },
   cn: { d: "M28 10H72C76 52 88 76 100 68L96 100H4L0 68C12 76 24 52 28 10Z", fill: "var(--color-m3)", extra: "M24 4H76V12H24Z", extraFill: "var(--color-brick)", lines: "h" },
   eu: { d: "M20 6H80L97 100H3Z", fill: "var(--color-m1)", extra: "M18 2H82V8H18Z", extraFill: "var(--color-ink)", dark: true, chimney: true },
-  us: { d: "M50 10L100 100H0Z", fill: "var(--color-m1)", extra: "M45 36L50 26L55 36Z", extraFill: "#fff", dark: true, chimney: true, lines: "h" },
+  us: { d: "M50 10L100 100H0Z", fill: "var(--color-m1)", extra: "M50 10L100 100H96L50 18L4 100H0Z", extraFill: "#fff", dark: true, chimney: true, lines: "h" },
   sea: { d: `M50 0L100 94${fringe}L0 94Z`, fill: "color-mix(in srgb, var(--color-m3) 65%, var(--color-m2))", lines: "v" },
 };
 // 지붕 모양 SVG 조각 (지붕 칸·작은 집 공용). 무늬 줄은 기와(가로)·초가(세로) 느낌
@@ -27,7 +27,7 @@ export function RoofShape({ look }: { look: Look }) {
       {Array.from({ length: r.lines === "h" ? 9 : 25 }, (_, i) => r.lines === "h"
         ? <line key={i} x1="0" x2="100" y1={(i + 1) * 10} y2={(i + 1) * 10} vectorEffect="non-scaling-stroke" />
         : <line key={i} x1={i * 4 + 2} x2={i * 4 + 2} y1="0" y2="100" vectorEffect="non-scaling-stroke" />)}</g>}
-    {r.extra && <path d={r.extra} style={{ fill: r.extraFill }} />}
+    {r.extra && <path d={r.extra} fillRule="evenodd" style={{ fill: r.extraFill }} />}
   </>;
 }
 
