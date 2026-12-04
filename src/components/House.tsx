@@ -4,14 +4,40 @@
 import { useState, type ReactNode } from "react";
 import { colorOf, unitOf } from "@/lib/who";
 import type { Here } from "@/lib/presence";
+import type { Look } from "@/lib/region";
+
+// 나라별 지붕 (해외 집). 0~100 좌표, 지붕 칸 크기에 맞춰 늘린다. 동네의 작은 집도 같은 모양을 쓴다.
+// kr 벽돌 박공 · jp 휘어 내린 기와 · cn 끝이 들린 처마 + 붉은 용마루 · eu 망사르드(파리 지붕) · us 슬레이트 박공 + 다락 창 · sea 높은 초가 + 술 장식
+const fringe = Array.from({ length: 17 }, (_, i) => `L${100 - i * 6.25} ${i % 2 ? 100 : 94}`).join("");
+export const ROOF: Record<Look, { d: string; fill: string; extra?: string; extraFill?: string; dark?: boolean; chimney?: boolean; lines?: "h" | "v" }> = {
+  kr: { d: "M50 0L100 100H0Z", fill: "var(--color-brick)", chimney: true },
+  jp: { d: "M50 2C42 48 20 82 0 90V100H100V90C80 82 58 48 50 2Z", fill: "#5b594e", dark: true, lines: "h" },
+  cn: { d: "M28 10H72C76 52 88 76 100 68L96 100H4L0 68C12 76 24 52 28 10Z", fill: "var(--color-m3)", extra: "M24 4H76V12H24Z", extraFill: "var(--color-brick)", lines: "h" },
+  eu: { d: "M20 6H80L97 100H3Z", fill: "var(--color-m1)", extra: "M18 2H82V8H18Z", extraFill: "var(--color-ink)", dark: true, chimney: true },
+  us: { d: "M50 10L100 100H0Z", fill: "var(--color-m1)", extra: "M45 36L50 26L55 36Z", extraFill: "#fff", dark: true, chimney: true, lines: "h" },
+  sea: { d: `M50 0L100 94${fringe}L0 94Z`, fill: "color-mix(in srgb, var(--color-m3) 65%, var(--color-m2))", lines: "v" },
+};
+// 지붕 모양 SVG 조각 (지붕 칸·작은 집 공용). 무늬 줄은 기와(가로)·초가(세로) 느낌
+export function RoofShape({ look }: { look: Look }) {
+  const r = ROOF[look], id = `roof-${look}`;
+  return <>
+    <defs><clipPath id={id}><path d={r.d} /></clipPath></defs>
+    <path d={r.d} style={{ fill: r.fill }} />
+    {r.lines && <g clipPath={`url(#${id})`} stroke="#0002" strokeWidth="1" vectorEffect="non-scaling-stroke">
+      {Array.from({ length: r.lines === "h" ? 9 : 25 }, (_, i) => r.lines === "h"
+        ? <line key={i} x1="0" x2="100" y1={(i + 1) * 10} y2={(i + 1) * 10} vectorEffect="non-scaling-stroke" />
+        : <line key={i} x1={i * 4 + 2} x2={i * 4 + 2} y1="0" y2="100" vectorEffect="non-scaling-stroke" />)}</g>}
+    {r.extra && <path d={r.extra} style={{ fill: r.extraFill }} />}
+  </>;
+}
 
 export type FloorKey = "4F" | "3F" | "2F" | "1F";
 export type FloorDef = { k: FloorKey; name: string; summary: string; body: ReactNode };
 
 // here: 입주민이 지금 집에 있는지 (3F 문 열기·안내판 불빛). mat: 현관 매트 글자 (D-day)
-export default function House({ title, subtitle, floors, members, me, top, here, mat, footer }: {
+export default function House({ title, subtitle, floors, members, me, top, here, mat, footer, look, flag }: {
   title: string; subtitle: string; floors: FloorDef[]; members: string[]; me: string; top?: ReactNode;
-  here?: (m: string) => Here; mat?: string; footer?: ReactNode;
+  here?: (m: string) => Here; mat?: string; footer?: ReactNode; look?: Look; flag?: string;
 }) {
   const [openF, setOpenF] = useState<FloorKey[]>(["4F"]); // 처음엔 4F 사랑방만 (들어오면 메모·가고 싶은 곳부터)
   const toggle = (k: FloorKey) => setOpenF((o) => (o.includes(k) ? o.filter((x) => x !== k) : [...o, k]));
@@ -52,7 +78,7 @@ export default function House({ title, subtitle, floors, members, me, top, here,
           </div>
         </aside>
         <div className="min-w-0 px-4 md:px-0">
-          <Roof title={title} subtitle={subtitle} />
+          <Roof title={title} subtitle={subtitle} look={look} flag={flag} />
           {/* 집 몸통: 층마다 두꺼운 바닥 벽으로 분리 */}
           <div className="border-x-[8px] border-ink bg-paper">
             {floors.map(({ k, name, summary, body }) => {
@@ -80,7 +106,9 @@ export default function House({ title, subtitle, floors, members, me, top, here,
 }
 
 // 지붕. 입장 화면·첫 화면에서도 쓴다.
-export function Roof({ title, subtitle }: { title: string; subtitle: string }) {
+// look: 나라별 지붕 (기본 = 국내 벽돌). flag: 여행 이름 띠 앞 국기
+export function Roof({ title, subtitle, look = "kr", flag }: { title: string; subtitle: string; look?: Look; flag?: string }) {
+  const r = ROOF[look];
   return (
     <div className="relative">
       {/* 시계 줄 가리개: 홈 화면 앱에서 스크롤한 내용이 시계·배터리 뒤로 비치지 않게 (사파리 탭에서는 높이 0) */}
@@ -89,18 +117,19 @@ export function Roof({ title, subtitle }: { title: string; subtitle: string }) {
       <button onClick={() => location.reload()} aria-label="새로고침" title="새로고침"
         className="compact absolute left-0 top-1 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-ink/10 text-lg text-ink/60 hover:bg-ink/20">↻</button>
       {/* 굴뚝: 지붕 오른쪽 경사 뒤에서 솟는다 (지붕보다 먼저 그려서 아랫부분은 지붕에 가려짐) */}
-      <div className="absolute left-[69%] top-2 w-8" aria-hidden>
+      {r.chimney && <div className="absolute left-[69%] top-2 w-8" aria-hidden>
         <div className="mx-auto mb-0.5 flex w-6 justify-between opacity-70">
           <i className="h-2.5 w-2.5 -translate-y-1 rounded-full bg-ink/15" /><i className="h-3.5 w-3.5 -translate-y-3 rounded-full bg-ink/10" />
         </div>
         <div className="h-2.5 w-8 rounded-sm bg-ink" />
         <div className="mx-auto h-20 w-6" style={{ background: "color-mix(in srgb, var(--color-brick) 70%, black)" }} />
-      </div>
-      <div className="relative text-center text-paper" style={{ width: "108%", marginLeft: "-4%", height: 156, background: "var(--color-brick)", clipPath: "polygon(50% 0,100% 100%,0 100%)" }}>
+      </div>}
+      <div className="relative text-center text-paper" style={{ width: "108%", marginLeft: "-4%", height: 156 }}>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden><RoofShape look={look} /></svg>
         <div className="absolute inset-x-0 bottom-3 px-[18%]">
           <h1 className="font-title text-6xl leading-none text-white">3F</h1>
-          <p className="mt-1.5 text-sm text-ink">Friend of a Friend is a Friend</p>
-          {(title || subtitle) && <p className="mt-1.5"><span className="inline-block max-w-full truncate rounded bg-ink px-3 py-0.5 align-top text-sm text-white">{[title, subtitle].filter(Boolean).join(" · ")}</span></p>}
+          <p className={`mt-1.5 text-sm ${r.dark ? "text-white/85" : "text-ink"}`}>Friend of a Friend is a Friend</p>
+          {(title || subtitle) && <p className="mt-1.5"><span className="inline-block max-w-full truncate rounded bg-ink px-3 py-0.5 align-top text-sm text-white">{flag && `${flag} `}{[title, subtitle].filter(Boolean).join(" · ")}</span></p>}
         </div>
       </div>
     </div>

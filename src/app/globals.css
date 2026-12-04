@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@theme {
+@theme static {
   --color-paper: #f8eee8;   /* 바탕: blush 를 옅게 */
   --color-blush: #f1d7c8;   /* 열린 층 머리, 강조 바탕 */
   --color-ink: #3e3b2f;

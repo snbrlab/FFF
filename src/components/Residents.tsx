@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Hist } from "@/lib/types";
 import { colorOf, unitOf } from "@/lib/who";
 import { when } from "@/lib/when";
+import { fmt } from "@/lib/money";
 import { Door } from "./House";
 import type { Here } from "@/lib/presence";
 
@@ -13,7 +14,7 @@ export const KIND: Record<Hist["op"], Kind> = { INSERT: "신축", UPDATE: "보�
 export const KIND_STYLE: Record<Kind, string> = { 신축: "bg-m2/30 text-ink", 보수: "bg-m1/25 text-ink", 철거: "bg-m0/20 text-m0" };
 
 const LABEL: Record<string, string> = { day: "일차", pos: "순서", name: "이름", time: "시간", memo: "메모", address: "주소",
-  title: "항목", amount: "금액", paid_by: "낸 사람", split_among: "나눈 사람", category: "분류", place_id: "장소", text: "내용" };
+  title: "항목", amount: "금액", paid_by: "낸 사람", split_among: "나눈 사람", category: "분류", place_id: "장소", text: "내용", currency: "통화" };
 const show = (v: unknown) => (v == null || v === "" ? "없음" : Array.isArray(v) ? v.join(", ") : String(v));
 const cut = (s: unknown, n = 20) => { const t = String(s ?? ""); return t.length > n ? t.slice(0, n) + "…" : t; };
 
@@ -33,7 +34,7 @@ export function describe(h: Hist, starred?: Set<string>): string {
     if (h.op === "INSERT" && n === 0) return `★ '${r.name}' 가고 싶은 곳에 별표`;
     if (h.op === "DELETE" && o === 0) return `★ '${r.name}' 별표 빼기`;
     // 일정에 넣기 = 별표는 두고 n일차에 복사(INSERT). 같은 카카오 장소가 별표돼 있으면 별표에서 온 것
-    if (h.op === "INSERT" && n! >= 1) return starred?.has(String(r.kakao_id)) ? `★ '${r.name}' ${n}일차 일정에 넣기` : `장소 '${r.name}' ${n}일차에 추가`;
+    if (h.op === "INSERT" && n! >= 1) return starred?.has(String(r.kakao_id ?? r.google_id)) ? `★ '${r.name}' ${n}일차 일정에 넣기` : `장소 '${r.name}' ${n}일차에 추가`;
   }
   const memoLabel = r.text ? `'${cut(r.text)}'` : ""; // 사진만 있는 메모는 글이 없다
   const what = h.tbl === "places" ? `장소 '${r.name}'` : h.tbl === "expenses" ? `지출 '${r.title}'` : (r.parent_id ? `사랑방 인덱스 '${cut(r.text)}'` : `사랑방 ${r.photo ? "사진 " : ""}메모 ${memoLabel}`.trimEnd());
@@ -41,7 +42,8 @@ export function describe(h: Hist, starred?: Set<string>): string {
   if (h.op === "DELETE") return `${what} 삭제`;
   const changed = Object.keys(h.new!).filter((k) => JSON.stringify(h.new![k]) !== JSON.stringify(h.old![k]));
   if (changed.includes("pinned")) return `${what} ${h.new!.pinned ? "고정" : "고정 해제"}`;
-  const diffs = changed.filter((k) => LABEL[k]).map((k) => k === "pos" ? "순서 변경" : `${LABEL[k]} ${show(k === "text" ? cut(h.old![k]) : h.old![k])} → ${show(k === "text" ? cut(h.new![k]) : h.new![k])}`);
+  const diffs = changed.filter((k) => LABEL[k]).map((k) => k === "pos" ? "순서 변경" : k === "amount" ? `금액 ${fmt(Number(h.old!.amount), String(h.old!.currency ?? "KRW"))} → ${fmt(Number(h.new!.amount), String(h.new!.currency ?? "KRW"))}`
+    : `${LABEL[k]} ${show(k === "text" ? cut(h.old![k]) : h.old![k])} → ${show(k === "text" ? cut(h.new![k]) : h.new![k])}`);
   if (!diffs.length) return ""; // 보여 줄 변경이 없는 수정(예: 처음 넣은 사람만 바뀜) → 목록에서 숨김
   return `${what} 수정 (${diffs.join(", ")})`;
 }

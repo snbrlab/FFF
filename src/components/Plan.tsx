@@ -5,8 +5,22 @@ import { Fragment, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Place, Trip } from "@/lib/types";
 import KakaoMap, { loadKakao } from "./KakaoMap";
+import GoogleMap, { searchGoogle } from "./GoogleMap";
+import { isAbroad } from "@/lib/region";
 
-export type Hit = { id: string; place_name: string; address_name: string; road_address_name: string; x: string; y: string };
+// 검색 결과 (카카오·구글 공통). ids 는 그대로 places 에 넣는다: 장소는 kakao_id 또는 google_id 중 하나
+export type Hit = { key: string; ids: { kakao_id?: string; google_id?: string }; name: string; address: string; lat: number; lng: number };
+type KakaoHit = { id: string; place_name: string; address_name: string; road_address_name: string; x: string; y: string };
+// 같은 장소 판단용 키
+export const placeKey = (p: Pick<Place, "kakao_id" | "google_id">) => p.kakao_id ?? p.google_id ?? null;
+// 이 집 지도(국내=카카오, 해외=구글)가 아닌 다른 지도에서 찾은 장소 (지역을 바꾼 집): 목록에만 보인다
+export const otherMap = (p: Place, trip: Trip) => (isAbroad(trip.region) ? !!p.kakao_id : !!p.google_id);
+
+// 집 지역에 맞는 지도
+export function TripMap(props: { trip: Trip; places: Place[]; sel?: string | null; star?: boolean; pinColor?: (p: Place) => string; onPick?: (id: string) => void; size?: string }) {
+  const { trip, ...rest } = props;
+  return isAbroad(trip.region) ? <GoogleMap {...rest} region={trip.region!} /> : <KakaoMap {...rest} />;
+}
 
 const kakaoLink = (p: Place) => `https://map.kakao.com/link/to/${encodeURIComponent(p.name)},${p.lat},${p.lng}`;
 export const GAP = 1024;
@@ -43,8 +57,8 @@ export default function Plan({ db, trip, places, nick, reload, days }: {
   const pick = (h: Hit) => (list.length ? setPending(h) : add(h, 0));
   async function add(h: Hit, idx: number) {
     const { error } = await db.from("places").insert({
-      trip_id: trip.id, day, pos: await posFor(list, idx), name: h.place_name,
-      address: h.road_address_name || h.address_name, lat: +h.y, lng: +h.x, kakao_id: h.id, created_by: nick, updated_by: nick });
+      trip_id: trip.id, day, pos: await posFor(list, idx), name: h.name,
+      address: h.address, lat: h.lat, lng: h.lng, ...h.ids, created_by: nick, updated_by: nick });
     if (error) return setErr(error.message);
     setErr(""); setPending(null); reload();
   }
@@ -80,11 +94,11 @@ export default function Plan({ db, trip, places, nick, reload, days }: {
         </div>
         {pending ? (
           <div className="flex items-center gap-2 rounded-xl bg-blush p-2.5 text-sm">
-            <span className="min-w-0 flex-1"><b>{pending.place_name}</b><span className="block text-xs text-ink/60">넣을 자리를 아래에서 골라 주세요</span></span>
+            <span className="min-w-0 flex-1"><b>{pending.name}</b><span className="block text-xs text-ink/60">넣을 자리를 아래에서 골라 주세요</span></span>
             <button onClick={() => add(pending, list.length)} className="shrink-0 rounded-full bg-ink px-3 py-1 text-xs text-paper">맨 끝에</button>
             <button onClick={() => setPending(null)} className="shrink-0 px-1 text-xs text-ink/60 underline">취소</button>
           </div>
-        ) : <Finder onPick={pick} />}
+        ) : <Finder region={trip.region} onPick={pick} />}
         {err && <p className="text-sm text-m0">{err}</p>}
         {outOfOrder && <button onClick={sortByTime} className="w-full rounded-xl bg-blush/70 py-2 text-sm">🕒 시간순으로 정렬하기</button>}
         <ol className="space-y-2">
@@ -111,7 +125,8 @@ export default function Plan({ db, trip, places, nick, reload, days }: {
                 </div>
                 <div className="mt-1.5 flex justify-between gap-2 text-xs text-ink/40">
                   <span>마지막 공사 <Who name={p.updated_by} members={trip.members} /></span>
-                  {p.lat != null && <a href={kakaoLink(p)} target="_blank" rel="noreferrer" className="shrink-0 text-brick underline">카카오맵 길찾기</a>}
+                  {otherMap(p, trip) && <span className="shrink-0">다른 지도에서 찾은 곳 · 지도에 안 보여요</span>}
+                  {p.lat != null && !p.google_id && !isAbroad(trip.region) && <a href={kakaoLink(p)} target="_blank" rel="noreferrer" className="shrink-0 text-brick underline">카카오맵 길찾기</a>}
                 </div>
               </div>
             </li>
@@ -120,7 +135,7 @@ export default function Plan({ db, trip, places, nick, reload, days }: {
           {list.length === 0 && <p className="py-6 text-center text-sm text-ink/40">{day}일차에 갈 곳을 검색해서 추가하세요</p>}
         </ol>
       </div>
-      <div className="order-first md:order-none"><KakaoMap places={list} sel={sel} /></div>
+      <div className="order-first md:order-none"><TripMap trip={trip} places={list} sel={sel} /></div>
     </div>
   );
 }
@@ -149,16 +164,20 @@ export function Extra({ kind, value, onSave }: { kind: "time" | "memo"; value: s
   );
 }
 
-// 장소 검색 (카카오). 결과를 누르면 onPick
-export function Finder({ onPick, onClose, autoFocus, placeholder = "장소 검색 (예: 강릉 순두부)" }: { onPick: (h: Hit) => void; onClose?: () => void; autoFocus?: boolean; placeholder?: string }) {
+// 장소 검색 (국내 = 카카오, 해외 = 구글). 결과를 누르면 onPick. 구글은 검색 버튼 1번 = 과금 1건 → 입력 중엔 안 부른다
+export function Finder({ region, onPick, onClose, autoFocus, placeholder }: { region?: string; onPick: (h: Hit) => void; onClose?: () => void; autoFocus?: boolean; placeholder?: string }) {
+  placeholder ??= isAbroad(region) ? "장소 검색 (예: 도쿄 라멘)" : "장소 검색 (예: 강릉 순두부)";
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [err, setErr] = useState("");
   async function search() {
     if (!q.trim()) return;
     try {
+      setErr("");
+      if (isAbroad(region)) return setHits(await searchGoogle(q, region!));
       const k = await loadKakao();
-      new k.maps.services.Places().keywordSearch(q, (r: Hit[], status: string) => setHits(status === k.maps.services.Status.OK ? r : []));
+      new k.maps.services.Places().keywordSearch(q, (r: KakaoHit[], status: string) => setHits(status === k.maps.services.Status.OK
+        ? r.map((h) => ({ key: h.id, ids: { kakao_id: h.id }, name: h.place_name, address: h.road_address_name || h.address_name, lat: +h.y, lng: +h.x })) : []));
     } catch (e) { setErr((e as Error).message); }
   }
   return (
@@ -173,8 +192,8 @@ export function Finder({ onPick, onClose, autoFocus, placeholder = "장소 검�
       {hits && (
         <ul className="max-h-56 overflow-y-auto rounded-xl bg-white shadow-sm ring-1 ring-ink/5">
           {hits.map((h) => (
-            <li key={h.id}><button onClick={() => { onPick(h); setHits(null); setQ(""); }} className="w-full border-b border-ink/5 px-3 py-2 text-left text-sm hover:bg-brick/10">
-              <b>{h.place_name}</b> <span className="text-ink/55">{h.road_address_name || h.address_name}</span></button></li>
+            <li key={h.key}><button onClick={() => { onPick(h); setHits(null); setQ(""); }} className="w-full border-b border-ink/5 px-3 py-2 text-left text-sm hover:bg-brick/10">
+              <b>{h.name}</b> <span className="text-ink/55">{h.address}</span></button></li>
           ))}
           {hits.length === 0 && <li className="px-3 py-2 text-sm text-ink/40">검색 결과가 없어요</li>}
         </ul>

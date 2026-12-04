@@ -8,38 +8,43 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Expense, Place, Trip } from "@/lib/types";
 import { settle, type Transfer } from "@/lib/settle";
 import { dayDate, tripDays, todayDay } from "@/lib/when";
-
-const won = (n: number) => n.toLocaleString("ko-KR") + "원";
+import { digits, fmt, fromMinor, krwOf, rateOf, toMinor, won, type Live } from "@/lib/money";
+import { isAbroad } from "@/lib/region";
 const CATS = ["식비", "교통", "숙소", "입장/체험", "쇼핑", "기타"];
 export const SETTLE = "정산";
 
-export default function Ledger({ db, trip, exps, places, nick, reload }: {
-  db: SupabaseClient; trip: Trip; exps: Expense[]; places: Place[]; nick: string; reload: () => void;
+// live: 최신 환율 (해외 집만). 지출은 통화별 금액으로 적고, 합계·정산·송금은 원으로
+export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
+  db: SupabaseClient; trip: Trip; exps: Expense[]; places: Place[]; nick: string; reload: () => void; live: Live;
 }) {
   const days = tripDays(trip);
-  const blank = { title: "", amount: "", paid_by: nick, split: trip.members, category: "식비", place_id: "", day: todayDay(trip) };
+  const abroad = isAbroad(trip.region);
+  const blank = { title: "", amount: "", cur: abroad ? trip.currency ?? "USD" : "KRW", paid_by: nick, split: trip.members, category: "식비", place_id: "", day: todayDay(trip) };
   const [f, setF] = useState(blank);
   const [editing, setEditing] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [showSettle, setShowSettle] = useState(false); // 모바일에서 번잡하지 않게 평소엔 접어 둠
   const spends = exps.filter((e) => e.category !== SETTLE);
   const paid = exps.filter((e) => e.category === SETTLE);
-  const total = spends.reduce((a, e) => a + e.amount, 0);
-  const transfers = settle(exps, trip.members);
+  const krw = (e: Expense) => krwOf(e, trip, live);
+  const total = spends.reduce((a, e) => a + krw(e), 0);
+  const transfers = settle(exps.map((e) => ({ ...e, amount: krw(e) })), trip.members);
+  // 통화 칩: 현지 통화 · 이 집에서 쓴 통화 · 원 · 달러
+  const curs = abroad ? [...new Set([trip.currency ?? "USD", ...spends.map((e) => e.currency ?? "KRW"), "KRW", "USD"])] : [];
   // day: 0 = 여행 준비(출발 전 예약·예매), null = 날짜 없음(예전 기록)
   const label = (d: number | null) => (d == null ? "날짜 없음" : d === 0 ? "여행 준비" : `${d}일차 · ${dayDate(trip, d)}`);
 
   async function save() {
-    const amount = Math.round(Number(f.amount));
+    const amount = toMinor(f.amount, f.cur);
     if (!f.title.trim() || !(amount >= 0) || f.split.length === 0) return setErr("항목, 금액, 같이 나눈 사람을 확인하세요");
-    const row = { trip_id: trip.id, title: f.title.trim(), amount, paid_by: f.paid_by, split_among: f.split,
+    const row = { trip_id: trip.id, title: f.title.trim(), amount, ...(abroad ? { currency: f.cur } : {}), paid_by: f.paid_by, split_among: f.split,
       category: f.category, place_id: f.place_id || null, day: f.day, updated_by: nick };
     const { error } = editing ? await db.from("expenses").update(row).eq("id", editing) : await db.from("expenses").insert(row);
     if (error) return setErr(error.message);
     setErr(""); setEditing(null); setF({ ...blank, day: f.day }); reload();
   }
   async function del(e: Expense) {
-    const what = e.category === SETTLE ? `${e.paid_by} → ${e.split_among[0]} ${won(e.amount)} 송금 기록` : `'${e.title}'`;
+    const what = e.category === SETTLE ? `${e.paid_by} → ${e.split_among[0]} ${won(e.amount)} 송금 기록` : `'${e.title}' ${fmt(e.amount, e.currency)}`;
     if (!confirm(`${what}을(를) 철거할까요? (공사 일지에서 원상복구할 수 있어요)`)) return;
     const { error } = await db.rpc("remove_row", { p_tbl: "expenses", p_id: e.id, p_actor: nick });
     if (error) setErr(error.message); else reload();
@@ -50,7 +55,7 @@ export default function Ledger({ db, trip, exps, places, nick, reload }: {
       paid_by: t.from, split_among: [t.to], category: SETTLE, day: todayDay(trip), updated_by: nick });
     if (error) setErr(error.message); else reload();
   }
-  const edit = (e: Expense) => { setEditing(e.id); setF({ title: e.title, amount: String(e.amount), paid_by: e.paid_by,
+  const edit = (e: Expense) => { setEditing(e.id); setF({ title: e.title, amount: String(fromMinor(e.amount, e.currency ?? "KRW")), cur: e.currency ?? "KRW", paid_by: e.paid_by,
     split: e.split_among, category: e.category ?? "기타", place_id: e.place_id ?? "", day: e.day ?? 1 }); };
 
   // 날짜별로 묶어서 (최근 일차가 위)
@@ -92,16 +97,28 @@ export default function Ledger({ db, trip, exps, places, nick, reload }: {
           </div>}
         </div>
 
+        {abroad && <Rates db={db} trip={trip} live={live} nick={nick} reload={reload}
+          used={[...new Set([trip.currency ?? "USD", ...spends.map((e) => e.currency ?? "KRW")])].filter((c) => c !== "KRW")} />}
+
         {/* 입력 */}
         <div className="space-y-4 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-ink/5">
           <div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-2">
             <input className="min-w-0" placeholder="항목 (예: 점심)" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
             <div className="relative">
-              <input className="w-full pr-8 text-right" inputMode="numeric" placeholder="금액" aria-label="금액(원)"
-                value={f.amount ? Number(f.amount).toLocaleString("ko-KR") : ""} onChange={(e) => setF({ ...f, amount: e.target.value.replace(/\D/g, "") })} />
-              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink/45">원</span>
+              {/* 소수 있는 통화(달러·페소)는 소수점까지 그대로, 없는 통화(원·엔)는 천 단위 쉼표 */}
+              <input className="w-full pr-12 text-right" inputMode={digits(f.cur) ? "decimal" : "numeric"} placeholder="금액" aria-label={`금액(${f.cur})`}
+                value={!f.amount ? "" : digits(f.cur) ? f.amount : Number(f.amount).toLocaleString("ko-KR")}
+                onChange={(e) => setF({ ...f, amount: digits(f.cur) ? e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1") : e.target.value.replace(/\D/g, "") })} />
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink/45">{f.cur === "KRW" ? "원" : f.cur}</span>
             </div>
           </div>
+          {abroad && <Field label="통화">
+            {curs.map((c) => <button key={c} onClick={() => setF({ ...f, cur: c, amount: digits(c) ? f.amount : f.amount.split(".")[0] })} aria-pressed={f.cur === c}
+              className={`rounded-full px-3 py-1.5 text-sm ring-1 ${f.cur === c ? "bg-ink text-paper ring-ink" : "bg-white text-ink/60 ring-ink/15"}`}>{curName(c)}</button>)}
+            <select aria-label="다른 통화" value="" onChange={(e) => e.target.value && setF({ ...f, cur: e.target.value })} className="w-28 text-sm">
+              <option value="">다른 통화…</option>
+              {Object.keys(live?.rates ?? {}).filter((c) => !curs.includes(c)).sort().map((c) => <option key={c} value={c}>{c} {curName(c)}</option>)}</select>
+          </Field>}
           <Field label="언제">
             {Array.from({ length: days + 1 }, (_, i) => i).map((d) => (
               <button key={d} onClick={() => setF({ ...f, day: d })} aria-pressed={f.day === d}
@@ -111,7 +128,7 @@ export default function Ledger({ db, trip, exps, places, nick, reload }: {
           <Field label="낸 사람">
             {trip.members.map((m) => <Chip key={m} name={m} members={trip.members} on={f.paid_by === m} onClick={() => setF({ ...f, paid_by: m })} />)}
           </Field>
-          <Field label={`같이 나눈 사람 · ${f.split.length}명${f.amount && f.split.length ? ` · 1인 ${won(Math.floor(Number(f.amount) / f.split.length))}` : ""}`}
+          <Field label={`같이 나눈 사람 · ${f.split.length}명${f.amount && f.split.length ? ` · 1인 ${fmt(Math.floor(toMinor(f.amount, f.cur) / f.split.length), f.cur)}` : ""}`}
             extra={<button onClick={() => setF({ ...f, split: f.split.length === trip.members.length ? [] : trip.members })} className="text-xs text-ink/50 underline">
               {f.split.length === trip.members.length ? "모두 빼기" : "전원"}</button>}>
             {trip.members.map((m) => <Chip key={m} name={m} members={trip.members} on={f.split.includes(m)}
@@ -137,10 +154,12 @@ export default function Ledger({ db, trip, exps, places, nick, reload }: {
         {groups.map(({ d, items }) => (
           <section key={d}>
             <h3 className="mb-1.5 flex justify-between px-1 text-xs text-ink/55">
-              <span>{label(d < 0 ? null : d)}</span><span>{won(items.reduce((a, e) => a + e.amount, 0))}</span></h3>
+              <span>{label(d < 0 ? null : d)}</span><span>{won(items.reduce((a, e) => a + krw(e), 0))}</span></h3>
             <ul className="space-y-2">{items.map((e) => (
               <li key={e.id} className="rounded-2xl bg-white p-3 text-sm shadow-sm ring-1 ring-ink/5">
-                <div className="flex items-center gap-2"><b className="min-w-0 flex-1 truncate">{e.title}</b><b>{won(e.amount)}</b></div>
+                <div className="flex items-center gap-2"><b className="min-w-0 flex-1 truncate">{e.title}</b>
+                  <span className="shrink-0 text-right"><b>{fmt(e.amount, e.currency)}</b>
+                    {(e.currency ?? "KRW") !== "KRW" && <span className="block text-xs text-ink/50">{rateOf(e.currency!, trip, live) == null ? "환율 없음" : `≈ ${won(krw(e))}`}</span>}</span></div>
                 <p className="text-xs text-ink/55"><Who name={e.paid_by} members={trip.members} /> 결제 · {e.split_among.length === trip.members.length ? "전원" : e.split_among.join(", ")} · {e.category}
                   {e.place_id && ` · ${places.find((p) => p.id === e.place_id)?.name ?? ""}`}</p>
                 <div className="mt-1 flex justify-between text-xs text-ink/40"><span>마지막 공사 <Who name={e.updated_by} members={trip.members} /></span>
@@ -171,5 +190,53 @@ function Chip({ name, members, on, onClick }: { name: string; members: string[];
       style={on ? { background: `color-mix(in srgb, ${colorOf(name, members)} 30%, white)` } : undefined}>
       <i className="h-2.5 w-2.5 rounded-full" style={{ background: colorOf(name, members), opacity: on ? 1 : 0.35 }} />{name}
     </button>
+  );
+}
+
+// 통화 한글 이름 (필리핀 페소 → "페소"는 아니고 Intl 이름 그대로)
+const curName = (c: string) => (c === "KRW" ? "원" : `${new Intl.DisplayNames(["ko"], { type: "currency" }).of(c) ?? c}`);
+const rateText = (r: number) => r.toLocaleString("ko-KR", { maximumSignificantDigits: 4 }) + "원";
+
+// 환율 줄 (해외 집): 여행 중엔 최신(하루 1번) 값을 따라가고, "환율 고정"이나 직접 고치면 그 값으로 멈춘다 (trips.rates).
+function Rates({ db, trip, live, nick, used, reload }: { db: SupabaseClient; trip: Trip; live: Live; nick: string; used: string[]; reload: () => void }) {
+  const [edit, setEdit] = useState<string | null>(null);
+  const [err, setErr] = useState("");
+  const fixed = trip.rates ?? {};
+  const today = new Date().toLocaleDateString("sv-SE"); // 기기 날짜 YYYY-MM-DD
+  async function put(next: typeof fixed | null) {
+    const { error } = await db.from("trips").update({ rates: next }).eq("id", trip.id);
+    if (error) setErr(error.message); else { setErr(""); reload(); }
+  }
+  const fixAll = () => { // 아직 안 고정된 통화를 지금 최신 값으로
+    const add = Object.fromEntries(used.filter((c) => !fixed[c] && live?.rates[c]).map((c) => [c, { r: live!.rates[c], by: nick, at: today }]));
+    if (Object.keys(add).length && confirm("지금 환율로 고정할까요? 정산이 이 환율로 계산되고, 더 안 바뀌어요")) put({ ...fixed, ...add });
+  };
+  const unfixed = used.filter((c) => !fixed[c]);
+  return (
+    <div className="rounded-2xl bg-white p-3 text-sm shadow-sm ring-1 ring-ink/5">
+      <div className="mb-1 flex items-center gap-2 text-xs text-ink/55">
+        <span className="flex-1">환율 · 정산은 원으로 해요{unfixed.length > 0 && " · 고정 전이라 매일 바뀌어요"}</span>
+        {unfixed.length > 0 && live && <button onClick={fixAll} className="compact shrink-0 rounded-full bg-ink px-3 py-1 text-paper">환율 고정</button>}
+        {unfixed.length === 0 && Object.keys(fixed).length > 0 && live &&
+          <button onClick={() => confirm("고정을 풀고 최신 환율을 따라갈까요?") && put(null)} className="compact shrink-0 underline">고정 풀기</button>}
+      </div>
+      <ul className="space-y-1">{used.map((c) => {
+        const r = rateOf(c, trip, live), f = fixed[c];
+        return (
+          <li key={c} className="flex flex-wrap items-center gap-x-2">
+            <span className="w-24 shrink-0">1 {c} =</span>
+            {edit === c ? (
+              <input autoFocus inputMode="decimal" defaultValue={r ?? ""} aria-label={`1 ${c} 은 몇 원`} className="w-28"
+                onBlur={(e) => { setEdit(null); const v = Number(e.target.value); if (v > 0 && v !== r) put({ ...fixed, [c]: { r: v, by: nick, at: today } }); }}
+                onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setEdit(null); }} />
+            ) : (
+              <button onClick={() => setEdit(c)} className="compact rounded-full bg-blush/60 px-2.5 py-0.5 tabular-nums" aria-label={`${c} 환율 고치기`}>{r == null ? "적어 주세요" : rateText(r)}</button>
+            )}
+            <span className="text-[11px] text-ink/45">{f ? `고정 · ${f.by} ${f.at.slice(5).replace("-", ".")}` : live?.rates[c] ? "최신" : ""}</span>
+          </li>);
+      })}</ul>
+      {err && <p className="mt-1 text-xs text-m0">{err}</p>}
+      <p className="mt-1.5 text-[11px] text-ink/40">최신 환율: <a href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer" className="underline">Rates By Exchange Rate API</a> (하루 1번)</p>
+    </div>
   );
 }

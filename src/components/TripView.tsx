@@ -7,15 +7,18 @@ import { unitOf } from "@/lib/who";
 import { md, tripDays } from "@/lib/when";
 import { hereOf, matText, type Visit } from "@/lib/presence";
 import House, { Door, Ground, Roof, type FloorDef } from "./House";
-import Plan from "./Plan";
+import Plan, { placeKey } from "./Plan";
 import Ledger, { SETTLE } from "./Ledger";
 import { settle } from "@/lib/settle";
+import { krwOf, useLiveRates, won } from "@/lib/money";
+import { flagOf, isAbroad, lookOf } from "@/lib/region";
 import Residents, { describe } from "./Residents";
 import Lounge from "./Lounge";
 import Wishes from "./Wishes";
 import TripDates from "./TripDates";
 import Invite from "./Invite";
 import AddMembers from "./AddMembers";
+import TripRegion from "./RegionPick";
 
 type Snap = { trip: Trip | null; places: Place[]; expenses: Expense[]; memos: Memo[]; bundles?: Bundle[]; history: Hist[]; visits: Visit[] }; // bundles: 0013 적용 전이면 없음
 let hasSnapshotRpc: boolean | undefined; // 0009 적용 여부 (없으면 예전 방식)
@@ -42,7 +45,6 @@ async function fetchSnap(db: ReturnType<typeof tripClient>): Promise<Snap | null
     memos: (m.data ?? []) as Memo[], bundles: (b.data ?? []) as Bundle[], history: (h.data ?? []) as Hist[], visits: (v.data ?? []) as Visit[] };
 }
 
-const won = (n: number) => n.toLocaleString("ko-KR") + "원";
 
 export default function TripView({ id }: { id: string }) {
   const db = useMemo(() => tripClient(id), [id]);
@@ -55,6 +57,7 @@ export default function TripView({ id }: { id: string }) {
   const [visits, setVisits] = useState<Visit[]>([]);
   const [offset, setOffset] = useState(0); // 서버 시계 - 내 시계 (문 열림 판단을 서버 시각 기준으로)
   const [nick, setNick] = useState("");
+  const live = useLiveRates(isAbroad(trip?.region)); // 최신 환율: 해외 집에서만
 
   const key = `cc:nick:${id}`;
   useEffect(() => { try { setNick(localStorage.getItem(key) ?? ""); } catch {} }, [key]);
@@ -81,7 +84,7 @@ export default function TripView({ id }: { id: string }) {
       if (!s.trip) { localStorage.removeItem(snapKey); return; }
       localStorage.setItem(snapKey, JSON.stringify(s));
       const seen = JSON.parse(localStorage.getItem("cc:trips") ?? "[]").filter((x: { id: string }) => x.id !== id);
-      const list = [{ id, name: s.trip.name, start_date: s.trip.start_date, end_date: s.trip.end_date }, ...seen].slice(0, 20);
+      const list = [{ id, name: s.trip.name, start_date: s.trip.start_date, end_date: s.trip.end_date, region: s.trip.region }, ...seen].slice(0, 20);
       localStorage.setItem("cc:trips", JSON.stringify(list));
       // 저장 공간 아끼기: 저장본은 최근 5곳만
       list.slice(5).forEach((x: { id: string }) => localStorage.removeItem(`cc:snap:${x.id}`));
@@ -110,6 +113,7 @@ export default function TripView({ id }: { id: string }) {
   if (trip === null) return <p className="p-6">없는 집이에요. 링크를 다시 확인해 주세요.</p>;
 
   const members = trip.members;
+  const abroadFlag = isAbroad(trip.region) ? flagOf(trip.region!) : undefined;
   const subtitle = `${md(trip.start_date)} ~ ${md(trip.end_date)}`;
   const pick = (m: string) => { try { localStorage.setItem(key, m); } catch {} setNick(m); };
 
@@ -117,7 +121,7 @@ export default function TripView({ id }: { id: string }) {
   if (!nick || !members.includes(nick)) return (
     <div className="mx-auto max-w-md p-3 pt-6">
       <div className="px-4">
-        <Roof title={trip.name} subtitle={subtitle} />
+        <Roof title={trip.name} subtitle={subtitle} look={lookOf(trip.region)} flag={abroadFlag} />
         <div className="border-x-[8px] border-b-[8px] border-ink bg-paper p-4">
           <p className="mb-1 text-center font-title text-lg">누구세요?</p>
           <p className="mb-4 text-center text-xs text-ink/55">내 호실 문을 눌러 들어오세요. 고친 내용마다 호실이 남아요</p>
@@ -131,8 +135,9 @@ export default function TripView({ id }: { id: string }) {
   );
 
   const days = tripDays(trip);
-  const total = exps.filter((e) => e.category !== SETTLE).reduce((a, e) => a + e.amount, 0);
-  const left = settle(exps, members).length;
+  const krw = (e: Expense) => krwOf(e, trip, live);
+  const total = exps.filter((e) => e.category !== SETTLE).reduce((a, e) => a + krw(e), 0);
+  const left = settle(exps.map((e) => ({ ...e, amount: krw(e) })), members).length;
 
   const serverNow = Date.now() + offset; // 5초 폴링마다 다시 그려져서 문 상태도 따라 바뀐다
   const here = (m: string) => hereOf(visits, m, serverNow);
@@ -145,15 +150,15 @@ export default function TripView({ id }: { id: string }) {
       </div> },
     { k: "3F", name: "입주민", summary: `입주민 ${members.length}명 · 기록 ${hist.filter((h) => describe(h) !== "").length}${hist.length >= 200 ? "+" : ""}건`,
       body: <Residents db={db} hist={hist} nick={nick} reload={load} members={members} here={here}
-        starred={new Set(places.filter((p) => p.day === 0 && p.kakao_id).map((p) => p.kakao_id!))} /> },
+        starred={new Set(places.filter((p) => p.day === 0).map(placeKey).filter((k): k is string => !!k))} /> },
     { k: "2F", name: "가계부", summary: `총 ${won(total)}${total ? (left ? ` · 송금 ${left}건 남음` : " · 정산 끝") : ""}`,
-      body: <Ledger db={db} trip={trip} exps={exps} places={places} nick={nick} reload={load} /> },
+      body: <Ledger db={db} trip={trip} exps={exps} places={places} nick={nick} reload={load} live={live} /> },
     { k: "1F", name: "일정", summary: `${places.filter((p) => p.day >= 1).length}곳 · ${days}일`,
       body: <Plan db={db} trip={trip} places={places} nick={nick} reload={load} days={days} /> },
   ];
 
   return (
-    <House title={trip.name} subtitle={subtitle} floors={floors} members={members} me={nick} here={here} mat={matText(trip)}
+    <House title={trip.name} subtitle={subtitle} look={lookOf(trip.region)} flag={abroadFlag} floors={floors} members={members} me={nick} here={here} mat={matText(trip)}
       top={
         <div className="mb-3 flex items-center gap-2">
           <a href="/" title="우리 동네로 나가기" className="flex items-center gap-1.5 rounded-full bg-blush px-3 py-1.5 text-sm text-ink transition hover:bg-blush/70">
@@ -173,6 +178,7 @@ export default function TripView({ id }: { id: string }) {
           <summary className="cursor-pointer select-none py-2 text-center">집 관리</summary>
           <div className="mt-1 space-y-3 text-left">
             <AddMembers db={db} trip={trip} reload={load} />
+            <TripRegion db={db} trip={trip} places={places} hasSpends={exps.length > 0} reload={load} />
             <TripDates db={db} trip={trip} places={places} exps={exps} reload={load} />
           </div>
         </details>

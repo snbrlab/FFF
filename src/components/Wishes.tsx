@@ -6,8 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Place, Trip } from "@/lib/types";
 import { Who, colorOf } from "@/lib/who";
 import { dayDate } from "@/lib/when";
-import KakaoMap from "./KakaoMap";
-import { Extra, Finder, GAP, type Hit } from "./Plan";
+import { Extra, Finder, GAP, TripMap, otherMap, placeKey, type Hit } from "./Plan";
 
 const LIST_SHOW = 6; // 2열이라 짝수
 // 별표한 사람 (0007 전 데이터·실패 대비로 마지막 고친 사람)
@@ -28,9 +27,9 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
   const done = (error: { message: string } | null) => { setErr(error?.message ?? ""); if (!error) reload(); };
 
   async function star(h: Hit) {
-    if (wishes.some((p) => p.kakao_id === h.id)) return setErr(`'${h.place_name}'은(는) 이미 별표했어요`); // 일정에 있어도 별표는 따로 가능
-    done((await db.from("places").insert({ trip_id: trip.id, day: 0, pos: (wishes[0]?.pos ?? 0) + GAP, name: h.place_name,
-      address: h.road_address_name || h.address_name, lat: +h.y, lng: +h.x, kakao_id: h.id, created_by: nick, updated_by: nick })).error);
+    if (wishes.some((p) => placeKey(p) === h.key)) return setErr(`'${h.name}'은(는) 이미 별표했어요`); // 일정에 있어도 별표는 따로 가능
+    done((await db.from("places").insert({ trip_id: trip.id, day: 0, pos: (wishes[0]?.pos ?? 0) + GAP, name: h.name,
+      address: h.address, lat: h.lat, lng: h.lng, ...h.ids, created_by: nick, updated_by: nick })).error);
   }
   async function unstar(p: Place) {
     if (!confirm(`'${p.name}' 별표를 뺄까요? (공사 일지에서 원상복구할 수 있어요)`)) return;
@@ -39,12 +38,12 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
   async function toDay(p: Place, d: number) { // 그날 일정 맨 끝에 복사 (별표는 그대로)
     if (places.some((x) => x.day === d && same(x, p))) return setErr(`'${p.name}'은(는) 이미 ${d}일차 일정에 있어요`);
     const last = Math.max(0, ...places.filter((x) => x.day === d).map((x) => x.pos));
-    const { lat, lng, name, address, kakao_id, memo } = p; // 별표에 적은 메모도 같이 가져간다
-    done((await db.from("places").insert({ trip_id: trip.id, day: d, pos: last + GAP, name, address, lat, lng, kakao_id, memo, created_by: nick, updated_by: nick })).error);
+    const { lat, lng, name, address, kakao_id, google_id, memo } = p; // 별표에 적은 메모도 같이 가져간다
+    done((await db.from("places").insert({ trip_id: trip.id, day: d, pos: last + GAP, name, address, lat, lng, kakao_id, ...(google_id ? { google_id } : {}), memo, created_by: nick, updated_by: nick })).error);
   }
   // 이 별표 장소가 들어간 일정 일차들
-  // 같은 장소 = 카카오 장소 id 가 같을 때 (장소는 모두 카카오 검색으로 넣으므로 id 가 있다. 이름은 동명 지점이 있어 쓰지 않는다)
-  const same = (x: Place, p: Place) => !!x.kakao_id && x.kakao_id === p.kakao_id;
+  // 같은 장소 = 카카오/구글 장소 id 가 같을 때 (장소는 모두 검색으로 넣으므로 id 가 있다. 이름은 동명 지점이 있어 쓰지 않는다)
+  const same = (x: Place, p: Place) => !!placeKey(x) && placeKey(x) === placeKey(p);
   const inDays = (p: Place) => [...new Set(places.filter((x) => x.day >= 1 && same(x, p)).map((x) => x.day))].sort((a, b) => a - b);
 
   // 지도 핀을 누르면: 그 카드 강조 + (접혀 있으면 펼치고) 카드로 스크롤
@@ -56,7 +55,7 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
 
   const search = (
     <div className="space-y-2">
-      <Finder onPick={star} placeholder="가고 싶은 곳 검색해서 별표 (예: 강릉 카페)" />
+      <Finder region={trip.region} onPick={star} placeholder={`가고 싶은 곳 검색해서 별표 (예: ${trip.region && trip.region !== "kr" ? "현지 카페" : "강릉 카페"})`} />
       {err && <p className="text-sm text-m0">{err}</p>}
     </div>
   );
@@ -74,7 +73,7 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
       </div>
       {/* 배치: 지도(폭 전체) → 검색 → 카드(넓은 화면 2열). 지도 핀을 누르면 그 카드로 */}
       {wishes.length > 0 && view.map && (
-        <KakaoMap places={wishes} sel={sel} star size="h-64 w-full md:h-96" pinColor={(p) => colorOf(starBy(p), trip.members)} onPick={pickFromMap} />
+        <TripMap trip={trip} places={wishes} sel={sel} star size="h-64 w-full md:h-96" pinColor={(p) => colorOf(starBy(p), trip.members)} onPick={pickFromMap} />
       )}
       {search}
       {wishes.length > 0 && view.list && <div>
@@ -93,11 +92,12 @@ export default function Wishes({ db, trip, places, nick, reload, days }: {
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-8 text-xs">
                   <Extra kind="memo" value={p.memo} onSave={async (v) => done((await db.from("places").update({ memo: v, updated_by: nick }).eq("id", p.id)).error)} />
                   {ds.length > 0 && <span className="shrink-0 whitespace-nowrap rounded-full bg-m2/30 px-2 py-1 text-ink">✓ {ds.join("·")}일차</span>}
-                  {/* 카카오맵 장소 페이지(사진·리뷰·영업시간). 카카오 id 가 없으면 지도 위치 */}
-                  <a href={p.kakao_id ? `https://place.map.kakao.com/${p.kakao_id}` : `https://map.kakao.com/link/map/${encodeURIComponent(p.name)},${p.lat},${p.lng}`}
-                    target="_blank" rel="noreferrer" className="ml-auto shrink-0 text-brick underline">카카오맵</a>
+                  {otherMap(p, trip) && <span className="text-[11px] text-ink/45">다른 지도에서 찾은 곳</span>}
+                  {/* 카카오맵 장소 페이지(사진·리뷰·영업시간). 카카오 id 가 없으면 지도 위치. 구글 장소는 링크 없음(결정 12-04) */}
+                  {!p.google_id && <a href={p.kakao_id ? `https://place.map.kakao.com/${p.kakao_id}` : `https://map.kakao.com/link/map/${encodeURIComponent(p.name)},${p.lat},${p.lng}`}
+                    target="_blank" rel="noreferrer" className="ml-auto shrink-0 text-brick underline">카카오맵</a>}
                   <button onClick={() => setPicking(picking === p.id ? null : p.id)} aria-expanded={picking === p.id}
-                    className={`compact shrink-0 rounded-full px-2.5 py-1 ${picking === p.id ? "bg-ink text-paper" : "bg-ink/5 text-ink/70 hover:bg-ink/10"}`}>→ 일정</button>
+                    className={`compact ${p.google_id ? "ml-auto " : ""}shrink-0 rounded-full px-2.5 py-1 ${picking === p.id ? "bg-ink text-paper" : "bg-ink/5 text-ink/70 hover:bg-ink/10"}`}>→ 일정</button>
                 </div>
                 {picking === p.id && <div className="mt-2 flex flex-wrap gap-1 pl-8">
                   {Array.from({ length: days }, (_, i) => i + 1).map((d) => (

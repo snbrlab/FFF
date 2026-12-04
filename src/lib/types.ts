@@ -1,8 +1,9 @@
-export type Trip = { id: string; name: string; start_date: string; end_date: string; members: string[] };
+export type Trip = { id: string; name: string; start_date: string; end_date: string; members: string[];
+  region?: string; currency?: string; rates?: Record<string, { r: number; by: string; at: string }> | null }; // 0015 해외 집 (적용 전이면 없음)
 export type Place = { id: string; trip_id: string; day: number; pos: number; name: string; address: string | null;
-  lat: number | null; lng: number | null; kakao_id: string | null; time: string | null; memo: string | null;
+  lat: number | null; lng: number | null; kakao_id: string | null; google_id?: string | null; time: string | null; memo: string | null;
   created_by: string | null; updated_by: string; updated_at: string };
-export type Expense = { id: string; trip_id: string; title: string; amount: number; paid_by: string;
+export type Expense = { id: string; trip_id: string; title: string; amount: number; currency?: string; paid_by: string;
   split_among: string[]; day: number | null; category: string | null; place_id: string | null;
   updated_by: string; updated_at: string };
 export type Memo = { id: string; trip_id: string; text: string; pinned: boolean; created_by: string; created_at: string; parent_id: string | null; photo?: string | null; bundle_id?: string | null;

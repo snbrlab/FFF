@@ -1,6 +1,6 @@
 # 3F — Friend of a Friend is a Friend
 
-> 친구의 친구는 친구다. 처음 보는 사이가 섞인 4명이 **같이 짜고, 같이 쓰고, 같이 보는** 국내 여행 일정 웹앱.
+> 친구의 친구는 친구다. 처음 보는 사이가 섞인 4명이 **같이 짜고, 같이 쓰고, 같이 보는** 여행 일정 웹앱 (국내 = 카카오 지도, 해외 = 구글 지도).
 
 로그인 없음. 링크 하나로 입장. 일정(카카오맵) · 가계부(정산) · 편집이력(되돌리기) · 사랑방(메모보드).
 
@@ -9,7 +9,7 @@
 - 트리플처럼 **같이 일정을 보고 고치는 앱**이 사라졌다. 4명이 가는데 한 명만 모두를 알고, 나머지는 서로 처음 본다.
 - 처음 보는 사이일수록 "누가 이걸 바꿨지?"가 불편의 근원이다 → 투표 대신 **나무위키식 편집이력**(누가·언제·무엇을·되돌리기)을 핵심으로 잡았다.
 - 일정만으로는 부족하다 → 지도(동선), 가계부(정산), 공용 메모보드를 한곳에.
-- 범위: **국내 여행 전용**(원 단위 정수, 카카오맵). 해외는 나중에.
+- 범위: 국내(카카오맵, 원) + **해외(구글 지도, 외화를 원으로 정산, 일정은 현지 시간 그대로)** — 계획·결정은 `docs/OVERSEAS_PLAN.md`.
 
 ## 2. 컨셉: 3층 집에 친구 4명이 입주한다
 
@@ -111,6 +111,16 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 ### 지도·장소 검색
 카카오 JS SDK의 `services.Places`를 브라우저에서 직접 호출 → **REST 키/서버 라우트 불필요**. 번호 핀(`CustomOverlay`) + 경로선(`Polyline`). 길찾기는 `map.kakao.com/link/to/이름,위도,경도` 링크(폰에서 카카오맵 앱이 열림). SDK 키는 도메인 등록 필요.
 
+### 해외 집 (`0015_overseas.sql`, `docs/OVERSEAS_PLAN.md`)
+- **집마다 지역** `trips.region`(나라 코드 소문자 2자, 기본 `kr`). `kr` = 카카오 지도·검색, 그 밖 = **구글 지도**(`GoogleMap.tsx`, 해외 집에서만 스크립트 로드) + 구글 장소 검색(`Place.searchByText`, 필드 id·이름·주소·위치 **4개 고정** = 요금 등급 유지). 고르는 곳은 집 짓기 "어디로"·집 관리 "여행지"(`RegionPick.tsx`). 나라 표는 `src/lib/region.ts` 한 곳(이름은 `Intl.DisplayNames`, 국기는 코드에서).
+- **장소 id**: 장소는 `kakao_id` 또는 `google_id` 중 하나. 같은 장소 판단은 `placeKey()`. **지도에는 그 지도에서 찾은 장소만** 핀을 찍는다(구글 약관: 구글 장소는 구글 지도 위에서만) — 여행지를 바꾸면 다른 지도 장소는 목록에만 "다른 지도에서 찾은 곳". 해외 장소 길찾기 링크는 없음(결정).
+- **나라별 집 모양**: 지붕만 바꾼다(`House.tsx` `ROOF`/`RoofShape`, 동네 작은 집도 같은 모양): 국내 벽돌 · 일본 휘어 내린 기와 · 중화권 들린 처마 · 유럽 망사르드 · 미주 슬레이트+다락창 · 동남아 초가. 그 밖 나라 = 국내 모양 + 국기.
+- **외화** (`src/lib/money.ts`): `expenses.currency`, `amount`는 **그 통화의 최소 단위 정수**(원·엔 그대로, 달러·페소 = 1/100; IDR·TWD 는 0자리로 취급). 정산·합계·송금은 **원**: 지출마다 `round(금액 × 환율)` → `settle.ts` 그대로.
+- **환율**: 최신 값은 `/api/rates`(서버가 open.er-api.com 을 12시간 캐시, 키 없음, 하루 1번 갱신, 출처 표시 필요). 2F 환율 줄에서 **"환율 고정"** 또는 직접 고치면 `trips.rates`(`{"PHP":{"r":20.6,"by":"나","at":"2026-12-04"}}`)에 저장돼 더 안 움직인다(trips 는 공사 일지 대상이 아니라 by/at 로 남김). 통화는 지출마다 칩으로(현지·쓴 통화·원·달러 + 다른 통화).
+- 구글 키: `NEXT_PUBLIC_GOOGLE_MAPS_KEY`(웹사이트·API 제한), 벡터 지도 ID `NEXT_PUBLIC_GOOGLE_MAP_ID`. 과금 = 지도 불러오기·검색 버튼 1회씩 → 지도 인스턴스 재사용, 입력 중 검색 X. 콘솔에 **하루 상한·예산 알림**.
+- 순서 무관 배포: 국내 집 짓기는 옛 `create_trip` 인자 4개 그대로, 동네 점검은 `select("*")` → 0015 적용 전에도 안 깨진다(해외 집만 0015 필요).
+- 검증: `supabase/tests/overseas.sql`, `npm test`(통화 환산 포함).
+
 ### 동기화·로딩 속도
 - **한 번에 가져오기**: 집을 열 때 방·장소·지출·메모·일지(최근 200건)·방문 기록을 DB 함수 `trip_snapshot()`(`0009_snapshot.sql`) 한 번으로 받는다(왕복 1번). SECURITY INVOKER 라 헤더 RLS 가 그대로 적용된다(`supabase/tests/snapshot.sql`로 검증). **함수가 없으면(0009 적용 전) 앱이 `PGRST202` 를 보고 예전 방식(쿼리 6개)으로 돌아간다** — 적용 순서는 상관없다.
 - **저장해 둔 걸 먼저 그리기**: 마지막으로 본 집 내용을 `localStorage cc:snap:<방id>`(최근 5곳만)에 두고, 다시 열면 "불러오는 중…" 없이 바로 그린 뒤 새 데이터로 바꾼다. 방이 사라졌으면 저장본을 지운다.
@@ -126,12 +136,14 @@ src/app/demo/page.tsx       데모. Supabase/카카오 없이 메모리 상태 (
 src/app/globals.css         디자인 토큰(@theme) + 모바일 공통 규칙
 src/app/fonts/              이서윤체·Cloudsofa 공식 원본 ttf (변환 금지)
 src/app/icon.png · apple-icon.png · manifest.ts, public/icon-*.png   앱 아이콘(메인 로고와 같은 집)·홈 화면 추가 정보. `python3 scripts/make-icons.py` 로 다시 만든다(Pillow, Cloudsofa 폰트 필요)
-src/components/             NewsPole(로고 옆 전봇대·동네 소식 판), PasteLink(받은 링크 붙여넣기), AddMembers(집 관리: 입주민 추가), House(지붕·층·안내도·호실 문·현관문 셸), Invite(편지 초대장 버튼), TripDates(여행 기간 변경), TripView, Plan(1F), Ledger(2F), Residents(3F), Lounge(4F 메모), Wishes(4F 가고 싶은 곳 ★), KakaoMap
+src/components/             GoogleMap(해외 지도·검색), RegionPick(여행지 고르기·바꾸기), NewsPole(로고 옆 전봇대·동네 소식 판), PasteLink(받은 링크 붙여넣기), AddMembers(집 관리: 입주민 추가), House(지붕·층·안내도·호실 문·현관문 셸), Invite(편지 초대장 버튼), TripDates(여행 기간 변경), TripView, Plan(1F), Ledger(2F), Residents(3F), Lounge(4F 메모), Wishes(4F 가고 싶은 곳 ★), KakaoMap
 src/content/news.ts         동네 소식(릴리스 노트) 데이터 — 9. 작업 원칙 참고
 src/lib/photo.ts            사진 줄이기·올리기·주소
+src/lib/region.ts · money.ts 나라 표(모양·통화·지도 가운데) · 외화 자릿수·표시·원 환산·최신 환율 훅
+src/app/api/rates/route.ts  최신 환율(1단위당 원, 12시간 캐시)
 scripts/photo-cleanup.mjs   사진 용량 점검·정리(운영자, 기본 미리보기 · --go 로 삭제)
 src/lib/                    supabase(헤더 클라이언트), settle(+test), who(멤버 색·호실), types
-supabase/migrations/        0001_init.sql, 0002_memos.sql, 0003_wishlist.sql(places.day ≥ 0), 0004_trip_delete.sql(방 삭제 시 연쇄 삭제는 이력 안 남김), 0005_presence.sql(visits: 지금 보는 입주민), 0006_memo_replies.sql(memos.parent_id: 메모 아래 인덱스 스티커), 0007_places_created_by.sql(places.created_by: 별표한 사람 → ★ 색), 0008_history_noise.sql, 0009_snapshot.sql(trip_snapshot: 집 데이터 한 번에), 0012_memo_photos.sql(사랑방 사진·버킷·상한·정리 함수), 0013_memo_bundles.sql(집게 묶음, trip_snapshot 에 묶음)
+supabase/migrations/        0001_init.sql, 0002_memos.sql, 0003_wishlist.sql(places.day ≥ 0), 0004_trip_delete.sql(방 삭제 시 연쇄 삭제는 이력 안 남김), 0005_presence.sql(visits: 지금 보는 입주민), 0006_memo_replies.sql(memos.parent_id: 메모 아래 인덱스 스티커), 0007_places_created_by.sql(places.created_by: 별표한 사람 → ★ 색), 0008_history_noise.sql, 0009_snapshot.sql(trip_snapshot: 집 데이터 한 번에), 0012_memo_photos.sql(사랑방 사진·버킷·상한·정리 함수), 0013_memo_bundles.sql(집게 묶음, trip_snapshot 에 묶음), 0015_overseas.sql(지역·통화·고정 환율·google_id, create_trip 인자 6개)
 supabase/tests/rls.sql      로컬 Postgres 검증(이력·복원·다른 방 차단). snapshot·photos·bundles.sql 도 같은 방식
 fonts-src/                  폰트 원본 (git 제외, 라이선스)
 ```
@@ -151,8 +163,9 @@ fonts-src/                  폰트 원본 (git 제외, 라이선스)
 cp .env.example .env.local
 #  NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY (publishable 키 가능)
 #  NEXT_PUBLIC_KAKAO_JS_KEY  (developers.kakao.com → 플랫폼 > Web 에 localhost:3000 + 배포 도메인)
+#  NEXT_PUBLIC_GOOGLE_MAPS_KEY / NEXT_PUBLIC_GOOGLE_MAP_ID  (해외 집. Vercel 에도 같은 이름)
 #  ※ service_role / secret 키는 쓰지 않는다. 브라우저에 노출되는 값만 NEXT_PUBLIC_ 에.
-# Supabase SQL Editor 에 supabase/migrations/ 의 파일을 번호 순서로 통째로 실행 (main: 0001~0009, 0012, 0013 / 0010·0011 은 feat/complex-login 브랜치)
+# Supabase SQL Editor 에 supabase/migrations/ 의 파일을 번호 순서로 통째로 실행 (main: 0001~0009, 0012, 0013, 0015 / 0010·0011 은 feat/complex-login 브랜치)
 npm run dev          # http://localhost:3000  (/demo 에서 새 디자인)
 npm test             # 정산 로직
 ```
@@ -161,12 +174,13 @@ npm test             # 정산 로직
 
 1. 지도·장소 검색 브라우저 실동작 확인(카카오 키 연결됨), 실기기 모바일 확인
 2. PWA(manifest·아이콘·홈 화면 추가), Vercel 배포(도메인을 카카오에 등록)
-3. 나중에: 해외(외화·환율), 동시 수정 충돌, Realtime broadcast, 영수증 사진, 송금 딥링크, Capacitor 앱
+3. 나중에: 구글 장소 좌표 30일 갱신(약관 확인 후), 동시 수정 충돌, Realtime broadcast, 영수증 사진, 송금 딥링크, Capacitor 앱
 
 ## 8. 알아둘 함정
 
 - **Node 18**: Tailwind는 `4.3.3` 고정(4.3.5+는 ESM 전용 magic-string 때문에 빌드 실패). `@tailwindcss/oxide-linux-x64-gnu`는 npm optional 의존성 버그로 빠지므로 **optionalDependencies**로 고정 (devDependency로 두면 Windows/macOS에서 `npm install`이 EBADPLATFORM으로 실패).
 - **폰트 라이선스**: 이서윤체는 웹 임베딩·상업 사용 가능, "임의 수정·개작 후 재배포 금지, 배포되는 형태 그대로 사용" → woff2 변환본을 지우고 **공식 TTF 원본(1.3MB)**을 그대로 쓴다. 저장소가 **공개**라서 폰트 파일(`src/app/fonts/`)은 **git 에서 제외**(.gitignore). 원본은 Supabase Storage 공개 버킷 `fonts`에 두고, 빌드 전 `scripts/fetch-fonts.mjs`(npm prebuild)가 `FONT_BASE_URL`(= `<SUPABASE_URL>/storage/v1/object/public/fonts`, Vercel 환경변수)에서 받아 온다 → Git 자동 배포에서도 빌드된다. 로컬은 `src/app/fonts/`에 파일이 있으면 받지 않는다. 버킷 파일 이름은 `LeeSeoyun-Regular.ttf`, `Cloudsofa_namgim-Regular.ttf`(layout.tsx 와 같아야 함). 예전에 커밋된 이서윤체 woff2 는 git 기록에 남아 있다. 제주돌담체는 웹폰트 사용 시 별도 문의 문구가 있어 **앱에서 뺐다**(`fonts-src/`에만 보관, git 제외). 제목 영문은 Cloudsofa 남김체: 상업적 사용·웹 임베딩 가능, **파일 수정·복제·재배포 금지** → woff2로 변환하지 않고 원본 TTF(`src/app/fonts/Cloudsofa_namgim-Regular.ttf`)를 그대로 쓴다. 공개 저장소에 커밋하면 재배포가 되므로 **저장소는 비공개 유지**.
+- **Tailwind v4 는 클래스에 안 쓴 `@theme` 변수를 CSS 에 안 넣는다** → 인라인 `var(--color-m4)` 가 비어서 까맣게 나왔다. `@theme static` 으로 전부 내보낸다.
 - 키: `.env*`는 git 제외. secret 키는 앱 코드에 쓰지 않는다.
 - **카카오 JS 키는 맛집지도(lg_yummy_way) 카카오 앱과 공유**: 새 앱에서 카카오맵(OPEN_MAP_AND_LOCAL)을 켜면 유료라서 기존 앱 키를 재사용. 배포 도메인은 그 앱의 플랫폼 > Web 에 추가해야 한다. REST API 키를 넣으면 SDK가 401(`appKeyType is REST_API_KEY`).
 

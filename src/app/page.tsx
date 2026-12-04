@@ -3,11 +3,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { anonClient, tripClient } from "@/lib/supabase";
 import { matText } from "@/lib/presence";
-import { Credits } from "@/components/House";
+import { Credits, ROOF, RoofShape } from "@/components/House";
+import { RegionPick } from "@/components/RegionPick";
+import { currencyOf, flagOf, isAbroad, lookOf } from "@/lib/region";
 import PasteLink from "@/components/PasteLink";
 import NewsPole from "@/components/NewsPole";
 
-type Entry = { id: string; name: string; start_date?: string; end_date?: string };
+type Entry = { id: string; name: string; start_date?: string; end_date?: string; region?: string };
 const KEY = "cc:trips";
 const split = (s: string) => s.split(/[,\s]+/).map((x) => x.trim()).filter(Boolean);
 
@@ -15,19 +17,21 @@ const split = (s: string) => s.split(/[,\s]+/).map((x) => x.trim()).filter(Boole
 function MiniHouse({ t, onRemove }: { t: Entry; onRemove: () => void }) {
   const hue = [...t.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 6;
   const roof = `var(--color-m${hue})`;
+  const look = lookOf(t.region); // 해외 집은 나라 모양 지붕 (국내는 지금처럼 집마다 다른 색)
   const tag = t.start_date && t.end_date ? matText({ start_date: t.start_date, end_date: t.end_date }) : "";
   return (
     <li className="relative">
       <a href={`/t/${t.id}`} className="group block rounded-xl pb-1 transition hover:-translate-y-0.5">
         <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
-          <rect x="86" y="14" width="10" height="22" style={{ fill: `color-mix(in srgb, ${roof} 70%, black)` }} />
-          <polygon points="60,8 114,46 6,46" style={{ fill: roof }} />
+          {ROOF[look].chimney && <rect x="86" y="14" width="10" height="22" style={{ fill: `color-mix(in srgb, ${roof} 70%, black)` }} />}
+          {look === "kr" ? <polygon points="60,8 114,46 6,46" style={{ fill: roof }} />
+            : <g transform="translate(6 8) scale(1.08 .38)"><RoofShape look={look} /></g>}
           <rect x="16" y="46" width="88" height="46" rx="2" fill="#fff" style={{ stroke: "var(--color-ink)" }} strokeWidth="3" />
           <path d="M52 92V72a8 8 0 0 1 16 0v20z" style={{ fill: roof }} />
           <rect x="24" y="56" width="17" height="14" rx="1.5" style={{ fill: "var(--color-blush)", stroke: "var(--color-ink)" }} strokeWidth="2" />
           <rect x="79" y="56" width="17" height="14" rx="1.5" style={{ fill: "var(--color-blush)", stroke: "var(--color-ink)" }} strokeWidth="2" />
         </svg>
-        <span className="mx-auto -mt-1 block w-[92%] rounded bg-ink px-2 py-1 text-center text-sm text-paper"><span className="block truncate">{t.name}</span></span>
+        <span className="mx-auto -mt-1 block w-[92%] rounded bg-ink px-2 py-1 text-center text-sm text-paper"><span className="block truncate">{isAbroad(t.region) && `${flagOf(t.region!)} `}{t.name}</span></span>
         {tag && <span className="mt-1 block text-center text-xs text-brick">{tag}</span>}
       </a>
       <button onClick={onRemove} aria-label={`${t.name} 동네에서 빼기`} title="동네 목록에서만 빼요 (집은 그대로)"
@@ -90,6 +94,7 @@ export default function Home() {
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [names, setNames] = useState<string[]>([]);
+  const [region, setRegion] = useState("kr");
   const [draft, setDraft] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -101,8 +106,9 @@ export default function Home() {
     setRecent(list); setLoaded(true); if (!list.length) setBuilding(true);
     // 동네 점검: 삭제돼 사라진 집은 빼고, 이름·날짜는 최신으로. 응답이 성공인데 없을 때만 뺀다 — 네트워크 오류면 그대로 둔다
     Promise.all(list.map(async (t) => {
-      const { data, error } = await tripClient(t.id).from("trips").select("id,name,start_date,end_date").maybeSingle();
-      return error ? t : data ? (data as Entry) : null;
+      const { data, error } = await tripClient(t.id).from("trips").select("*").maybeSingle(); // * : 0015(region) 적용 전에도 되게
+      if (data) { const { id, name, start_date, end_date, region } = data as Entry; return { id, name, start_date, end_date, region }; }
+      return error ? t : null;
     })).then((res) => {
       const next = res.filter((x): x is Entry => !!x);
       if (next.length !== list.length) setGone(list.length - next.length);
@@ -119,7 +125,9 @@ export default function Home() {
     if (ms.length < 1) return setErr("입주 예정자를 한 명 이상 적어 주세요");
     if (ms.length > 12) return setErr("입주민은 12명까지예요");
     setBusy(true);
-    const { data, error } = await anonClient().rpc("create_trip", { p_name: name.trim(), p_start: start, p_end: end, p_members: ms });
+    // 국내면 예전 인자 4개 그대로 (0015 적용 전에도 집을 지을 수 있게)
+    const { data, error } = await anonClient().rpc("create_trip", { p_name: name.trim(), p_start: start, p_end: end, p_members: ms,
+      ...(isAbroad(region) ? { p_region: region, p_currency: currencyOf(region) } : {}) });
     if (error) { setBusy(false); return setErr(error.message); }
     location.href = `/t/${data}`;
   }
@@ -155,6 +163,8 @@ export default function Home() {
             </div>
             <dl className="divide-y divide-ink/15 text-sm">
               <Row label="공사명"><input className="w-full" placeholder="예: 강릉 1박 2일" value={name} onChange={(e) => setName(e.target.value)} /></Row>
+              <Row label="어디로"><RegionPick value={region} onChange={setRegion} />
+                {isAbroad(region) && <p className="mt-1 text-xs text-ink/45">해외 집은 구글 지도로 찍고, 가계부는 현지 통화로 적어 원으로 정산해요</p>}</Row>
               <Row label="공사기간">
                 <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
                   <input type="date" className="min-w-0" aria-label="시작일" value={start} onChange={(e) => { setStart(e.target.value); if (!end || end < e.target.value) setEnd(e.target.value); }} />
