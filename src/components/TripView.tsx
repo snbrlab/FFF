@@ -24,7 +24,7 @@ type Snap = { trip: Trip | null; places: Place[]; expenses: Expense[]; memos: Me
 let hasSnapshotRpc: boolean | undefined; // 0009 적용 여부 (없으면 예전 방식)
 
 // 집 데이터 한 번에: DB 함수 trip_snapshot (왕복 1번). 함수가 없으면(0009 적용 전) 예전처럼 쿼리 6개
-async function fetchSnap(db: ReturnType<typeof tripClient>): Promise<Snap | null> {
+export async function fetchSnap(db: ReturnType<typeof tripClient>): Promise<Snap | null> {
   if (hasSnapshotRpc !== false) {
     const { data, error } = await db.rpc("trip_snapshot");
     if (!error && data) { hasSnapshotRpc = true; return data as Snap; }
@@ -79,6 +79,7 @@ export default function TripView({ id }: { id: string }) {
   const load = useCallback(async () => {
     const s = await fetchSnap(db);
     if (!s) return; // 네트워크 오류 등: 화면을 비우지 않고 다음 폴링에 다시
+    if (s.trip?.kind === "receipt") return location.replace(`/r/${id}`); // 영수증 링크를 /t 로 연 경우
     applySnap(s);
     try {
       if (!s.trip) { localStorage.removeItem(snapKey); return; }

@@ -28,9 +28,11 @@ function Barcode({ id }: { id: string }) {
   );
 }
 
-export default function Receipt({ id, name, date, members, items, sent, log = [], onSend, onAdd, stamp = true }: {
+// onEdit: 항목을 누르면 고치기 · form: "＋ 항목 적기" 자리에 펼칠 입력 칸 · people: 참석자 줄 뒤에 붙일 것(＋ 사람)
+export default function Receipt({ id, name, date, members, items, sent, log = [], onSend, onAdd, onEdit, form, people, stamp = true }: {
   id: string; name: string; date: string; members: string[]; items: Item[]; sent: Sent[]; log?: ReactNode[];
-  onSend?: (t: { from: string; to: string; amount: number }) => void; onAdd?: () => void; stamp?: boolean;
+  onSend?: (t: { from: string; to: string; amount: number }) => void; onAdd?: () => void; onEdit?: (it: Item) => void;
+  form?: ReactNode; people?: ReactNode; stamp?: boolean;
 }) {
   const total = items.reduce((a, e) => a + e.amount, 0);
   const left = settle([...items, ...sent.map((s) => ({ amount: s.amount, paid_by: s.from, split_among: [s.to] }))], members);
@@ -48,6 +50,7 @@ export default function Receipt({ id, name, date, members, items, sent, log = []
           <p className="text-sm text-ink/55">{`${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()} (${"일월화수목금토"[d.getDay()]})`}</p>
           <p className="mt-2 flex flex-wrap justify-center gap-x-2.5 gap-y-1 text-sm">
             {members.map((m) => <span key={m} className="inline-flex items-center gap-1"><Dot c={colorOf(m, members)} />{m}</span>)}
+            {people}
           </p>
         </header>
         <Cut />
@@ -55,11 +58,11 @@ export default function Receipt({ id, name, date, members, items, sent, log = []
         {/* 항목 */}
         <ul className="space-y-2.5">
           {sorted.map((e) => (
-            <li key={e.id}>
+            <li key={e.id} className={onEdit ? "-mx-2 cursor-pointer rounded px-2 hover:bg-ink/5" : ""} onClick={onEdit ? () => onEdit(e) : undefined}>
               <div className="flex items-baseline gap-2">
-                <span className="w-10 shrink-0 text-xs text-ink/45">{e.time ?? ""}</span>
+                <span className="w-10 shrink-0 text-xs text-ink/45">{e.time?.slice(0, 5) ?? ""}</span>
                 <span className="min-w-0 truncate">{e.kakao_id
-                  ? <a href={`https://place.map.kakao.com/${e.kakao_id}`} target="_blank" rel="noreferrer" className="underline decoration-ink/25 underline-offset-2">📍{e.title}</a>
+                  ? <a href={`https://place.map.kakao.com/${e.kakao_id}`} target="_blank" rel="noreferrer" onClick={(ev) => ev.stopPropagation()} className="underline decoration-ink/25 underline-offset-2">📍{e.title}</a>
                   : e.title}</span>
                 <span className="mx-1 min-w-4 flex-1 translate-y-[-3px] border-b-2 border-dotted border-ink/20" aria-hidden />
                 <span className="shrink-0">{e.amount.toLocaleString("ko-KR")}</span>
@@ -69,7 +72,8 @@ export default function Receipt({ id, name, date, members, items, sent, log = []
               </p>
             </li>))}
         </ul>
-        {onAdd && <button onClick={onAdd} className="mt-3 w-full rounded-lg border-2 border-dashed border-ink/20 py-2 text-sm text-ink/60">＋ 항목 적기</button>}
+        {!items.length && !form && <p className="py-2 text-center text-sm text-ink/40">아직 적은 항목이 없어요</p>}
+        {form ?? (onAdd && <button onClick={onAdd} className="mt-3 w-full rounded-lg border-2 border-dashed border-ink/20 py-2 text-sm text-ink/60">＋ 항목 적기</button>)}
         <Cut />
 
         {/* 합계 */}

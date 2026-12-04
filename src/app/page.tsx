@@ -8,6 +8,8 @@ import { RegionPick } from "@/components/RegionPick";
 import { currencyOf, isAbroad } from "@/lib/region";
 import PasteLink from "@/components/PasteLink";
 import NewsPole from "@/components/NewsPole";
+import Shop, { Counter, type Slip } from "@/components/Shop";
+import { RECEIPTS } from "@/lib/receipts";
 
 const KEY = "cc:trips";
 const split = (s: string) => s.split(/[,\s]+/).map((x) => x.trim()).filter(Boolean);
@@ -70,12 +72,15 @@ export default function Home() {
   const [draft, setDraft] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [slips, setSlips] = useState<Slip[]>([]); // 구멍가게 꽂이 (이 기기에 기억된 영수증)
+  const [cutting, setCutting] = useState(false);
 
   const save = (list: Entry[]) => { setRecent(list); try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {} };
   useEffect(() => {
     let list: Entry[] = [];
     try { list = JSON.parse(localStorage.getItem(KEY) ?? "[]"); } catch {}
     setRecent(list); setLoaded(true); if (!list.length) setBuilding(true);
+    try { setSlips(JSON.parse(localStorage.getItem(RECEIPTS) ?? "[]")); } catch {}
     // 동네 점검: 삭제돼 사라진 집은 빼고, 이름·날짜는 최신으로. 응답이 성공인데 없을 때만 뺀다 — 네트워크 오류면 그대로 둔다
     Promise.all(list.map(async (t) => {
       const { data, error } = await tripClient(t.id).from("trips").select("*").maybeSingle(); // * : 0015(region) 적용 전에도 되게
@@ -183,6 +188,8 @@ export default function Home() {
         </ul>
         <div className="mt-2 h-1.5 rounded-sm bg-m2/50" aria-hidden />
       </>}
+      {/* 골목 끝 구멍가게: 하루 모임 영수증 (집과 따로) */}
+      <div className="mt-10"><Shop slips={slips} onCut={() => setCutting(true)} counter={cutting ? <Counter onClose={() => setCutting(false)} /> : undefined} /></div>
       <Credits />
     </main>
   );

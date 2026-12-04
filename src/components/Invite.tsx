@@ -3,7 +3,7 @@
 // (PC 크롬/윈도우는 navigator.share 가 있어도 메일 창이 뜨며 버벅여서 터치 기기에서만 쓴다) 보내면 작은 새가 편지를 물고 날아간다.
 import { useState } from "react";
 
-export default function Invite({ title }: { title: string }) {
+export default function Invite({ title, text = "같이 여행 일정 짜요" }: { title: string; text?: string }) {
   const [state, setState] = useState<"idle" | "sent" | "copied">("idle");
   const [n, setN] = useState(0); // 새 애니메이션을 매번 다시 시작하려고 key 로 쓴다
 
@@ -11,7 +11,7 @@ export default function Invite({ title }: { title: string }) {
     const url = location.href;
     const canShare = typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches;
     try {
-      if (canShare) await navigator.share({ title: "3F 초대장", text: `${title} — 같이 여행 일정 짜요`, url });
+      if (canShare) await navigator.share({ title: "3F 초대장", text: `${title} — ${text}`, url });
       else await navigator.clipboard.writeText(url);
       setState(canShare ? "sent" : "copied");
     } catch (e) {

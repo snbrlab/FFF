@@ -19,11 +19,13 @@ export default function PasteLink() {
     const id = raw.match(UUID)?.[0]?.toLowerCase();
     if (!id) return setMsg("집 링크를 붙여 넣어 주세요 (예: …/t/1234abcd-…)");
     setBusy(true); setMsg("");
-    const { data, error } = await tripClient(id).from("trips").select("id,name,start_date,end_date").maybeSingle();
+    const { data, error } = await tripClient(id).from("trips").select("*").maybeSingle(); // * : 0016(kind) 적용 전에도 되게
     if (!error && !data) { setBusy(false); return setMsg("없는 집이에요. 링크를 다시 확인해 주세요"); }
+    if (data?.kind === "receipt") return void (location.href = `/r/${id}`); // 영수증은 꽂이에 (영수증 화면이 기억한다)
     if (data) try {
       const list = (JSON.parse(localStorage.getItem("cc:trips") ?? "[]") as { id: string }[]).filter((x) => x.id !== id);
-      localStorage.setItem("cc:trips", JSON.stringify([data, ...list].slice(0, 20)));
+      const { name, start_date, end_date, region } = data;
+      localStorage.setItem("cc:trips", JSON.stringify([{ id, name, start_date, end_date, region }, ...list].slice(0, 20)));
     } catch {}
     location.href = `/t/${id}`;
   }

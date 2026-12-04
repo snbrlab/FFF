@@ -1,7 +1,9 @@
 "use client";
 // 동네 구멍가게: 골목 끝 작은 가게. 계산대 = [영수증 끊기], 옆 꽂이(스파이크)에 끊은 영수증이 꽂힌다.
 // 꽂이는 송곳에 꽂힌 영수증 다발(정산 남은 장은 살구색 가장자리), 누르면 펼쳐서 목록. 집(새 집 짓기)과 섞지 않는다.
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { anonClient } from "@/lib/supabase";
+import { PEOPLE, rememberPeople } from "@/lib/receipts";
 
 export type Slip = { id: string; name: string; date: string; total: number; people: number; left: number };
 
@@ -48,7 +50,7 @@ function List({ slips, onClose }: { slips: Slip[]; onClose: () => void }) {
       <ul className="space-y-2">
         {slips.map((s) => (
           <li key={s.id} style={{ transform: `rotate(${tilt(s.id) * 0.25}deg)` }}>
-            <a href={`#${s.id}`} className={`block border border-ink/10 px-3 py-2 shadow-sm ${s.left ? "bg-blush/50" : "bg-paper/60"}`}>
+            <a href={`/r/${s.id}`} className={`block border border-ink/10 px-3 py-2 shadow-sm ${s.left ? "bg-blush/50" : "bg-paper/60"}`}>
               <span className="flex items-baseline justify-between gap-2 text-sm">
                 <span className="min-w-0 truncate"><span className="mr-1.5 text-xs text-ink/45">{day(s.date)}</span>{s.name}</span>
                 <span className="shrink-0 tabular-nums">{s.total.toLocaleString("ko-KR")}</span>
@@ -84,5 +86,64 @@ export default function Shop({ slips, onCut, counter }: { slips: Slip[]; onCut: 
         {sorted.length > 0 && (open ? <List slips={sorted} onClose={() => setOpen(false)} /> : <Bundle slips={sorted} onOpen={() => setOpen(true)} />)}
       </div>
     </section>
+  );
+}
+
+// 계산대: 영수증 끊기 (이름·날짜·같이한 사람). 첫 번째 사람 = 나 → 이 기기에 기억하고 영수증으로 간다
+const split = (s: string) => s.split(/[,\s]+/).map((x) => x.trim()).filter(Boolean);
+export function Counter({ onClose }: { onClose: () => void }) {
+  const now = new Date(), ymd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; // KST: toISOString 금지
+  const [name, setName] = useState(`${now.getMonth() + 1}/${now.getDate()} 모임`);
+  const [date, setDate] = useState(ymd);
+  const [people, setPeople] = useState<string[]>([]);
+  const [recent, setRecent] = useState<string[]>([]);
+  const [draft, setDraft] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { try { setRecent(JSON.parse(localStorage.getItem(PEOPLE) ?? "[]")); } catch {} }, []);
+  const add = (raw: string) => { setPeople((p) => [...new Set([...p, ...split(raw)])].slice(0, 12)); setDraft(""); };
+  const toggle = (n: string) => setPeople((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n].slice(0, 12)));
+  async function cut() {
+    const ms = [...new Set([...people, ...split(draft)])];
+    if (!name.trim()) return setErr("이름을 적어 주세요");
+    if (ms.length < 1) return setErr("같이한 사람을 한 명 이상 적어 주세요 (첫 번째가 나)");
+    setBusy(true);
+    const { data, error } = await anonClient().rpc("create_receipt", { p_name: name.trim(), p_date: date, p_members: ms });
+    if (error) { setBusy(false); return setErr(error.code === "PGRST202" ? "영수증은 아직 준비 중이에요" : error.message); }
+    try { localStorage.setItem(`cc:nick:${data}`, ms[0]); } catch {}
+    rememberPeople(ms);
+    location.href = `/r/${data}`;
+  }
+  return (
+    <div className="rounded-xl border-2 border-ink">
+      <div className="flex items-center justify-between rounded-t-[10px] bg-ink px-3 py-1.5 text-paper">
+        <span className="font-title tracking-widest">계 산 대</span>
+        <button onClick={onClose} aria-label="계산대 닫기" className="compact text-paper/70">✕</button>
+      </div>
+      <div className="space-y-3 p-3 text-sm">
+        <label className="block">이름<input className="mt-1 w-full" value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="block">날짜<input type="date" className="mt-1 w-full" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+        <div>
+          <p>같이한 사람 <span className="text-xs text-ink/45">(첫 번째가 나)</span></p>
+          {people.length > 0 && <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {people.map((n, i) => <span key={n} className="inline-flex items-center gap-1 rounded bg-blush px-2 py-1">
+              <i className="h-2.5 w-2.5 rounded-full" style={{ background: `var(--color-m${i % 6})` }} />{n}
+              <button onClick={() => toggle(n)} aria-label={`${n} 빼기`} className="compact -mr-1 flex h-6 w-6 items-center justify-center text-ink/40">✕</button></span>)}
+          </div>}
+          <input className="mt-2 w-full" placeholder={people.length ? "이름 쓰고 엔터 (손님도 그냥 이름)" : "이름 쓰고 엔터 (첫 번째가 나)"} value={draft}
+            onChange={(e) => (/[,\s]$/.test(e.target.value) ? add(e.target.value) : setDraft(e.target.value))}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); add(draft); } }}
+            onBlur={() => draft.trim() && add(draft)} />
+          {recent.filter((n) => !people.includes(n)).length > 0 && <>
+            <p className="mt-2 text-xs text-ink/45">최근에 같이한 사람</p>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {recent.filter((n) => !people.includes(n)).map((n) =>
+                <button key={n} onClick={() => toggle(n)} className="compact rounded-full px-2.5 py-1 ring-1 ring-ink/15">＋ {n}</button>)}
+            </div></>}
+        </div>
+        {err && <p className="text-m0">{err}</p>}
+        <button onClick={cut} disabled={busy} className="w-full rounded-xl bg-ink py-3 text-paper">{busy ? "끊는 중…" : "영수증 끊기"}</button>
+      </div>
+    </div>
   );
 }

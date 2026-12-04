@@ -111,6 +111,14 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 ### 지도·장소 검색
 카카오 JS SDK의 `services.Places`를 브라우저에서 직접 호출 → **REST 키/서버 라우트 불필요**. 번호 핀(`CustomOverlay`) + 경로선(`Polyline`). 길찾기는 `map.kakao.com/link/to/이름,위도,경도` 링크(폰에서 카카오맵 앱이 열림). SDK 키는 도메인 등록 필요.
 
+### 영수증 = 동네 구멍가게 (`0016_receipts.sql`, `docs/RECEIPT_PLAN.md`)
+- **국내 가벼운 하루 모임**(회식·생일) 정산. 해외는 영수증 대신 집. 동네 골목 끝 **3F 구멍가게**(줄무늬 차양) → [영수증 끊기] = 계산대(이름·날짜·같이한 사람, "최근에 같이한 사람" 칩) → `/r/<id>`.
+- **DB 는 집과 같은 표**: `trips.kind = 'receipt'`(하루, `create_receipt`) → 지출·정산(`settle.ts`)·송금 기록(`category '정산'`)·이력·원상복구·헤더 RLS·`trip_snapshot` 그대로. 항목 칸만 더함: `expenses.time`(선택)·`expenses.kakao_id`(📍 카카오 검색으로 고른 가게, places 표는 안 거침).
+- 화면 `ReceiptView`/`Receipt`: 종이 한 장(머리·항목·합계·정산 [보냈어요]·고친 기록(되돌리기)·바코드·지그재그, 다 끝나면 "정산 끝" 도장). **보기는 이름 없이 바로**(앱 안 쓰는 사람도), 고칠 때 처음 한 번 "누구세요?"(참석자 칩, `cc:nick:<id>`). 늦게 온 사람 ＋.
+- 꽂이: 이 기기에 기억(`cc:receipts` 30장, 집 목록 `cc:trips` 와 따로) → 송곳에 꽂힌 **다발**(정산 남은 장이 위), 누르면 목록. 최근에 같이한 사람 `cc:people`. 로직 `src/lib/receipts.ts`.
+- 영수증 링크를 `/t/` 로 열면 `/r/` 로(반대도). 받은 링크 붙여넣기도 영수증이면 `/r/`. 로그인 뒤(`feat/login`)에도 **영수증만 링크로 읽기**를 남긴다.
+- 검증: `supabase/tests/receipts.sql`. 견본 `/lab/receipt`.
+
 ### 해외 집 (`0015_overseas.sql`, `docs/OVERSEAS_PLAN.md`)
 - **집마다 지역** `trips.region`(나라 코드 소문자 2자, 기본 `kr`). `kr` = 카카오 지도·검색, 그 밖 = **구글 지도**(`GoogleMap.tsx`, 해외 집에서만 스크립트 로드) + 구글 장소 검색(`Place.searchByText`, 필드 id·이름·주소·위치 **4개 고정** = 요금 등급 유지). 고르는 곳은 집 짓기 "어디로"·집 관리 "여행지"(`RegionPick.tsx`). 나라 표는 `src/lib/region.ts` 한 곳(이름은 `Intl.DisplayNames`, 국기는 코드에서. 빈 지도의 처음 위치는 나라 약 50곳만 — 나머지는 세계 지도로 시작해 장소를 넣으면 핀으로 맞춘다).
 - **장소 id**: 장소는 `kakao_id` 또는 `google_id` 중 하나. 같은 장소 판단은 `placeKey()`. **지도에는 그 지도에서 찾은 장소만** 핀을 찍는다(구글 약관: 구글 장소는 구글 지도 위에서만) — 여행지를 바꾸면 다른 지도 장소는 목록에만 "다른 지도에서 찾은 곳". 해외 장소 길찾기 링크는 없음(결정).
@@ -132,20 +140,21 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 ```
 src/app/page.tsx            첫 화면 = 우리 동네 (새 집 짓기 공사 안내판 → 골목길 → 내가 가 본 집들)
 src/app/t/[id]/page.tsx     여행방 (→ components/TripView)
+src/app/r/[id]/page.tsx     영수증 (→ components/ReceiptView)
 src/app/demo/page.tsx       데모. Supabase/카카오 없이 메모리 상태 (House·Doors·LogRow·MemoBoard 는 실제 앱과 공유)
-src/app/lab/overseas/page.tsx  해외 집 디자인 견본(가짜 데이터, 0015 없이): 지붕 6종·작은 집·나라 고르기·구글 지도·외화 가계부. 구글 키 리퍼러 제한상 로컬은 3000 포트
+src/app/lab/overseas/page.tsx  해외 집 디자인 견본(가짜 데이터, 0015 없이) · /lab/receipt 영수증 견본: 지붕 6종·작은 집·나라 고르기·구글 지도·외화 가계부. 구글 키 리퍼러 제한상 로컬은 3000 포트
                             ※ /lab/… 시험 페이지는 첫 화면 "받은 링크 붙여넣기" 칸에 `/lab/login` 처럼 붙여도 간다(홈 화면 앱엔 주소창이 없어서)
 src/app/globals.css         디자인 토큰(@theme) + 모바일 공통 규칙
 src/app/fonts/              이서윤체·Cloudsofa 공식 원본 ttf (변환 금지)
 src/app/icon.png · apple-icon.png · manifest.ts, public/icon-*.png   앱 아이콘(메인 로고와 같은 집)·홈 화면 추가 정보. `python3 scripts/make-icons.py` 로 다시 만든다(Pillow, Cloudsofa 폰트 필요)
-src/components/             MiniHouse(동네의 작은 집), GoogleMap(해외 지도·검색), RegionPick(여행지 고르기·바꾸기), NewsPole(로고 옆 전봇대·동네 소식 판), PasteLink(받은 링크 붙여넣기), AddMembers(집 관리: 입주민 추가), House(지붕·층·안내도·호실 문·현관문 셸), Invite(편지 초대장 버튼), TripDates(여행 기간 변경), TripView, Plan(1F), Ledger(2F), Residents(3F), Lounge(4F 메모), Wishes(4F 가고 싶은 곳 ★), KakaoMap
+src/components/             Shop(동네 구멍가게·계산대·꽂이 다발), ReceiptView·Receipt(영수증 한 장), MiniHouse(동네의 작은 집), GoogleMap(해외 지도·검색), RegionPick(여행지 고르기·바꾸기), NewsPole(로고 옆 전봇대·동네 소식 판), PasteLink(받은 링크 붙여넣기), AddMembers(집 관리: 입주민 추가), House(지붕·층·안내도·호실 문·현관문 셸), Invite(편지 초대장 버튼), TripDates(여행 기간 변경), TripView, Plan(1F), Ledger(2F), Residents(3F), Lounge(4F 메모), Wishes(4F 가고 싶은 곳 ★), KakaoMap
 src/content/news.ts         동네 소식(릴리스 노트) 데이터 — 9. 작업 원칙 참고
 src/lib/photo.ts            사진 줄이기·올리기·주소
 src/lib/region.ts · money.ts 나라 표(모양·통화·지도 가운데) · 외화 자릿수·표시·원 환산·최신 환율 훅
 src/app/api/rates/route.ts  최신 환율(1단위당 원, 12시간 캐시)
 scripts/photo-cleanup.mjs   사진 용량 점검·정리(운영자, 기본 미리보기 · --go 로 삭제)
 src/lib/                    supabase(헤더 클라이언트), settle(+test), who(멤버 색·호실), types
-supabase/migrations/        0001_init.sql, 0002_memos.sql, 0003_wishlist.sql(places.day ≥ 0), 0004_trip_delete.sql(방 삭제 시 연쇄 삭제는 이력 안 남김), 0005_presence.sql(visits: 지금 보는 입주민), 0006_memo_replies.sql(memos.parent_id: 메모 아래 인덱스 스티커), 0007_places_created_by.sql(places.created_by: 별표한 사람 → ★ 색), 0008_history_noise.sql, 0009_snapshot.sql(trip_snapshot: 집 데이터 한 번에), 0012_memo_photos.sql(사랑방 사진·버킷·상한·정리 함수), 0013_memo_bundles.sql(집게 묶음, trip_snapshot 에 묶음), 0015_overseas.sql(지역·통화·고정 환율·google_id, create_trip 인자 6개)
+supabase/migrations/        0001_init.sql, 0002_memos.sql, 0003_wishlist.sql(places.day ≥ 0), 0004_trip_delete.sql(방 삭제 시 연쇄 삭제는 이력 안 남김), 0005_presence.sql(visits: 지금 보는 입주민), 0006_memo_replies.sql(memos.parent_id: 메모 아래 인덱스 스티커), 0007_places_created_by.sql(places.created_by: 별표한 사람 → ★ 색), 0008_history_noise.sql, 0009_snapshot.sql(trip_snapshot: 집 데이터 한 번에), 0012_memo_photos.sql(사랑방 사진·버킷·상한·정리 함수), 0013_memo_bundles.sql(집게 묶음, trip_snapshot 에 묶음), 0015_overseas.sql(지역·통화·고정 환율·google_id, create_trip 인자 6개), 0016_receipts.sql(trips.kind·영수증 끊기·항목 시간/카카오 id)
 supabase/tests/rls.sql      로컬 Postgres 검증(이력·복원·다른 방 차단). snapshot·photos·bundles.sql 도 같은 방식
 fonts-src/                  폰트 원본 (git 제외, 라이선스)
 ```
@@ -167,7 +176,7 @@ cp .env.example .env.local
 #  NEXT_PUBLIC_KAKAO_JS_KEY  (developers.kakao.com → 플랫폼 > Web 에 localhost:3000 + 배포 도메인)
 #  NEXT_PUBLIC_GOOGLE_MAPS_KEY / NEXT_PUBLIC_GOOGLE_MAP_ID  (해외 집. Vercel 에도 같은 이름)
 #  ※ service_role / secret 키는 쓰지 않는다. 브라우저에 노출되는 값만 NEXT_PUBLIC_ 에.
-# Supabase SQL Editor 에 supabase/migrations/ 의 파일을 번호 순서로 통째로 실행 (main: 0001~0009, 0012, 0013, 0015 / 0010·0011 은 feat/complex-login 브랜치)
+# Supabase SQL Editor 에 supabase/migrations/ 의 파일을 번호 순서로 통째로 실행 (main: 0001~0009, 0012, 0013, 0015, 0016 / 0010·0011 은 feat/complex-login 브랜치)
 npm run dev          # http://localhost:3000  (/demo 에서 새 디자인)
 npm test             # 정산 로직
 ```
