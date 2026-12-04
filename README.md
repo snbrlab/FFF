@@ -134,6 +134,7 @@ src/app/page.tsx            첫 화면 = 우리 동네 (새 집 짓기 공사 �
 src/app/t/[id]/page.tsx     여행방 (→ components/TripView)
 src/app/demo/page.tsx       데모. Supabase/카카오 없이 메모리 상태 (House·Doors·LogRow·MemoBoard 는 실제 앱과 공유)
 src/app/lab/overseas/page.tsx  해외 집 디자인 견본(가짜 데이터, 0015 없이): 지붕 6종·작은 집·나라 고르기·구글 지도·외화 가계부. 구글 키 리퍼러 제한상 로컬은 3000 포트
+                            ※ /lab/… 시험 페이지는 첫 화면 "받은 링크 붙여넣기" 칸에 `/lab/login` 처럼 붙여도 간다(홈 화면 앱엔 주소창이 없어서)
 src/app/globals.css         디자인 토큰(@theme) + 모바일 공통 규칙
 src/app/fonts/              이서윤체·Cloudsofa 공식 원본 ttf (변환 금지)
 src/app/icon.png · apple-icon.png · manifest.ts, public/icon-*.png   앱 아이콘(메인 로고와 같은 집)·홈 화면 추가 정보. `python3 scripts/make-icons.py` 로 다시 만든다(Pillow, Cloudsofa 폰트 필요)

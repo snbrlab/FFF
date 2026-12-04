@@ -13,6 +13,9 @@ export default function PasteLink() {
   const [busy, setBusy] = useState(false);
 
   async function go(raw = text) {
+    // 시험 페이지(/lab/…)도 붙여서 간다: 홈 화면 앱은 주소창이 없어서 이 칸이 유일한 길. 경로만 써서 이 사이트 안에서만 움직인다
+    const lab = raw.match(/\/lab\/[\w-]+/)?.[0];
+    if (lab) return void (location.href = lab);
     const id = raw.match(UUID)?.[0]?.toLowerCase();
     if (!id) return setMsg("집 링크를 붙여 넣어 주세요 (예: …/t/1234abcd-…)");
     setBusy(true); setMsg("");
@@ -26,7 +29,7 @@ export default function PasteLink() {
   }
   // 클립보드에서 바로: 아이폰은 "붙여넣기" 확인 말풍선이 뜬다. 안 되면 칸에 직접 붙이면 된다
   async function fromClipboard() {
-    try { const t = await navigator.clipboard.readText(); setText(t); if (UUID.test(t)) go(t); else setMsg("복사된 내용에 집 링크가 없어요"); }
+    try { const t = await navigator.clipboard.readText(); setText(t); if (UUID.test(t) || /\/lab\//.test(t)) go(t); else setMsg("복사된 내용에 집 링크가 없어요"); }
     catch { setMsg("칸을 길게 눌러 붙여넣기 해 주세요"); }
   }
 
