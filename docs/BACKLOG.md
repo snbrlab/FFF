@@ -15,7 +15,7 @@
 - **`trip_snapshot` 정의가 둘**: 브랜치 `0010_complex.sql`(단지 이름 추가)과 main `0013_memo_bundles.sql`(집게 묶음 추가). 0013 은 이미 운영에 적용됨.
   → 브랜치 0010 에서 `trip_snapshot` 재정의를 빼고, **새 `0014`에서 두 내용을 합친 정의**를 만든다(필요하면 0010·0011 도 번호를 0014 이후로 다시 매긴다 — 운영 적용 순서를 꼬이지 않게).
 - **다음 마이그레이션 번호는 0014** (0012·0013 은 main 이 사용).
-- **로그인 시험 페이지 `/lab/login`** (main, 링크로만): 익명 로그인 → "카카오로 계속하기"(익명이면 linkIdentity) → 홈 화면 앱으로 돌아오는지·KOE205(이메일 동의항목) 나는지 확인용. 0단계 설정은 2026-12-02 완료(카카오 provider·익명 로그인 켬, 콜백 등록). 익명에 카카오를 붙이려면 Supabase 의 **Allow manual linking** 도 켜야 한다.
+- **로그인 시험 페이지 `/lab/login`** (main, 링크로만): 익명 로그인 → "카카오로 계속하기"(익명이면 linkIdentity) → 홈 화면 앱으로 돌아오는지·KOE205(이메일 동의항목) 나는지 확인용. 0단계 설정은 2026-12-02 완료(카카오 provider·익명 로그인 켬, 콜백 등록). 익명에 카카오를 붙이려면 Supabase 의 **Allow manual linking** 도 켜야 한다. **2026-12-04 아이폰 홈 화면 앱에서 시험: 카카오 로그인 후 홈 화면 앱으로 돌아옴**(사파리로 안 튕김 → "사파리 로그인 → 코드 입력" 우회 불필요). 홈 화면 앱에서는 첫 화면 붙여넣기 칸에 `/lab/login` 으로 들어간다.
 - **카카오는 이메일 없이**: Supabase 기본 카카오 버튼은 account_email 을 항상 요청하는데 이메일 동의항목은 비즈 앱(사업자 정보) 필요 → 직접 OIDC: `/api/kakao/callback`이 code→ID 토큰 교환(KAKAO_CLIENT_SECRET, 서버 전용), 페이지가 `signInWithIdToken`/`linkIdentity({provider:"kakao", token})`. 카카오 앱: OpenID Connect 활성화, 동의항목 닉네임(필수)·프로필 사진(선택), Redirect URI 에 `https://f-f-f.vercel.app/api/kakao/callback`·`http://localhost:3000/api/kakao/callback`.
 - 할 일은 PLAN.md "6. 단계" 0~6. 1단계 전에 카카오 개발자 앱·Supabase(카카오, 익명 로그인) 설정이 필요하고, **아이폰 홈 화면 앱 안의 카카오 로그인부터 시험**.
 - 브랜치 기능을 배포할 때 동네 소식(`src/content/news.ts`)에 새 버전(0.6~)을 연다.
