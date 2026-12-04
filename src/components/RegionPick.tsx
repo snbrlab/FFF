@@ -1,24 +1,26 @@
 "use client";
-// 여행지 고르기: 국내(기본) · 자주 가는 나라 칩 · 다른 나라 목록. 집 짓기 공사 개요와 집 관리에서 쓴다.
+// 여행지 고르기: 국내/해외 두 칸 → 해외면 나라 목록 하나(자주 가는 곳이 위). 집 짓기 공사 개요와 집 관리에서 쓴다.
 import { useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Place, Trip } from "@/lib/types";
 import { FREQUENT, countries, currencyOf, flagOf, isAbroad, nameOf } from "@/lib/region";
 
 export function RegionPick({ value, onChange }: { value: string; onChange: (r: string) => void }) {
-  const chip = (r: string) => (
-    <button key={r} type="button" onClick={() => onChange(r)} aria-pressed={value === r}
-      className={`compact rounded-full px-2.5 py-1 text-sm ring-1 ${value === r ? "bg-ink text-paper ring-ink" : "bg-white text-ink/70 ring-ink/15"}`}>
-      {r === "kr" ? "국내" : `${flagOf(r)} ${nameOf(r)}`}</button>);
-  const other = !["kr", ...FREQUENT].includes(value);
+  const [last, setLast] = useState(isAbroad(value) ? value : "jp"); // 국내 갔다 와도 고른 나라 기억
+  const abroad = isAbroad(value);
+  const pick = (r: string) => { if (isAbroad(r)) setLast(r); onChange(r); };
+  const seg = (on: boolean, label: string, r: string) => (
+    <button type="button" onClick={() => pick(r)} aria-pressed={on}
+      className={`compact rounded-full py-1.5 text-sm transition ${on ? "bg-ink text-paper shadow-sm" : "text-ink/60"}`}>{label}</button>);
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {["kr", ...FREQUENT].map(chip)}
-      {other && chip(value)}
-      <select aria-label="다른 나라" value="" onChange={(e) => e.target.value && onChange(e.target.value)} className="w-32 text-sm">
-        <option value="">다른 나라…</option>
-        {countries().map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-      </select>
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 rounded-full bg-white p-1 ring-1 ring-ink/15">
+        {seg(!abroad, "국내", "kr")}{seg(abroad, "해외", last)}
+      </div>
+      {abroad && <select aria-label="나라" value={value} onChange={(e) => pick(e.target.value)} className="w-full text-base">
+        <optgroup label="자주 가는 곳">{FREQUENT.map((r) => <option key={r} value={r}>{flagOf(r)} {nameOf(r)}</option>)}</optgroup>
+        <optgroup label="전체 (가나다)">{countries().map((c) => <option key={c.code} value={c.code}>{flagOf(c.code)} {c.name}</option>)}</optgroup>
+      </select>}
     </div>
   );
 }
