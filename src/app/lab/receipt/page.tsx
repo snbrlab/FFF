@@ -59,6 +59,10 @@ export default function ReceiptLab() {
     { id: "r1", name: "12/7 회식", date: "2026-12-07", total: 145500, people: 4, left: 2 },
     { id: "r2", name: "유나 생일", date: "2026-12-03", total: 108000, people: 3, left: 0 },
     { id: "r3", name: "동네 밥", date: "2026-11-28", total: 54000, people: 3, left: 0 },
+    { id: "r4", name: "팀 점심", date: "2026-11-21", total: 72000, people: 6, left: 1 },
+    { id: "r5", name: "보드게임 카페", date: "2026-11-15", total: 36000, people: 4, left: 0 },
+    { id: "r6", name: "한강 치킨", date: "2026-11-08", total: 48000, people: 3, left: 0 },
+    { id: "r7", name: "동창 모임", date: "2026-11-01", total: 210000, people: 7, left: 0 },
   ];
   return (
     <main className="mx-auto max-w-xl px-4 pb-24 pt-[calc(env(safe-area-inset-top)+12px)]">
