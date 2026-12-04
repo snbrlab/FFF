@@ -8,7 +8,7 @@ import { RegionPick } from "@/components/RegionPick";
 import { currencyOf, isAbroad } from "@/lib/region";
 import PasteLink from "@/components/PasteLink";
 import NewsPole from "@/components/NewsPole";
-import Shop, { Counter, type Slip } from "@/components/Shop";
+import Shop, { type Slip } from "@/components/Shop";
 import { RECEIPTS } from "@/lib/receipts";
 
 const KEY = "cc:trips";
@@ -73,7 +73,6 @@ export default function Home() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [slips, setSlips] = useState<Slip[]>([]); // 구멍가게 꽂이 (이 기기에 기억된 영수증)
-  const [cutting, setCutting] = useState(false);
 
   const save = (list: Entry[]) => { setRecent(list); try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {} };
   useEffect(() => {
@@ -118,6 +117,8 @@ export default function Home() {
         <div className="relative mx-auto w-32 min-[360px]:w-40">
           <Logo />
           <div className="absolute bottom-0.5 left-full ml-1"><NewsPole /></div>
+          {/* 왼쪽: 구멍가게 (하루 모임 영수증, 집과 따로) */}
+          <div className="absolute bottom-0.5 right-full mr-1"><Shop slips={slips} /></div>
         </div>
         <p className="mt-2 font-title text-xl">우리 동네</p>
       </header>
@@ -188,8 +189,6 @@ export default function Home() {
         </ul>
         <div className="mt-2 h-1.5 rounded-sm bg-m2/50" aria-hidden />
       </>}
-      {/* 골목 끝 구멍가게: 하루 모임 영수증 (집과 따로) */}
-      <div className="mt-10"><Shop slips={slips} onCut={() => setCutting(true)} counter={cutting ? <Counter onClose={() => setCutting(false)} /> : undefined} /></div>
       <Credits />
     </main>
   );

@@ -1,13 +1,13 @@
 "use client";
-// 동네 구멍가게: 골목 끝 작은 가게. 계산대 = [영수증 끊기], 옆 꽂이(스파이크)에 끊은 영수증이 꽂힌다.
+// 동네 구멍가게: 로고 집 왼쪽의 작은 가게(오른쪽 전봇대와 짝). 판 안에 계산대 = [영수증 끊기], 꽂이(송곳)에 끊은 영수증이 꽂힌다.
 // 꽂이는 송곳에 꽂힌 영수증 다발(정산 남은 장은 살구색 가장자리), 누르면 펼쳐서 목록. 집(새 집 짓기)과 섞지 않는다.
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import Sheet from "./Sheet";
 import { anonClient } from "@/lib/supabase";
 import { PEOPLE, rememberPeople } from "@/lib/receipts";
 
 export type Slip = { id: string; name: string; date: string; total: number; people: number; left: number };
 
-const awning = { background: "repeating-linear-gradient(90deg, var(--color-brick) 0 22px, #fff 22px 44px)" };
 
 const tilt = (id: string) => ([...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 9) - 4; // 장마다 조금씩 다르게 기울기(-4~4도)
 const status = (s: Slip) => (s.left ? <span className="text-brick">정산 {s.left}건 남음</span> : <span className="text-ink/45">정산 끝 ✓</span>);
@@ -63,29 +63,56 @@ function List({ slips, onClose }: { slips: Slip[]; onClose: () => void }) {
   );
 }
 
-export default function Shop({ slips, onCut, counter }: { slips: Slip[]; onCut: () => void; counter?: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const sorted = [...slips].sort((a, b) => (b.left > 0 ? 1 : 0) - (a.left > 0 ? 1 : 0) || b.date.localeCompare(a.date));
+// 가게 그림: 간판 · 줄무늬 차양(물결) · 진열창(과자) · 문. 로고 집 왼쪽에 전봇대와 짝으로 작게 선다
+function Kiosk() {
+  const stripes = Array.from({ length: 8 }, (_, i) => i);
   return (
-    <section aria-label="3F 구멍가게" className="mx-auto max-w-md">
-      {/* 간판 */}
-      <div className="mx-6 rounded-t-md bg-ink px-4 py-1.5 text-center font-title text-lg tracking-[0.3em] text-paper">3F 구멍가게</div>
-      {/* 차양: 줄무늬 + 아래 물결 */}
-      <div className="relative h-7" style={awning} aria-hidden>
-        <div className="absolute inset-x-0 -bottom-2 h-2" style={{ background: "radial-gradient(circle at 11px 0, var(--color-brick) 7px, transparent 7.5px) 0 0/44px 8px, radial-gradient(circle at 33px 0, #fff 7px, transparent 7.5px) 0 0/44px 8px" }} />
-      </div>
-      {/* 가게 몸통 */}
-      <div className="border-x-4 border-b-4 border-ink bg-white px-4 pb-9 pt-5">
-        {counter ?? (
-          <button onClick={onCut} className="flex w-full items-center justify-center gap-2 rounded-xl bg-m3 py-3.5 text-lg text-ink shadow-[0_3px_0_var(--color-ink)] transition active:translate-y-[3px] active:shadow-none">
-            <span aria-hidden>🧾</span>영수증 끊기
-          </button>
-        )}
+    <svg viewBox="0 0 72 80" className="w-full" aria-hidden>
+      <rect x="4" y="3" width="64" height="15" rx="2" style={{ fill: "var(--color-ink)" }} />
+      <text x="36" y="14" textAnchor="middle" fontSize="8.5" fill="#fff" className="font-title" letterSpacing="1">구멍가게</text>
+      {stripes.map((i) => <rect key={i} x={4 + i * 8} y="18" width="8" height="9" style={{ fill: i % 2 ? "#fff" : "var(--color-brick)" }} />)}
+      {stripes.map((i) => <circle key={i} cx={8 + i * 8} cy="27" r="4" style={{ fill: i % 2 ? "#fff" : "var(--color-brick)" }} />)}
+      <rect x="9" y="31" width="54" height="45" fill="#fff" style={{ stroke: "var(--color-ink)" }} strokeWidth="2.5" />
+      <rect x="14" y="38" width="23" height="18" rx="1" style={{ fill: "var(--color-blush)", stroke: "var(--color-ink)" }} strokeWidth="2" />
+      <line x1="14" y1="47" x2="37" y2="47" style={{ stroke: "var(--color-ink)" }} strokeWidth="1.2" />
+      <rect x="17" y="41" width="4" height="6" style={{ fill: "var(--color-m3)" }} /><rect x="23" y="42" width="5" height="5" style={{ fill: "var(--color-m1)" }} />
+      <circle cx="32" cy="44.5" r="2.5" style={{ fill: "var(--color-m0)" }} />
+      <rect x="17" y="50" width="6" height="6" style={{ fill: "var(--color-m5)" }} /><rect x="25" y="51" width="4" height="5" style={{ fill: "var(--color-m3)" }} />
+      <path d="M42 76V45a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v31z" style={{ fill: "var(--color-m3)", stroke: "var(--color-ink)" }} strokeWidth="2" />
+      <circle cx="54" cy="61" r="1.5" style={{ fill: "var(--color-ink)" }} />
+      <rect x="0" y="76" width="72" height="3" rx="1.5" style={{ fill: "var(--color-m2)", opacity: 0.5 }} />
+    </svg>
+  );
+}
 
-        {/* 꽂이: 닫혀 있으면 송곳에 꽂힌 영수증 다발, 누르면 펼쳐서 한 장씩 */}
-        {sorted.length > 0 && (open ? <List slips={sorted} onClose={() => setOpen(false)} /> : <Bundle slips={sorted} onOpen={() => setOpen(true)} />)}
-      </div>
-    </section>
+// 동네 구멍가게: 로고 옆에 작게. 누르면 아래에서 가게 판(영수증 끊기 + 꽂이)이 올라온다. 정산 남은 영수증이 있으면 빨간 딱지
+// counter: 계산대 대신 그릴 것 (견본 페이지용)
+export default function Shop({ slips, counter }: { slips: Slip[]; counter?: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [cutting, setCutting] = useState(false);
+  const [list, setList] = useState(false);
+  const close = useCallback(() => { setOpen(false); setCutting(false); }, []);
+  const sorted = [...slips].sort((a, b) => (b.left > 0 ? 1 : 0) - (a.left > 0 ? 1 : 0) || b.date.localeCompare(a.date));
+  const left = slips.filter((s) => s.left).length;
+  return (
+    <>
+      <button onClick={() => setOpen(true)} aria-label={`3F 구멍가게: 영수증 끊기·꽂이${left ? ` (정산 남은 영수증 ${left}장)` : ""}`}
+        className="relative block w-16 transition hover:-translate-y-0.5 min-[360px]:w-[4.5rem]">
+        <Kiosk />
+        {left > 0 && <span className="absolute -top-4 right-0 rounded-full bg-brick px-1.5 py-0.5 text-[9px] leading-none text-white shadow">정산 {left}</span>}
+      </button>
+      {open && <Sheet title="3F 구멍가게" onClose={close}>
+        <p className="mb-3 text-sm text-ink/55">하루 모임(회식·생일)을 영수증 한 장으로 끊어서 정산해요. 링크만 있으면 앱 없이도 봐요.</p>
+        {cutting ? (counter?.(() => setCutting(false)) ?? <Counter onClose={() => setCutting(false)} />) : (
+          <button onClick={() => setCutting(true)} className="flex w-full items-center justify-center gap-2 rounded-xl bg-m3 py-3 text-lg text-ink shadow-[0_3px_0_var(--color-ink)] transition active:translate-y-[3px] active:shadow-none">
+            <span aria-hidden>🧾</span>영수증 끊기
+          </button>)}
+        {sorted.length > 0
+          ? (list ? <List slips={sorted} onClose={() => setList(false)} /> : <Bundle slips={sorted} onOpen={() => setList(true)} />)
+          : <p className="mt-6 text-center text-sm text-ink/40">아직 꽂힌 영수증이 없어요</p>}
+        <div className="h-6" />
+      </Sheet>}
+    </>
   );
 }
 
