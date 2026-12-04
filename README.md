@@ -112,9 +112,9 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 카카오 JS SDK의 `services.Places`를 브라우저에서 직접 호출 → **REST 키/서버 라우트 불필요**. 번호 핀(`CustomOverlay`) + 경로선(`Polyline`). 길찾기는 `map.kakao.com/link/to/이름,위도,경도` 링크(폰에서 카카오맵 앱이 열림). SDK 키는 도메인 등록 필요.
 
 ### 해외 집 (`0015_overseas.sql`, `docs/OVERSEAS_PLAN.md`)
-- **집마다 지역** `trips.region`(나라 코드 소문자 2자, 기본 `kr`). `kr` = 카카오 지도·검색, 그 밖 = **구글 지도**(`GoogleMap.tsx`, 해외 집에서만 스크립트 로드) + 구글 장소 검색(`Place.searchByText`, 필드 id·이름·주소·위치 **4개 고정** = 요금 등급 유지). 고르는 곳은 집 짓기 "어디로"·집 관리 "여행지"(`RegionPick.tsx`). 나라 표는 `src/lib/region.ts` 한 곳(이름은 `Intl.DisplayNames`, 국기는 코드에서).
+- **집마다 지역** `trips.region`(나라 코드 소문자 2자, 기본 `kr`). `kr` = 카카오 지도·검색, 그 밖 = **구글 지도**(`GoogleMap.tsx`, 해외 집에서만 스크립트 로드) + 구글 장소 검색(`Place.searchByText`, 필드 id·이름·주소·위치 **4개 고정** = 요금 등급 유지). 고르는 곳은 집 짓기 "어디로"·집 관리 "여행지"(`RegionPick.tsx`). 나라 표는 `src/lib/region.ts` 한 곳(이름은 `Intl.DisplayNames`, 국기는 코드에서. 빈 지도의 처음 위치는 나라 약 50곳만 — 나머지는 세계 지도로 시작해 장소를 넣으면 핀으로 맞춘다).
 - **장소 id**: 장소는 `kakao_id` 또는 `google_id` 중 하나. 같은 장소 판단은 `placeKey()`. **지도에는 그 지도에서 찾은 장소만** 핀을 찍는다(구글 약관: 구글 장소는 구글 지도 위에서만) — 여행지를 바꾸면 다른 지도 장소는 목록에만 "다른 지도에서 찾은 곳". 해외 장소 길찾기 링크는 없음(결정).
-- **나라별 집 모양**: 지붕만 바꾼다(`House.tsx` `ROOF`/`RoofShape`, 동네 작은 집도 같은 모양): 국내 벽돌 · 일본 휘어 내린 기와 · 중화권 들린 처마 · 유럽 망사르드 · 미주 슬레이트+다락창 · 동남아 초가. 그 밖 나라 = 국내 모양 + 국기.
+- **나라별 집 모양**: 지붕만 바꾼다(`House.tsx` `ROOF`/`RoofShape`, 동네 작은 집도 같은 모양): 국내 벽돌 · 일본 휘어 내린 기와 · 중화권 들린 처마 · 유럽 망사르드 · 미주 갬브럴(꺾인 박공)+흰 테두리 · 동남아 초가+야자수. 그 밖 나라 = 국내 모양 + 국기.
 - **외화** (`src/lib/money.ts`): `expenses.currency`, `amount`는 **그 통화의 최소 단위 정수**(원·엔 그대로, 달러·페소 = 1/100; IDR·TWD 는 0자리로 취급). 정산·합계·송금은 **원**: 지출마다 `round(금액 × 환율)` → `settle.ts` 그대로.
 - **환율**: 최신 값은 `/api/rates`(서버가 open.er-api.com 을 12시간 캐시, 키 없음, 하루 1번 갱신, 출처 표시 필요). 2F 환율 줄에서 **"환율 고정"** 또는 직접 고치면 `trips.rates`(`{"PHP":{"r":20.6,"by":"나","at":"2026-12-04"}}`)에 저장돼 더 안 움직인다(trips 는 공사 일지 대상이 아니라 by/at 로 남김). 통화는 지출마다 칩으로(현지·쓴 통화·원·달러 + 다른 통화).
 - 구글 키: `NEXT_PUBLIC_GOOGLE_MAPS_KEY`(웹사이트·API 제한), 벡터 지도 ID `NEXT_PUBLIC_GOOGLE_MAP_ID`. 과금 = 지도 불러오기·검색 버튼 1회씩 → 지도 인스턴스 재사용, 입력 중 검색 X. 콘솔에 **하루 상한·예산 알림**.
