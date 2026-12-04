@@ -20,6 +20,9 @@
 @layer base {
   body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
   input:not([type=checkbox]):not([type=radio]), select, textarea { min-height: 44px; border: 1px solid #e2cfc3; border-radius: 10px; padding: 7px 11px; background: #fff; color: inherit; }
+  /* iOS 사파리의 날짜·시간 칸은 기본 모양이 글자 폭만큼 넓어서 w-full·min-w-0 을 무시하고 칸 밖으로 넘친다 → 기본 모양을 끄고 폭을 따르게 */
+  input[type=date], input[type=time] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; }
+  input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-and-time-value { text-align: left; }
   input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--color-brick); outline-offset: 1px; }
   button { cursor: pointer; }
   button:disabled { opacity: .35; cursor: default; }
