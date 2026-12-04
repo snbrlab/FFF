@@ -1,7 +1,7 @@
 "use client";
 // 영수증 디자인 견본 (가짜 데이터, DB 없음): 동네 구멍가게 · 계산대(영수증 끊기) · 영수증 한 장(진행 중 / 정산 끝)
 import { useEffect, useState } from "react";
-import Shop, { type Slip } from "@/components/Shop";
+import Shop, { ShopKiosk, type Slip } from "@/components/Shop";
 import Receipt, { type Item, type Sent } from "@/components/Receipt";
 import { colorOf } from "@/lib/who";
 
@@ -67,8 +67,10 @@ export default function ReceiptLab() {
     <main className="mx-auto max-w-xl px-4 pb-24 pt-[calc(env(safe-area-inset-top)+12px)]">
       <p className="mb-6 rounded bg-ink px-3 py-2 text-sm text-paper">견본 페이지 · 가짜 데이터라 저장되지 않아요</p>
 
-      <h2 className="mb-3 border-b-2 border-ink pb-1 font-title text-xl">동네 · 로고 옆 구멍가게 (눌러 보기)</h2>
-      <div className="flex justify-center"><Shop slips={slips} counter={(close) => <Counter onClose={close} />} /></div>
+      <h2 className="mb-3 border-b-2 border-ink pb-1 font-title text-xl">동네 · 로고 옆 작은 가게</h2>
+      <div className="flex justify-center"><ShopKiosk left={2} /></div>
+      <h2 className="mb-3 mt-10 border-b-2 border-ink pb-1 font-title text-xl">구멍가게 안 (/shop)</h2>
+      <Shop slips={slips} counter={(close) => <Counter onClose={close} />} />
 
       <h2 className="mb-4 mt-12 border-b-2 border-ink pb-1 font-title text-xl">영수증 한 장 (진행 중)</h2>
       <Receipt id="8f3a2c1d-77b0-4e21-9c5a-1f0e2d3c4b5a" name="12/7 회식" date="2026-12-07" members={members} items={first} sent={sent}

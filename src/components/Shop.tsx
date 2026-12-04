@@ -1,8 +1,7 @@
 "use client";
-// 동네 구멍가게: 로고 집 왼쪽의 작은 가게(오른쪽 전봇대와 짝). 판 안에 계산대 = [영수증 끊기], 꽂이(송곳)에 끊은 영수증이 꽂힌다.
+// 동네 구멍가게: 로고 집 왼쪽의 작은 가게(오른쪽 전봇대와 짝) → 누르면 구멍가게 안 /shop (계산대 = [영수증 끊기], 꽂이(송곳)에 끊은 영수증).
 // 꽂이는 송곳에 꽂힌 영수증 다발(정산 남은 장은 살구색 가장자리), 누르면 펼쳐서 목록. 집(새 집 짓기)과 섞지 않는다.
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import Sheet from "./Sheet";
+import { useEffect, useState, type ReactNode } from "react";
 import { anonClient } from "@/lib/supabase";
 import { PEOPLE, rememberPeople } from "@/lib/receipts";
 
@@ -85,34 +84,41 @@ function Kiosk() {
   );
 }
 
-// 동네 구멍가게: 로고 옆에 작게. 누르면 아래에서 가게 판(영수증 끊기 + 꽂이)이 올라온다. 정산 남은 영수증이 있으면 빨간 딱지
+// 로고 옆 작은 가게: 누르면 구멍가게 안(/shop)으로. 정산 남은 영수증이 있으면 빨간 딱지
+export function ShopKiosk({ left }: { left: number }) {
+  return (
+    <a href="/shop" aria-label={`3F 구멍가게: 영수증 끊기·꽂이${left ? ` (정산 남은 영수증 ${left}장)` : ""}`}
+      className="relative block w-16 transition hover:-translate-y-0.5 min-[360px]:w-[4.5rem]">
+      <Kiosk />
+      {left > 0 && <span className="absolute -top-4 right-0 rounded-full bg-brick px-1.5 py-0.5 text-[9px] leading-none text-white shadow">정산 {left}</span>}
+    </a>
+  );
+}
+
+const awning = { background: "repeating-linear-gradient(90deg, var(--color-brick) 0 22px, #fff 22px 44px)" };
+// 구멍가게 안(/shop): 큰 가게 앞면 — 간판 · 줄무늬 차양 · 계산대([영수증 끊기]) · 꽂이 다발
 // counter: 계산대 대신 그릴 것 (견본 페이지용)
 export default function Shop({ slips, counter }: { slips: Slip[]; counter?: (close: () => void) => ReactNode }) {
-  const [open, setOpen] = useState(false);
   const [cutting, setCutting] = useState(false);
   const [list, setList] = useState(false);
-  const close = useCallback(() => { setOpen(false); setCutting(false); }, []);
   const sorted = [...slips].sort((a, b) => (b.left > 0 ? 1 : 0) - (a.left > 0 ? 1 : 0) || b.date.localeCompare(a.date));
-  const left = slips.filter((s) => s.left).length;
   return (
-    <>
-      <button onClick={() => setOpen(true)} aria-label={`3F 구멍가게: 영수증 끊기·꽂이${left ? ` (정산 남은 영수증 ${left}장)` : ""}`}
-        className="relative block w-16 transition hover:-translate-y-0.5 min-[360px]:w-[4.5rem]">
-        <Kiosk />
-        {left > 0 && <span className="absolute -top-4 right-0 rounded-full bg-brick px-1.5 py-0.5 text-[9px] leading-none text-white shadow">정산 {left}</span>}
-      </button>
-      {open && <Sheet title="3F 구멍가게" onClose={close}>
-        <p className="mb-3 text-sm text-ink/55">하루 모임(회식·생일)을 영수증 한 장으로 끊어서 정산해요. 링크만 있으면 앱 없이도 봐요.</p>
+    <section aria-label="3F 구멍가게" className="mx-auto max-w-md">
+      <div className="mx-6 rounded-t-md bg-ink px-4 py-1.5 text-center font-title text-lg tracking-[0.3em] text-paper">3F 구멍가게</div>
+      <div className="relative h-7" style={awning} aria-hidden>
+        <div className="absolute inset-x-0 -bottom-2 h-2" style={{ background: "radial-gradient(circle at 11px 0, var(--color-brick) 7px, transparent 7.5px) 0 0/44px 8px, radial-gradient(circle at 33px 0, #fff 7px, transparent 7.5px) 0 0/44px 8px" }} />
+      </div>
+      <div className="border-x-4 border-b-4 border-ink bg-white px-4 pb-9 pt-5">
+        <p className="mb-3 text-center text-sm text-ink/55">하루 모임(회식·생일)을 영수증 한 장으로 끊어서 정산해요.<br />링크만 있으면 앱 없이도 봐요.</p>
         {cutting ? (counter?.(() => setCutting(false)) ?? <Counter onClose={() => setCutting(false)} />) : (
-          <button onClick={() => setCutting(true)} className="flex w-full items-center justify-center gap-2 rounded-xl bg-m3 py-3 text-lg text-ink shadow-[0_3px_0_var(--color-ink)] transition active:translate-y-[3px] active:shadow-none">
+          <button onClick={() => setCutting(true)} className="flex w-full items-center justify-center gap-2 rounded-xl bg-m3 py-3.5 text-lg text-ink shadow-[0_3px_0_var(--color-ink)] transition active:translate-y-[3px] active:shadow-none">
             <span aria-hidden>🧾</span>영수증 끊기
           </button>)}
         {sorted.length > 0
           ? (list ? <List slips={sorted} onClose={() => setList(false)} /> : <Bundle slips={sorted} onOpen={() => setList(true)} />)
           : <p className="mt-6 text-center text-sm text-ink/40">아직 꽂힌 영수증이 없어요</p>}
-        <div className="h-6" />
-      </Sheet>}
-    </>
+      </div>
+    </section>
   );
 }
 

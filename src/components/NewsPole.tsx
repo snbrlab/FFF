@@ -1,8 +1,7 @@
 "use client";
 // 로고 옆 전봇대: 맨 위 전단지 = 최신 동네 소식(릴리스 노트). 누르면 화면 아래에서 소식 판이 올라온다.
 // 안 본 소식(맨 위 버전이 바뀜)이면 전단지에 NEW 스티커. 판을 열면 본 것으로 기억(cc:news:seen).
-import { useCallback, useEffect, useState } from "react";
-import Sheet from "./Sheet";
+import { useEffect, useRef, useState } from "react";
 import { NEWS } from "@/content/news";
 import { KIND_STYLE } from "./Residents";
 
@@ -13,9 +12,18 @@ export default function NewsPole() {
   const latest = NEWS[0];
   const [fresh, setFresh] = useState(false);
   const [open, setOpen] = useState(false);
+  const closeBtn = useRef<HTMLButtonElement>(null);
   useEffect(() => { try { setFresh(localStorage.getItem(SEEN) !== latest.v); } catch {} }, [latest.v]);
 
-  const close = useCallback(() => setOpen(false), []);
+  // 판이 열려 있는 동안: Esc 로 닫기, 뒤 페이지 스크롤 막기, 닫기 버튼에 초점
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow; document.body.style.overflow = "hidden";
+    closeBtn.current?.focus();
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
+  }, [open]);
 
   function show() {
     setOpen(true); setFresh(false);
@@ -43,7 +51,15 @@ export default function NewsPole() {
       </div>
 
       {/* 소식 판: 아래에서 올라온다 */}
-      {open && <Sheet title="동네 소식" onClose={close}>
+      {open && (
+        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby="news-title">
+          <button className="absolute inset-0 h-full w-full cursor-default bg-ink/40" aria-label="닫기" tabIndex={-1} onClick={() => setOpen(false)} />
+          <div className="sheet-up absolute inset-x-0 bottom-0 mx-auto max-h-[80dvh] max-w-2xl overflow-y-auto rounded-t-2xl bg-paper px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-2 shadow-2xl">
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-ink/20" aria-hidden />
+            <div className="mb-4 flex items-center">
+              <h2 id="news-title" className="flex-1 font-title text-xl">동네 소식</h2>
+              <button ref={closeBtn} onClick={() => setOpen(false)} aria-label="동네 소식 닫기" className="compact flex h-9 w-9 items-center justify-center rounded-full text-ink/50 hover:bg-ink/10 hover:text-ink">✕</button>
+            </div>
             <ol className="space-y-5">
               {NEWS.map((r) => (
                 <li key={r.v} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-ink/5">
@@ -61,7 +77,9 @@ export default function NewsPole() {
                   </ul>
                 </li>))}
             </ol>
-      </Sheet>}
+          </div>
+        </div>
+      )}
     </>
   );
 }

@@ -8,7 +8,7 @@ import { RegionPick } from "@/components/RegionPick";
 import { currencyOf, isAbroad } from "@/lib/region";
 import PasteLink from "@/components/PasteLink";
 import NewsPole from "@/components/NewsPole";
-import Shop, { type Slip } from "@/components/Shop";
+import { ShopKiosk, type Slip } from "@/components/Shop";
 import { RECEIPTS } from "@/lib/receipts";
 
 const KEY = "cc:trips";
@@ -118,7 +118,7 @@ export default function Home() {
           <Logo />
           <div className="absolute bottom-0.5 left-full ml-1"><NewsPole /></div>
           {/* 왼쪽: 구멍가게 (하루 모임 영수증, 집과 따로) */}
-          <div className="absolute bottom-0.5 right-full mr-1"><Shop slips={slips} /></div>
+          <div className="absolute bottom-0.5 right-full mr-1"><ShopKiosk left={slips.filter((s) => s.left).length} /></div>
         </div>
         <p className="mt-2 font-title text-xl">우리 동네</p>
       </header>
