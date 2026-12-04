@@ -133,10 +133,11 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 src/app/page.tsx            첫 화면 = 우리 동네 (새 집 짓기 공사 안내판 → 골목길 → 내가 가 본 집들)
 src/app/t/[id]/page.tsx     여행방 (→ components/TripView)
 src/app/demo/page.tsx       데모. Supabase/카카오 없이 메모리 상태 (House·Doors·LogRow·MemoBoard 는 실제 앱과 공유)
+src/app/lab/overseas/page.tsx  해외 집 디자인 견본(가짜 데이터, 0015 없이): 지붕 6종·작은 집·나라 고르기·구글 지도·외화 가계부. 구글 키 리퍼러 제한상 로컬은 3000 포트
 src/app/globals.css         디자인 토큰(@theme) + 모바일 공통 규칙
 src/app/fonts/              이서윤체·Cloudsofa 공식 원본 ttf (변환 금지)
 src/app/icon.png · apple-icon.png · manifest.ts, public/icon-*.png   앱 아이콘(메인 로고와 같은 집)·홈 화면 추가 정보. `python3 scripts/make-icons.py` 로 다시 만든다(Pillow, Cloudsofa 폰트 필요)
-src/components/             GoogleMap(해외 지도·검색), RegionPick(여행지 고르기·바꾸기), NewsPole(로고 옆 전봇대·동네 소식 판), PasteLink(받은 링크 붙여넣기), AddMembers(집 관리: 입주민 추가), House(지붕·층·안내도·호실 문·현관문 셸), Invite(편지 초대장 버튼), TripDates(여행 기간 변경), TripView, Plan(1F), Ledger(2F), Residents(3F), Lounge(4F 메모), Wishes(4F 가고 싶은 곳 ★), KakaoMap
+src/components/             MiniHouse(동네의 작은 집), GoogleMap(해외 지도·검색), RegionPick(여행지 고르기·바꾸기), NewsPole(로고 옆 전봇대·동네 소식 판), PasteLink(받은 링크 붙여넣기), AddMembers(집 관리: 입주민 추가), House(지붕·층·안내도·호실 문·현관문 셸), Invite(편지 초대장 버튼), TripDates(여행 기간 변경), TripView, Plan(1F), Ledger(2F), Residents(3F), Lounge(4F 메모), Wishes(4F 가고 싶은 곳 ★), KakaoMap
 src/content/news.ts         동네 소식(릴리스 노트) 데이터 — 9. 작업 원칙 참고
 src/lib/photo.ts            사진 줄이기·올리기·주소
 src/lib/region.ts · money.ts 나라 표(모양·통화·지도 가운데) · 외화 자릿수·표시·원 환산·최신 환율 훅
