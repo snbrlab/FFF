@@ -164,6 +164,13 @@ export function Extra({ kind, value, onSave }: { kind: "time" | "memo"; value: s
   );
 }
 
+// 카카오 장소 검색 (영수증 항목 📍 도 같이 쓴다)
+export async function searchKakao(q: string): Promise<Hit[]> {
+  const k = await loadKakao();
+  return new Promise((ok) => new k.maps.services.Places().keywordSearch(q, (r: KakaoHit[], status: string) => ok(status === k.maps.services.Status.OK
+    ? r.map((h) => ({ key: h.id, ids: { kakao_id: h.id }, name: h.place_name, address: h.road_address_name || h.address_name, lat: +h.y, lng: +h.x })) : [])));
+}
+
 // 장소 검색 (국내 = 카카오, 해외 = 구글). 결과를 누르면 onPick. 구글은 검색 버튼 1번 = 과금 1건 → 입력 중엔 안 부른다
 export function Finder({ region, onPick, onClose, autoFocus, placeholder }: { region?: string; onPick: (h: Hit) => void; onClose?: () => void; autoFocus?: boolean; placeholder?: string }) {
   placeholder ??= isAbroad(region) ? "장소 검색 (예: 도쿄 라멘)" : "장소 검색 (예: 강릉 순두부)";
@@ -175,9 +182,7 @@ export function Finder({ region, onPick, onClose, autoFocus, placeholder }: { re
     try {
       setErr("");
       if (isAbroad(region)) return setHits(await searchGoogle(q, region!));
-      const k = await loadKakao();
-      new k.maps.services.Places().keywordSearch(q, (r: KakaoHit[], status: string) => setHits(status === k.maps.services.Status.OK
-        ? r.map((h) => ({ key: h.id, ids: { kakao_id: h.id }, name: h.place_name, address: h.road_address_name || h.address_name, lat: +h.y, lng: +h.x })) : []));
+      setHits(await searchKakao(q));
     } catch (e) { setErr((e as Error).message); }
   }
   return (

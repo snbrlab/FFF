@@ -113,7 +113,7 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 
 ### 영수증 = 동네 구멍가게 (`0016_receipts.sql`, `docs/RECEIPT_PLAN.md`)
 - **국내 가벼운 하루 모임**(회식·생일) 정산. 해외는 영수증 대신 집. 동네 **로고 집 왼쪽의 작은 구멍가게**(오른쪽 전봇대와 짝, 새 집 짓기보다 작게) → 누르면 **구멍가게 안 `/shop`**(집처럼 페이지 전환: 큰 가게 앞면) → [영수증 끊기] = 계산대(이름·날짜·같이한 사람, "최근에 같이한 사람" 칩) → `/r/<id>`.
-- **DB 는 집과 같은 표**: `trips.kind = 'receipt'`(하루, `create_receipt`) → 지출·정산(`settle.ts`)·송금 기록(`category '정산'`)·이력·원상복구·헤더 RLS·`trip_snapshot` 그대로. 항목 칸만 더함: `expenses.time`(선택)·`expenses.kakao_id`(📍 카카오 검색으로 고른 가게, places 표는 안 거침).
+- **DB 는 집과 같은 표**: `trips.kind = 'receipt'`(하루, `create_receipt`) → 지출·정산(`settle.ts`)·송금 기록(`category '정산'`)·이력·원상복구·헤더 RLS·`trip_snapshot` 그대로. 항목 칸만 더함: `expenses.time`(선택)·`expenses.kakao_id`(📍 카카오 가게, places 표는 안 거침 — 항목의 "무엇/어디" 칸 글자로 바로 찾기, `Plan.tsx` `searchKakao` 공용).
 - 화면 `ReceiptView`/`Receipt`: 종이 한 장(머리·항목·합계·정산 [보냈어요]·고친 기록(되돌리기)·바코드·지그재그, 다 끝나면 "정산 끝" 도장). **보기는 이름 없이 바로**(앱 안 쓰는 사람도), 고칠 때 처음 한 번 "누구세요?"(참석자 칩, `cc:nick:<id>`). 늦게 온 사람 ＋.
 - 꽂이: 이 기기에 기억(`cc:receipts` 30장, 집 목록 `cc:trips` 와 따로) → 송곳에 꽂힌 **다발**(정산 남은 장이 위), 누르면 목록. 정산 남은 영수증이 있으면 가게 위에 빨간 "정산 n" 딱지. 최근에 같이한 사람 `cc:people`. 로직 `src/lib/receipts.ts`.
 - 영수증 링크를 `/t/` 로 열면 `/r/` 로(반대도). 받은 링크 붙여넣기도 영수증이면 `/r/`. 로그인 뒤(`feat/login`)에도 **영수증만 링크로 읽기**를 남긴다.

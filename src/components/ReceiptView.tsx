@@ -11,7 +11,7 @@ import { settle } from "@/lib/settle";
 import Receipt, { type Item, type Sent } from "./Receipt";
 import { fetchSnap } from "./TripView";
 import { SETTLE } from "./Ledger";
-import { Finder } from "./Plan";
+import { searchKakao, type Hit } from "./Plan";
 import { describe } from "./Residents";
 import Invite from "./Invite";
 import { RECEIPTS, rememberPeople, type ReceiptEntry } from "@/lib/receipts";
@@ -28,7 +28,7 @@ export default function ReceiptView({ id }: { id: string }) {
   const [nick, setNick] = useState("");
   const [asking, setAsking] = useState<(() => void) | null>(null); // 이름을 고르면 이어서 할 일
   const [f, setF] = useState<Form | null>(null);
-  const [finding, setFinding] = useState(false);
+  const [hits, setHits] = useState<Hit[] | "busy" | null>(null); // 📍 카카오 가게 찾기 결과 ("무엇/어디" 칸 글자로 찾는다)
   const [adding, setAdding] = useState<string | null>(null); // ＋ 사람 입력
   const [err, setErr] = useState("");
   const key = `cc:nick:${id}`;
@@ -115,25 +115,37 @@ export default function ReceiptView({ id }: { id: string }) {
 
   const form = f && (
     <div className="mt-3 space-y-2.5 rounded-lg bg-paper/70 p-3 text-sm" onClick={(e) => e.stopPropagation()}>
+      {/* 무엇/어디 한 칸: 적은 글자로 바로 카카오 가게 찾기 → 고르면 이름이 채워지고 📍 연결 */}
+      <div>
+        <input className="w-full" placeholder="무엇/어디 (예: 고깃집, 택시)" value={f.title} onChange={(e) => { setF({ ...f, title: e.target.value, kakao_id: null }); setHits(null); }} />
+        {f.kakao_id
+          ? <p className="mt-1 flex items-center gap-1 text-xs text-ink/55">📍 카카오 가게로 연결됨 <button type="button" className="compact underline" onClick={() => setF({ ...f, kakao_id: null })}>풀기</button></p>
+          : f.title.trim().length > 0 && hits === null &&
+            <button type="button" onClick={async () => { setHits("busy"); try { setHits(await searchKakao(f.title.trim())); } catch { setHits([]); setErr("카카오 검색을 못 했어요. 글자로만 적어도 돼요"); } }}
+              className="compact mt-1 text-xs text-ink/55 underline decoration-ink/25 underline-offset-2">📍 카카오에서 &apos;{f.title.trim()}&apos; 찾기</button>}
+        {hits === "busy" && <p className="mt-1 text-xs text-ink/45">찾는 중…</p>}
+        {Array.isArray(hits) && (
+          <ul className="mt-1.5 max-h-48 overflow-y-auto rounded-lg bg-white ring-1 ring-ink/10">
+            {hits.slice(0, 8).map((h) => (
+              <li key={h.key}><button type="button" onClick={() => { setF({ ...f, title: h.name, kakao_id: h.ids.kakao_id ?? null }); setHits(null); }}
+                className="w-full border-b border-ink/5 px-3 py-2 text-left hover:bg-brick/10"><b>{h.name}</b> <span className="text-xs text-ink/50">{h.address}</span></button></li>))}
+            {hits.length === 0 && <li className="px-3 py-2 text-ink/40">찾은 가게가 없어요 · 글자로만 적어도 돼요</li>}
+            <li><button type="button" onClick={() => setHits(null)} className="compact w-full py-1.5 text-xs text-ink/45">닫기</button></li>
+          </ul>)}
+      </div>
+      {/* 시간(선택) · 금액 한 줄 */}
       <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2">
         <input type="time" aria-label="시간 (선택)" className="min-w-0" value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} />
-        <div className="flex min-w-0 gap-1.5">
-          <input className="min-w-0 flex-1" placeholder="무엇/어디 (예: 고깃집)" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value, kakao_id: null })} />
-          <button type="button" onClick={() => setFinding(!finding)} aria-label="카카오에서 가게 찾기" title="카카오에서 가게 찾기"
-            className={`compact shrink-0 rounded-lg px-2.5 ${f.kakao_id ? "bg-ink text-paper" : "bg-blush"}`}>📍</button>
-        </div>
+        <input inputMode="numeric" className="min-w-0 text-right text-lg tabular-nums" placeholder="금액 (원)" value={f.amount}
+          onChange={(e) => { const d = e.target.value.replace(/[^\d]/g, ""); setF({ ...f, amount: d ? Number(d).toLocaleString("ko-KR") : "" }); }} />
       </div>
-      {finding && <Finder autoFocus placeholder="가게 검색 (예: 성수 고깃집)" onClose={() => setFinding(false)}
-        onPick={(h) => { setF({ ...f, title: h.name, kakao_id: h.ids.kakao_id ?? null }); setFinding(false); }} />}
-      <input inputMode="numeric" className="w-full text-right text-lg tabular-nums" placeholder="금액 (원)" value={f.amount}
-        onChange={(e) => { const d = e.target.value.replace(/[^\d]/g, ""); setF({ ...f, amount: d ? Number(d).toLocaleString("ko-KR") : "" }); }} />
       <div><p className="mb-1 text-xs text-ink/50">낸 사람</p><div className="flex flex-wrap gap-1.5">{members.map((m) => chip(f.paid_by === m, m, () => setF({ ...f, paid_by: m })))}</div></div>
       <div><p className="mb-1 flex justify-between text-xs text-ink/50"><span>나눈 사람 · {f.split.length}명</span>
         <button type="button" className="compact underline" onClick={() => setF({ ...f, split: f.split.length === members.length ? [] : members })}>{f.split.length === members.length ? "모두 빼기" : "모두"}</button></p>
         <div className="flex flex-wrap gap-1.5">{members.map((m) => chip(f.split.includes(m), m, () => setF({ ...f, split: f.split.includes(m) ? f.split.filter((x) => x !== m) : [...f.split, m] })))}</div></div>
       <div className="flex gap-2 pt-1">
         {f.id && <button type="button" onClick={() => act(remove)} className="rounded-lg px-3 py-2 text-m0">지우기</button>}
-        <button type="button" onClick={() => { setF(null); setFinding(false); }} className="ml-auto rounded-lg px-3 py-2 text-ink/60">취소</button>
+        <button type="button" onClick={() => { setF(null); setHits(null); }} className="ml-auto rounded-lg px-3 py-2 text-ink/60">취소</button>
         <button type="button" onClick={() => act(save)} className="rounded-lg bg-ink px-5 py-2 text-paper">{f.id ? "고치기" : "적기"}</button>
       </div>
     </div>);
@@ -152,8 +164,8 @@ export default function ReceiptView({ id }: { id: string }) {
           <button onClick={() => setAsking(null)} className="compact mt-2 text-xs text-ink/50 underline">그냥 볼게요</button>
         </div>)}
       <Receipt id={id} name={trip.name} date={trip.start_date} members={members} items={items} sent={sent} log={log}
-        onAdd={() => act((who) => { setErr(""); setF(blank(who)); })}
-        onEdit={(e) => act(() => { setErr(""); const x = exps.find((y) => y.id === e.id)!;
+        onAdd={() => act((who) => { setErr(""); setHits(null); setF(blank(who)); })}
+        onEdit={(e) => act(() => { setErr(""); setHits(null); const x = exps.find((y) => y.id === e.id)!;
           setF({ id: x.id, time: x.time?.slice(0, 5) ?? "", title: x.title, kakao_id: x.kakao_id ?? null, amount: x.amount.toLocaleString("ko-KR"), paid_by: x.paid_by, split: x.split_among }); })}
         onSend={(t) => act((who) => send(t, who))}
         form={form}

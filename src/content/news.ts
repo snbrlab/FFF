@@ -8,6 +8,9 @@ export type NewsKind = "신축" | "보수" | "철거";
 export type Release = { v: string; date: string; title: string; items: [NewsKind, string][] };
 
 export const NEWS: Release[] = [
+  { v: "0.8", date: "2026-12-07", title: "영수증 다듬기", items: [
+    ["보수", "영수증 항목: 가게 찾기를 '무엇/어디' 칸 하나로 (적은 글자로 바로 카카오에서 찾기), 시간은 금액 옆으로"],
+  ]},
   { v: "0.7", date: "2026-12-04", title: "동네 구멍가게", items: [
     ["신축", "로고 옆 구멍가게: 하루 모임(회식·생일)을 영수증 한 장으로 끊어서 정산해요"],
     ["신축", "영수증 링크만 있으면 앱을 안 써도 보고 [보냈어요]를 눌러요"],
