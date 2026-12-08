@@ -41,14 +41,16 @@ function Bundle({ slips, onOpen }: { slips: Slip[]; onOpen: () => void }) {
   );
 }
 
-function List({ slips, onClose }: { slips: Slip[]; onClose: () => void }) {
+function List({ slips, onClose, onRemove }: { slips: Slip[]; onClose: () => void; onRemove?: (id: string) => void }) {
   return (
     <div className="mt-5">
       <div className="mb-2 flex items-center justify-between text-xs text-ink/45"><span>영수증 꽂이 · {slips.length}장</span>
         <button onClick={onClose} className="compact rounded-full px-2 py-1 ring-1 ring-ink/15">다발로 접기</button></div>
       <ul className="space-y-2">
         {slips.map((s) => (
-          <li key={s.id} style={{ transform: `rotate(${tilt(s.id) * 0.25}deg)` }}>
+          <li key={s.id} className="relative" style={{ transform: `rotate(${tilt(s.id) * 0.25}deg)` }}>
+            {onRemove && <button onClick={() => onRemove(s.id)} aria-label={`${s.name} 꽂이에서 빼기`} title="꽂이에서만 빼요 (영수증은 그대로)"
+              className="compact absolute -right-3 -top-3 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-paper text-xs text-ink/50 shadow ring-1 ring-ink/10">✕</button>}
             <a href={`/r/${s.id}`} className={`block border border-ink/10 px-3 py-2 shadow-sm ${s.left ? "bg-blush/50" : "bg-paper/60"}`}>
               <span className="flex items-baseline justify-between gap-2 text-sm">
                 <span className="min-w-0 truncate"><span className="mr-1.5 text-xs text-ink/45">{day(s.date)}</span>{s.name}</span>
@@ -98,7 +100,8 @@ export function ShopKiosk({ left }: { left: number }) {
 const awning = { background: "repeating-linear-gradient(90deg, var(--color-brick) 0 22px, #fff 22px 44px)" };
 // 구멍가게 안(/shop): 큰 가게 앞면 — 간판 · 줄무늬 차양 · 계산대([영수증 끊기]) · 꽂이 다발
 // counter: 계산대 대신 그릴 것 (견본 페이지용)
-export default function Shop({ slips, counter }: { slips: Slip[]; counter?: (close: () => void) => ReactNode }) {
+// onRemove: 펼친 꽂이에서 ✕ = 이 기기 꽂이에서만 빼기
+export default function Shop({ slips, counter, onRemove }: { slips: Slip[]; counter?: (close: () => void) => ReactNode; onRemove?: (id: string) => void }) {
   const [cutting, setCutting] = useState(false);
   const [list, setList] = useState(false);
   const sorted = [...slips].sort((a, b) => (b.left > 0 ? 1 : 0) - (a.left > 0 ? 1 : 0) || b.date.localeCompare(a.date));
@@ -115,7 +118,7 @@ export default function Shop({ slips, counter }: { slips: Slip[]; counter?: (clo
             <span aria-hidden>🧾</span>영수증 끊기
           </button>)}
         {sorted.length > 0
-          ? (list ? <List slips={sorted} onClose={() => setList(false)} /> : <Bundle slips={sorted} onOpen={() => setList(true)} />)
+          ? (list ? <List slips={sorted} onClose={() => setList(false)} onRemove={onRemove} /> : <Bundle slips={sorted} onOpen={() => setList(true)} />)
           : <p className="mt-6 text-center text-sm text-ink/40">아직 꽂힌 영수증이 없어요</p>}
       </div>
     </section>

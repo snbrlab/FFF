@@ -31,10 +31,23 @@ do $$ declare s jsonb := trip_snapshot(); h bigint; begin
   assert (select count(*) from history) = 3, 'insert + update + revert logged';
 end $$;
 
+-- 집은 링크로 못 지운다 (0017 은 영수증만)
+select set_config('request.headers', json_build_object('x-trip-id',(select house from ctx))::text, true);
+delete from trips;
+do $$ begin assert (select count(*) from trips) = 1, 'house not deletable'; end $$;
+
 -- 다른 영수증은 안 보인다 (헤더 RLS 그대로)
 select set_config('request.headers', json_build_object('x-trip-id',(select r2 from ctx))::text, true);
 do $$ begin
   assert (select count(*) from expenses) = 0, 'other receipt isolated';
   assert (select name from trips) = '다른 모임', 'own receipt visible';
+end $$;
+
+-- 영수증 찢기: 지출·일지까지 같이 사라진다
+select set_config('request.headers', json_build_object('x-trip-id',(select r1 from ctx))::text, true);
+delete from trips;
+do $$ begin
+  assert (select count(*) from trips) = 0, 'receipt deleted';
+  assert (select count(*) from expenses) = 0 and (select count(*) from history) = 0, 'cascade';
 end $$;
 rollback;
