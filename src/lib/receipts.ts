@@ -5,3 +5,7 @@ export const RECEIPTS = "cc:receipts", PEOPLE = "cc:people"; // 꽂이(최근 30
 export function rememberPeople(names: string[]) {
   try { const old: string[] = JSON.parse(localStorage.getItem(PEOPLE) ?? "[]"); localStorage.setItem(PEOPLE, JSON.stringify([...new Set([...names, ...old])].slice(0, 20))); } catch {}
 }
+// 꽂이에서 빼기 (이 기기만. 영수증은 그대로)
+export function forgetReceipt(id: string) {
+  try { const old: ReceiptEntry[] = JSON.parse(localStorage.getItem(RECEIPTS) ?? "[]"); localStorage.setItem(RECEIPTS, JSON.stringify(old.filter((x) => x.id !== id))); } catch {}
+}

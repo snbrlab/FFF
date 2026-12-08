@@ -14,7 +14,7 @@ import { SETTLE } from "./Ledger";
 import { searchKakao, type Hit } from "./Plan";
 import { describe } from "./Residents";
 import Invite from "./Invite";
-import { RECEIPTS, rememberPeople, type ReceiptEntry } from "@/lib/receipts";
+import { RECEIPTS, forgetReceipt, rememberPeople, type ReceiptEntry } from "@/lib/receipts";
 
 const md = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}`; };
 
@@ -38,7 +38,7 @@ export default function ReceiptView({ id }: { id: string }) {
     if (!s) return;
     if (s.trip && s.trip.kind !== "receipt") return location.replace(`/t/${id}`); // 집 링크를 /r 로 연 경우
     setTrip(s.trip); setExps(s.expenses); setHist(s.history);
-    if (!s.trip) return;
+    if (!s.trip) return forgetReceipt(id); // 찢긴 영수증은 꽂이에서도 뺀다
     // 꽂이(이 기기)에 기억: 동네 구멍가게에 보인다
     const spends = s.expenses.filter((e) => e.category !== SETTLE);
     const entry: ReceiptEntry = { id, name: s.trip.name, date: s.trip.start_date, total: spends.reduce((a, e) => a + e.amount, 0), people: s.trip.members.length,
@@ -87,6 +87,14 @@ export default function ReceiptView({ id }: { id: string }) {
     if (!confirm(`${t.from} → ${t.to} ${won(t.amount)}, 보냈나요?`)) return;
     done((await db.from("expenses").insert({ trip_id: id, title: `${t.from} → ${t.to} 송금`, amount: t.amount, paid_by: t.from, split_among: [t.to],
       category: SETTLE, day: 1, updated_by: who })).error);
+  }
+  // 찢기: 같이한 사람 모두에게서 사라진다(되돌릴 수 없음). 꽂이에서만 빼려면 구멍가게 꽂이의 ✕
+  async function tear() {
+    if (!confirm(`'${trip!.name}' 영수증을 찢을까요?\n같이한 사람 모두에게서 사라지고, 되돌릴 수 없어요.\n(내 꽂이에서만 빼려면 구멍가게 꽂이의 ✕)`)) return;
+    const { data, error } = await db.from("trips").delete().eq("id", id).select("id");
+    if (error || !data?.length) return setErr(error?.message ?? "아직 찢을 수 없어요 (준비 중)");
+    forgetReceipt(id);
+    location.href = "/shop";
   }
   async function addPerson() {
     const n = adding?.trim();
@@ -180,6 +188,8 @@ export default function ReceiptView({ id }: { id: string }) {
           ? <button onClick={() => act(() => setAdding(""))} className="compact rounded-full px-1.5 text-ink/40 ring-1 ring-ink/15" aria-label="사람 더하기" title="늦게 온 사람 더하기">＋</button>
           : <input autoFocus className="w-24 py-0.5 text-sm" placeholder="이름" value={adding} onChange={(e) => setAdding(e.target.value)} onBlur={addPerson}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) addPerson(); }} />} />
+      <p className="mt-6 text-center">
+        <button onClick={tear} className="compact text-xs text-m0/80 underline decoration-m0/30 underline-offset-2">영수증 찢기</button></p>
       {me && <p className="mt-4 text-center text-xs text-ink/45">이 기기에서는 <b>{me}</b>(으)로 적어요 · <button className="underline" onClick={() => { try { localStorage.removeItem(key); } catch {} setNick(""); }}>바꾸기</button></p>}
     </main>
   );
