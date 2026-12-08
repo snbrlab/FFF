@@ -8,7 +8,7 @@ import { won } from "@/lib/money";
 import { when } from "@/lib/when";
 import { colorOf } from "@/lib/who";
 import { settle } from "@/lib/settle";
-import Receipt, { type Item, type Sent } from "./Receipt";
+import Receipt, { TREAT, subj, type Item, type Sent } from "./Receipt";
 import { fetchSnap } from "./TripView";
 import { SETTLE } from "./Ledger";
 import { searchKakao, type Hit } from "./Plan";
@@ -18,7 +18,7 @@ import { RECEIPTS, rememberPeople, type ReceiptEntry } from "@/lib/receipts";
 
 const md = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}`; };
 
-type Form = { id: string | null; time: string; title: string; kakao_id: string | null; amount: string; paid_by: string; split: string[] };
+type Form = { id: string | null; time: string; title: string; kakao_id: string | null; amount: string; paid_by: string; split: string[]; treat: boolean };
 
 export default function ReceiptView({ id }: { id: string }) {
   const db = useMemo(() => tripClient(id), [id]);
@@ -61,17 +61,18 @@ export default function ReceiptView({ id }: { id: string }) {
   const act = (fn: (who: string) => void) => (me ? fn(me) : setAsking(() => () => fn(localStorage.getItem(key) ?? "")));
   const pick = (m: string) => { try { localStorage.setItem(key, m); } catch {} setNick(m); const next = asking; setAsking(null); next?.(); };
 
-  const items: Item[] = exps.filter((e) => e.category !== SETTLE);
+  const items: Item[] = exps.filter((e) => e.category !== SETTLE).map((e) => ({ ...e, treat: e.category === TREAT }));
   const sent: Sent[] = exps.filter((e) => e.category === SETTLE).map((e) => ({ id: e.id, from: e.paid_by, to: e.split_among[0], amount: e.amount, at: md(e.updated_at) }));
   const done = (error: { message: string } | null) => { if (error) setErr(error.message); else { setErr(""); load(); } };
 
-  const blank = (who: string): Form => ({ id: null, time: "", title: "", kakao_id: null, amount: "", paid_by: who, split: members });
+  const blank = (who: string): Form => ({ id: null, time: "", title: "", kakao_id: null, amount: "", paid_by: who, split: members, treat: false });
   async function save(who: string) {
     if (!f) return;
     const amount = Math.round(Number(f.amount.replace(/[^\d]/g, "")));
     if (!f.title.trim() || !amount) return setErr("무엇/어디와 금액을 적어 주세요");
-    if (!f.split.length) return setErr("나눈 사람을 한 명 이상 골라 주세요");
-    const row = { trip_id: id, title: f.title.trim(), amount, paid_by: f.paid_by, split_among: f.split, time: f.time || null, kakao_id: f.kakao_id, day: 1, updated_by: who };
+    if (!f.treat && !f.split.length) return setErr("나눈 사람을 한 명 이상 골라 주세요");
+    const row = { trip_id: id, title: f.title.trim(), amount, paid_by: f.paid_by, split_among: f.treat ? [f.paid_by] : f.split, category: f.treat ? TREAT : null,
+      time: f.time || null, kakao_id: f.kakao_id, day: 1, updated_by: who };
     const { error } = f.id ? await db.from("expenses").update(row).eq("id", f.id) : await db.from("expenses").insert(row);
     if (!error) setF(null);
     done(error);
@@ -140,9 +141,15 @@ export default function ReceiptView({ id }: { id: string }) {
           onChange={(e) => { const d = e.target.value.replace(/[^\d]/g, ""); setF({ ...f, amount: d ? Number(d).toLocaleString("ko-KR") : "" }); }} />
       </div>
       <div><p className="mb-1 text-xs text-ink/50">낸 사람</p><div className="flex flex-wrap gap-1.5">{members.map((m) => chip(f.paid_by === m, m, () => setF({ ...f, paid_by: m })))}</div></div>
-      <div><p className="mb-1 flex justify-between text-xs text-ink/50"><span>나눈 사람 · {f.split.length}명</span>
-        <button type="button" className="compact underline" onClick={() => setF({ ...f, split: f.split.length === members.length ? [] : members })}>{f.split.length === members.length ? "모두 빼기" : "모두"}</button></p>
-        <div className="flex flex-wrap gap-1.5">{members.map((m) => chip(f.split.includes(m), m, () => setF({ ...f, split: f.split.includes(m) ? f.split.filter((x) => x !== m) : [...f.split, m] })))}</div></div>
+      {/* 쏜다: 낸 사람 혼자 부담 → 정산에서 빠진다 (밥은 나누고 커피는 언니가 사 준 날) */}
+      <button type="button" onClick={() => setF({ ...f, treat: !f.treat })} aria-pressed={f.treat}
+        className={`compact w-full rounded-lg py-2 text-sm ring-1 ${f.treat ? "bg-brick text-white ring-brick" : "bg-white text-ink/70 ring-ink/15"}`}>
+        🎉 {subj(f.paid_by)} 쏜다{f.treat ? " ✓" : ""}</button>
+      {f.treat
+        ? <p className="text-center text-xs text-ink/50">{subj(f.paid_by)} 혼자 내서 정산에서 빠져요</p>
+        : <div><p className="mb-1 flex justify-between text-xs text-ink/50"><span>나눈 사람 · {f.split.length}명</span>
+          <button type="button" className="compact underline" onClick={() => setF({ ...f, split: f.split.length === members.length ? [] : members })}>{f.split.length === members.length ? "모두 빼기" : "모두"}</button></p>
+          <div className="flex flex-wrap gap-1.5">{members.map((m) => chip(f.split.includes(m), m, () => setF({ ...f, split: f.split.includes(m) ? f.split.filter((x) => x !== m) : [...f.split, m] })))}</div></div>}
       <div className="flex gap-2 pt-1">
         {f.id && <button type="button" onClick={() => act(remove)} className="rounded-lg px-3 py-2 text-m0">지우기</button>}
         <button type="button" onClick={() => { setF(null); setHits(null); }} className="ml-auto rounded-lg px-3 py-2 text-ink/60">취소</button>
@@ -166,7 +173,7 @@ export default function ReceiptView({ id }: { id: string }) {
       <Receipt id={id} name={trip.name} date={trip.start_date} members={members} items={items} sent={sent} log={log}
         onAdd={() => act((who) => { setErr(""); setHits(null); setF(blank(who)); })}
         onEdit={(e) => act(() => { setErr(""); setHits(null); const x = exps.find((y) => y.id === e.id)!;
-          setF({ id: x.id, time: x.time?.slice(0, 5) ?? "", title: x.title, kakao_id: x.kakao_id ?? null, amount: x.amount.toLocaleString("ko-KR"), paid_by: x.paid_by, split: x.split_among }); })}
+          setF({ id: x.id, time: x.time?.slice(0, 5) ?? "", title: x.title, kakao_id: x.kakao_id ?? null, amount: x.amount.toLocaleString("ko-KR"), paid_by: x.paid_by, split: x.category === TREAT ? members : x.split_among, treat: x.category === TREAT }); })}
         onSend={(t) => act((who) => send(t, who))}
         form={form}
         people={adding === null

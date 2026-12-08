@@ -11,6 +11,7 @@ const first: Item[] = [
   { id: "a", time: "18:30", title: "육장 성수점", kakao_id: "1234567", amount: 96000, paid_by: "지수", split_among: members },
   { id: "b", time: "21:00", title: "2차 맥주", amount: 36000, paid_by: "민호", split_among: ["지수", "민호", "서연"] },
   { id: "c", time: "22:40", title: "택시", amount: 13500, paid_by: "서연", split_among: ["서연", "하늘"] },
+  { id: "f", time: "23:10", title: "편의점 아이스크림", amount: 8000, paid_by: "하늘", split_among: ["하늘"], treat: true },
 ];
 const done: Item[] = [
   { id: "d", time: "12:00", title: "케이크", amount: 42000, paid_by: "유나", split_among: ["유나", "도윤", "지수"] },

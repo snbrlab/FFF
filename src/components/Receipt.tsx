@@ -6,7 +6,14 @@ import { settle } from "@/lib/settle";
 import { colorOf } from "@/lib/who";
 import { won } from "@/lib/money";
 
-export type Item = { id: string; time?: string | null; title: string; kakao_id?: string | null; amount: number; paid_by: string; split_among: string[] };
+export type Item = { id: string; time?: string | null; title: string; kakao_id?: string | null; amount: number; paid_by: string; split_among: string[]; treat?: boolean }; // treat = 쏜 항목(낸 사람 혼자 부담)
+export const TREAT = "쏨"; // 쏜 항목은 expenses.category 로 표시 (split_among = [낸 사람]이라 정산에서 저절로 빠진다)
+// 주어: 받침 있으면 "이", 없으면 "가" (언니가 · 지민이), "나"·"저"는 "내가"·"제가"
+export const subj = (name: string) => {
+  if (name === "나" || name === "저") return name === "나" ? "내가" : "제가";
+  const c = name.charCodeAt(name.length - 1);
+  return name + (c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? "이" : "가");
+};
 export type Sent = { id: string; from: string; to: string; amount: number; at: string };
 
 const Dot = ({ c }: { c: string }) => <i className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: c }} />;
@@ -34,7 +41,7 @@ export default function Receipt({ id, name, date, members, items, sent, log = []
   onSend?: (t: { from: string; to: string; amount: number }) => void; onAdd?: () => void; onEdit?: (it: Item) => void;
   form?: ReactNode; people?: ReactNode; stamp?: boolean;
 }) {
-  const total = items.reduce((a, e) => a + e.amount, 0);
+  const total = items.reduce((a, e) => a + e.amount, 0), treated = items.reduce((a, e) => a + (e.treat ? e.amount : 0), 0);
   const left = settle([...items, ...sent.map((s) => ({ amount: s.amount, paid_by: s.from, split_among: [s.to] }))], members);
   const done = total > 0 && left.length === 0;
   const d = new Date(date + "T00:00:00");
@@ -68,7 +75,8 @@ export default function Receipt({ id, name, date, members, items, sent, log = []
                 <span className="shrink-0">{e.amount.toLocaleString("ko-KR")}</span>
               </div>
               <p className="ml-12 flex items-center gap-1 text-xs text-ink/50">
-                <Dot c={colorOf(e.paid_by, members)} />{e.paid_by} 냄 · {e.split_among.length === members.length ? `${members.length}명 모두` : e.split_among.join("·")}
+                <Dot c={colorOf(e.paid_by, members)} />{e.treat ? <span className="text-brick">🎉 {subj(e.paid_by)} 쐈어요</span>
+                  : <>{e.paid_by} 냄 · {e.split_among.length === members.length ? `${members.length}명 모두` : e.split_among.join("·")}</>}
               </p>
             </li>))}
         </ul>
@@ -78,7 +86,7 @@ export default function Receipt({ id, name, date, members, items, sent, log = []
 
         {/* 합계 */}
         <div className="flex items-baseline justify-between text-lg"><span>합계</span><span>{won(total)}</span></div>
-        <p className="text-right text-xs text-ink/45">{items.length}건 · 1인당 약 {won(Math.round(total / Math.max(1, members.length) / 100) * 100)}</p>
+        <p className="text-right text-xs text-ink/45">{items.length}건{treated ? ` · 쏜 것 ${won(treated)}` : ""} · 나눈 것 1인당 약 {won(Math.round((total - treated) / Math.max(1, members.length) / 100) * 100)}</p>
         <Cut />
 
         {/* 정산 */}
