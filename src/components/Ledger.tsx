@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Expense, Place, Trip } from "@/lib/types";
 import { rounds, settle, type Transfer } from "@/lib/settle";
+import SettleDetail, { askToSettle } from "./SettleDetail";
 import { dayDate, tripDays, todayDay } from "@/lib/when";
 import { digits, fmt, fromMinor, krwOf, rateOf, toMinor, won, type Live } from "@/lib/money";
 import { isAbroad } from "@/lib/region";
@@ -23,7 +24,9 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
   const [f, setF] = useState(blank);
   const [editing, setEditing] = useState<string | null>(null);
   const [err, setErr] = useState("");
-  const [showSettle, setShowSettle] = useState(false); // 모바일에서 번잡하지 않게 평소엔 접어 둠
+  const [showSettle, setShowSettle] = useState(false);
+  const [detail, setDetail] = useState<Transfer | null>(null); // 송금 금액을 누르면 세부내용
+  const [asked, setAsked] = useState(""); // 모바일에서 번잡하지 않게 평소엔 접어 둠
   const spends = exps.filter((e) => e.category !== SETTLE);
   const paid = exps.filter((e) => e.category === SETTLE);
   const krw = (e: Expense) => krwOf(e, trip, live);
@@ -34,6 +37,8 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
   const roundOf = (e: Expense) => cps.findIndex((t) => e.updated_at <= t) + 1; // 0 = 아직 정산 전
   const md = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}`; };
   const fresh = cps.length ? spends.filter((e) => !roundOf(e)).length : 0; // 마지막 정산 뒤 새 지출
+  const rows = exps.map((e) => ({ id: e.id, title: e.title, amount: krw(e), paid_by: e.paid_by, split_among: e.split_among, isSettle: e.category === SETTLE, at: e.updated_at }));
+  const cpLabel = `${cps.length}차 정산(${cps.length ? md(cps.at(-1)!) : ""})`;
   // 통화 칩: 현지 통화 · 이 집에서 쓴 통화 · 원 · 달러
   const curs = abroad ? [...new Set([trip.currency ?? "USD", ...spends.map((e) => e.currency ?? "KRW"), "KRW", "USD"])] : [];
   // day: 0 = 여행 준비(출발 전 예약·예매), null = 날짜 없음(예전 기록)
@@ -86,10 +91,13 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
             <ul className="space-y-1.5">
               {transfers.map((t) => (
                 <li key={t.from + t.to} className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1"><Who name={t.from} members={trip.members} /> → <Who name={t.to} members={trip.members} /> <span className="text-brick">{won(t.amount)}</span></span>
+                  <button onClick={() => setDetail(t)} title="어떻게 나온 금액인지 보기" className="compact min-w-0 flex-1 text-left">
+                    <Who name={t.from} members={trip.members} /> → <Who name={t.to} members={trip.members} /> <span className="text-brick underline decoration-brick/30 underline-offset-2">{won(t.amount)}</span> <span className="text-xs text-ink/40">ⓘ</span></button>
                   <button onClick={() => sent(t)} className="shrink-0 rounded-full bg-ink px-3 py-1 text-xs text-paper">보냈어요</button>
                 </li>))}
             </ul>
+            <button onClick={async () => { const r = await askToSettle(trip.name, transfers, cps.length ? `${cpLabel} 뒤에 새로 쓴 것만이에요` : ""); if (r) { setAsked(r === "sent" ? "보냈어요" : "복사했어요 · 카톡에 붙여 넣어 주세요"); setTimeout(() => setAsked(""), 2500); } }}
+              className="w-full rounded-xl bg-blush py-2 text-sm">📨 정산 요청 보내기{asked && ` · ${asked}`}</button>
           </> : <p className={paid.length ? "text-m2" : "text-ink/40"}>{paid.length ? "정산 끝! 서로 주고받을 돈이 없어요 🎉" : "정산할 내역이 없어요"}</p>}
           {paid.length > 0 && <details className="pt-1 text-xs text-ink/55">
             <summary className="cursor-pointer">송금 기록 {paid.length}건</summary>
@@ -177,6 +185,7 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
         ))}
         {spends.length === 0 && <p className="py-6 text-center text-sm text-ink/40">아직 쓴 돈이 없어요</p>}
       </div>
+      {detail && <SettleDetail t={detail} rows={rows} members={trip.members} cp={cps.at(-1) ?? null} cpLabel={cpLabel} onClose={() => setDetail(null)} />}
     </div>
   );
 }

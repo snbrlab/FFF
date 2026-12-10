@@ -36,9 +36,11 @@ function Barcode({ id }: { id: string }) {
 }
 
 // onEdit: 항목을 누르면 고치기 · form: "＋ 항목 적기" 자리에 펼칠 입력 칸 · people: 참석자 줄 뒤에 붙일 것(＋ 사람)
-export default function Receipt({ id, name, date, members, items, sent, log = [], onSend, onAdd, onEdit, form, people, stamp = true }: {
+// onDetail: 송금 금액을 누르면 세부내용 · onAsk: 정산 요청 보내기
+export default function Receipt({ id, name, date, members, items, sent, log = [], onSend, onAdd, onEdit, onDetail, onAsk, form, people, stamp = true }: {
   id: string; name: string; date: string; members: string[]; items: Item[]; sent: Sent[]; log?: ReactNode[];
   onSend?: (t: { from: string; to: string; amount: number }) => void; onAdd?: () => void; onEdit?: (it: Item) => void;
+  onDetail?: (t: { from: string; to: string; amount: number }) => void; onAsk?: (left: { from: string; to: string; amount: number }[]) => void;
   form?: ReactNode; people?: ReactNode; stamp?: boolean;
 }) {
   const total = items.reduce((a, e) => a + e.amount, 0), treated = items.reduce((a, e) => a + (e.treat ? e.amount : 0), 0);
@@ -96,7 +98,8 @@ export default function Receipt({ id, name, date, members, items, sent, log = []
             <li key={t.from + t.to} className="flex items-center gap-2">
               <span className="h-4 w-4 shrink-0 rounded-sm border-2 border-ink/30" aria-hidden />
               <span className="inline-flex min-w-0 flex-1 items-center gap-1"><Dot c={colorOf(t.from, members)} />{t.from} → <Dot c={colorOf(t.to, members)} />{t.to}</span>
-              <span>{t.amount.toLocaleString("ko-KR")}</span>
+              {onDetail ? <button onClick={() => onDetail(t)} title="어떻게 나온 금액인지 보기" className="compact underline decoration-ink/25 underline-offset-2">{t.amount.toLocaleString("ko-KR")}</button>
+                : <span>{t.amount.toLocaleString("ko-KR")}</span>}
               {onSend && <button onClick={() => onSend(t)} className="compact rounded-full bg-ink px-2.5 py-1 text-xs text-paper">보냈어요</button>}
             </li>))}
           {sent.map((s) => (
@@ -107,6 +110,7 @@ export default function Receipt({ id, name, date, members, items, sent, log = []
             </li>))}
           {!left.length && !sent.length && <li className="text-ink/40">정산할 게 없어요</li>}
         </ul>
+        {onAsk && left.length > 0 && <button onClick={() => onAsk(left)} className="mt-2.5 w-full rounded-lg bg-blush py-2 text-sm">📨 정산 요청 보내기</button>}
 
         {/* 고친 기록 */}
         {log.length > 0 && <details className="mt-3 text-xs text-ink/55">

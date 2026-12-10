@@ -14,6 +14,8 @@ import { SETTLE } from "./Ledger";
 import { searchKakao, type Hit } from "./Plan";
 import { describe } from "./Residents";
 import Invite from "./Invite";
+import SettleDetail, { askToSettle } from "./SettleDetail";
+import type { Transfer } from "@/lib/settle";
 import { RECEIPTS, forgetReceipt, rememberPeople, type ReceiptEntry } from "@/lib/receipts";
 
 const md = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}`; };
@@ -31,6 +33,7 @@ export default function ReceiptView({ id }: { id: string }) {
   const [hits, setHits] = useState<Hit[] | "busy" | null>(null); // 📍 카카오 가게 찾기 결과 ("무엇/어디" 칸 글자로 찾는다)
   const [adding, setAdding] = useState<string | null>(null); // ＋ 사람 입력
   const [err, setErr] = useState("");
+  const [detail, setDetail] = useState<Transfer | null>(null);
   const key = `cc:nick:${id}`;
 
   const load = useCallback(async () => {
@@ -179,6 +182,8 @@ export default function ReceiptView({ id }: { id: string }) {
           <button onClick={() => setAsking(null)} className="compact mt-2 text-xs text-ink/50 underline">그냥 볼게요</button>
         </div>)}
       <Receipt id={id} name={trip.name} date={trip.start_date} members={members} items={items} sent={sent} log={log}
+        onDetail={setDetail}
+        onAsk={async (left) => { const r = await askToSettle(trip.name, left); if (r === "copied") setErr("정산 요청을 복사했어요 · 카톡에 붙여 넣어 주세요"); }}
         onAdd={() => act((who) => { setErr(""); setHits(null); setF(blank(who)); })}
         onEdit={(e) => act(() => { setErr(""); setHits(null); const x = exps.find((y) => y.id === e.id)!;
           setF({ id: x.id, time: x.time?.slice(0, 5) ?? "", title: x.title, kakao_id: x.kakao_id ?? null, amount: x.amount.toLocaleString("ko-KR"), paid_by: x.paid_by, split: x.category === TREAT ? members : x.split_among, treat: x.category === TREAT }); })}
@@ -190,6 +195,8 @@ export default function ReceiptView({ id }: { id: string }) {
               onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) addPerson(); }} />} />
       <p className="mt-6 text-center">
         <button onClick={tear} className="compact text-xs text-m0/80 underline decoration-m0/30 underline-offset-2">영수증 찢기</button></p>
+      {detail && <SettleDetail t={detail} members={members} cp={null} cpLabel="" onClose={() => setDetail(null)}
+        rows={exps.map((e) => ({ id: e.id, title: e.title, amount: e.amount, paid_by: e.paid_by, split_among: e.split_among, isSettle: e.category === SETTLE, at: e.updated_at }))} />}
       {me && <p className="mt-4 text-center text-xs text-ink/45">이 기기에서는 <b>{me}</b>(으)로 적어요 · <button className="underline" onClick={() => { try { localStorage.removeItem(key); } catch {} setNick(""); }}>바꾸기</button></p>}
     </main>
   );

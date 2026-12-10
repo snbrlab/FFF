@@ -108,6 +108,7 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 2. 가장 많이 줄 사람 → 가장 많이 받을 사람으로 반복 → 송금 횟수 ≤ 인원−1.
 - 저장하지 않고 화면에서 계산. 테스트: `npm test`.
 - **중간 정산** (`rounds()`): 지출·송금 기록을 `updated_at` 순으로 쌓다가 송금 기록 직후 모두의 잔액이 0 이 된 시각 = "n차 정산 끝"(저장 안 함, 화면에서 계산). 2F 지출 카드마다 `✓ n차 정산`(흐리게) / 마지막 정산 뒤면 `정산 전`, 요약엔 "n차 정산(날짜) 뒤 새 지출 m건 · 송금 k건 남음". 정산 끝난 지출을 나중에 고치면 `updated_at` 이 바뀌어 "정산 전"으로 돌아온다(실제로 다시 맞춰야 하므로 맞는 동작).
+- **세부내용·정산 요청** (`SettleDetail.tsx`): 송금 한 줄의 금액을 누르면 아래에서 판이 올라와 **두 사람 각각** 지출별 `낸 돈 − 내 몫(금액 ÷ n, 끝수는 낸 사람)` ± 송금 기록 → 합계(= 받을/보낼 돈)를 보여 준다. 마지막 중간 정산 이전 줄은 "✓ n차 정산까지 m건" 한 줄로 접고, 정산에 영향 없는 줄(혼자 내고 혼자 쓴·쏜 항목)은 뺀다. 3명 이상이면 "송금 횟수를 줄이려고 모아서 짝짓는다" 안내. **📨 정산 요청 보내기**(`askToSettle`): 남은 송금을 글 + 링크로 공유 창(폰)/복사(PC) — 집 2F 정산 칸과 영수증 정산 아래. 로그인 뒤 우편함으로 이어질 자리.
 
 ### 지도·장소 검색
 카카오 JS SDK의 `services.Places`를 브라우저에서 직접 호출 → **REST 키/서버 라우트 불필요**. 번호 핀(`CustomOverlay`) + 경로선(`Polyline`). 길찾기는 `map.kakao.com/link/to/이름,위도,경도` 링크(폰에서 카카오맵 앱이 열림). SDK 키는 도메인 등록 필요.
@@ -149,7 +150,7 @@ src/app/lab/overseas/page.tsx  해외 집 디자인 견본(가짜 데이터, 001
 src/app/globals.css         디자인 토큰(@theme) + 모바일 공통 규칙
 src/app/fonts/              이서윤체·Cloudsofa 공식 원본 ttf (변환 금지)
 src/app/icon.png · apple-icon.png · manifest.ts, public/icon-*.png   앱 아이콘(메인 로고와 같은 집)·홈 화면 추가 정보. `python3 scripts/make-icons.py` 로 다시 만든다(Pillow, Cloudsofa 폰트 필요)
-src/components/             Shop(로고 옆 작은 가게 ShopKiosk · /shop 가게 앞면·계산대·꽂이 다발), ReceiptView·Receipt(영수증 한 장), MiniHouse(동네의 작은 집), GoogleMap(해외 지도·검색), RegionPick(여행지 고르기·바꾸기), NewsPole(로고 옆 전봇대·동네 소식 판), PasteLink(받은 링크 붙여넣기), AddMembers(집 관리: 입주민 추가), House(지붕·층·안내도·호실 문·현관문 셸), Invite(편지 초대장 버튼), TripDates(여행 기간 변경), TripView, Plan(1F), Ledger(2F), Residents(3F), Lounge(4F 메모), Wishes(4F 가고 싶은 곳 ★), KakaoMap
+src/components/             SettleDetail(정산 세부내용 판·정산 요청 글), Shop(로고 옆 작은 가게 ShopKiosk · /shop 가게 앞면·계산대·꽂이 다발), ReceiptView·Receipt(영수증 한 장), MiniHouse(동네의 작은 집), GoogleMap(해외 지도·검색), RegionPick(여행지 고르기·바꾸기), NewsPole(로고 옆 전봇대·동네 소식 판), PasteLink(받은 링크 붙여넣기), AddMembers(집 관리: 입주민 추가), House(지붕·층·안내도·호실 문·현관문 셸), Invite(편지 초대장 버튼), TripDates(여행 기간 변경), TripView, Plan(1F), Ledger(2F), Residents(3F), Lounge(4F 메모), Wishes(4F 가고 싶은 곳 ★), KakaoMap
 src/content/news.ts         동네 소식(릴리스 노트) 데이터 — 9. 작업 원칙 참고
 src/lib/photo.ts            사진 줄이기·올리기·주소
 src/lib/region.ts · money.ts 나라 표(모양·통화·지도 가운데) · 외화 자릿수·표시·원 환산·최신 환율 훅
