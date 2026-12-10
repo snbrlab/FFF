@@ -26,3 +26,14 @@ export function settle(exps: Ex[], members: string[]): Transfer[] {
     bal[debtor] += amt; bal[creditor] -= amt;
   }
 }
+
+// 중간 정산 회차: 지출·송금 기록을 시간순으로 쌓다가, 송금 기록 직후 모두의 잔액이 0 이 되면 그 시각이 "n차 정산 끝".
+// 돌려주는 값 = 회차마다 끝난 시각(오름차순). 그 시각 이전에 마지막으로 적은(고친) 지출은 그 회차에 정산된 것.
+// ponytail: 매 송금마다 처음부터 다시 더한다(O(n²)). 집 하나 지출은 수백 건이라 충분
+export function rounds(exps: (Ex & { at: string; isSettle: boolean })[], members: string[]): string[] {
+  const xs = [...exps].sort((a, b) => a.at.localeCompare(b.at)), out: string[] = [];
+  xs.forEach((e, i) => {
+    if (e.isSettle && Object.values(balances(xs.slice(0, i + 1), members)).every((v) => v === 0)) out.push(e.at);
+  });
+  return out;
+}

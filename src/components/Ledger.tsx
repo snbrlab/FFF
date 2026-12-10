@@ -6,7 +6,7 @@ import { Who, colorOf } from "@/lib/who";
 import { useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Expense, Place, Trip } from "@/lib/types";
-import { settle, type Transfer } from "@/lib/settle";
+import { rounds, settle, type Transfer } from "@/lib/settle";
 import { dayDate, tripDays, todayDay } from "@/lib/when";
 import { digits, fmt, fromMinor, krwOf, rateOf, toMinor, won, type Live } from "@/lib/money";
 import { isAbroad } from "@/lib/region";
@@ -29,6 +29,11 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
   const krw = (e: Expense) => krwOf(e, trip, live);
   const total = spends.reduce((a, e) => a + krw(e), 0);
   const transfers = settle(exps.map((e) => ({ ...e, amount: krw(e) })), trip.members);
+  // 중간 정산: 송금으로 모두 0 이 된 시각들(1차·2차…). 지출마다 몇 차에 정산됐는지, 아니면 아직인지
+  const cps = rounds(exps.map((e) => ({ ...e, amount: krw(e), at: e.updated_at, isSettle: e.category === SETTLE })), trip.members);
+  const roundOf = (e: Expense) => cps.findIndex((t) => e.updated_at <= t) + 1; // 0 = 아직 정산 전
+  const md = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}`; };
+  const fresh = cps.length ? spends.filter((e) => !roundOf(e)).length : 0; // 마지막 정산 뒤 새 지출
   // 통화 칩: 현지 통화 · 이 집에서 쓴 통화 · 원 · 달러
   const curs = abroad ? [...new Set([trip.currency ?? "USD", ...spends.map((e) => e.currency ?? "KRW"), "KRW", "USD"])] : [];
   // day: 0 = 여행 준비(출발 전 예약·예매), null = 날짜 없음(예전 기록)
@@ -70,13 +75,14 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
           <button onClick={() => setShowSettle(!showSettle)} aria-expanded={showSettle} className="flex w-full items-center gap-2 p-3 text-left">
             <span className="min-w-0 flex-1">총 지출 <b>{won(total)}</b>
               <span className={`block text-xs ${transfers.length ? "text-brick" : paid.length ? "text-m2" : "text-ink/40"}`}>
-                {transfers.length ? `정산 · 송금 ${transfers.length}건 남음` : paid.length ? "정산 끝 🎉" : "정산할 내역이 없어요"}</span></span>
+                {transfers.length ? `${cps.length ? `${cps.length}차 정산(${md(cps.at(-1)!)}) 뒤 새 지출 ${fresh}건 · ` : "정산 · "}송금 ${transfers.length}건 남음`
+                  : paid.length ? `${cps.length > 1 ? `${cps.length}차 ` : ""}정산 끝 🎉` : "정산할 내역이 없어요"}</span></span>
             <span className="shrink-0 rounded-full bg-blush/70 px-3 py-1 text-xs">{showSettle ? "접기 ▴" : "정산 보기 ▾"}</span>
           </button>
           {showSettle && <div className="space-y-2 border-t border-dashed border-ink/15 p-3">
           <p className="text-xs text-ink/55">1인당 평균 {won(Math.round(total / trip.members.length))}</p>
           {transfers.length > 0 ? <>
-            <p className="text-xs text-ink/55">이렇게 보내면 끝나요. 보냈으면 눌러 주세요</p>
+            <p className="text-xs text-ink/55">{cps.length ? `${cps.length}차 정산(${md(cps.at(-1)!)}) 뒤에 생긴 것만 보내면 돼요. ` : "이렇게 보내면 끝나요. "}보냈으면 눌러 주세요</p>
             <ul className="space-y-1.5">
               {transfers.map((t) => (
                 <li key={t.from + t.to} className="flex items-center gap-2">
@@ -156,8 +162,10 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
             <h3 className="mb-1.5 flex justify-between px-1 text-xs text-ink/55">
               <span>{label(d < 0 ? null : d)}</span><span>{won(items.reduce((a, e) => a + krw(e), 0))}</span></h3>
             <ul className="space-y-2">{items.map((e) => (
-              <li key={e.id} className="rounded-2xl bg-white p-3 text-sm shadow-sm ring-1 ring-ink/5">
+              <li key={e.id} className={`rounded-2xl p-3 text-sm shadow-sm ring-1 ring-ink/5 ${roundOf(e) ? "bg-white/55 text-ink/60" : "bg-white"}`}>
                 <div className="flex items-center gap-2"><b className="min-w-0 flex-1 truncate">{e.title}</b>
+                  {roundOf(e) > 0 ? <span className="shrink-0 rounded-full bg-m2/30 px-2 py-0.5 text-[11px] text-ink">✓ {roundOf(e)}차 정산</span>
+                    : cps.length > 0 && <span className="shrink-0 rounded-full bg-brick/15 px-2 py-0.5 text-[11px] text-brick">정산 전</span>}
                   <span className="shrink-0 text-right"><b>{fmt(e.amount, e.currency)}</b>
                     {(e.currency ?? "KRW") !== "KRW" && <span className="block text-xs text-ink/50">{rateOf(e.currency!, trip, live) == null ? "환율 없음" : `≈ ${won(krw(e))}`}</span>}</span></div>
                 <p className="text-xs text-ink/55"><Who name={e.paid_by} members={trip.members} /> 결제 · {e.split_among.length === trip.members.length ? "전원" : e.split_among.join(", ")} · {e.category}

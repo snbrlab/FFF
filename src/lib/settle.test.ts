@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { balances, settle } from "./settle.ts";
+import { balances, rounds, settle } from "./settle.ts";
 const M = ["나", "민수", "지은", "철수"];
 // 4명 40000 → 각자 10000, 나는 +30000
 let b = balances([{ amount: 40000, paid_by: "나", split_among: M }], M);
@@ -24,6 +24,17 @@ const done = [...ex, ...t.map((x) => ({ amount: x.amount, paid_by: x.from, split
 assert.equal(settle(done, M).length, 0);
 // 일부만 보내면 나머지만 남는다
 assert.equal(settle([...ex, { amount: t[0].amount, paid_by: t[0].from, split_among: [t[0].to] }], M).length, t.length - 1);
+// 중간 정산: 1일차 정산 끝 → 2일차 지출 → 아직 2차 전
+const at = (h: number) => `2026-12-0${h}T00:00:00Z`;
+const R = ["나", "민수"];
+const log = [
+  { amount: 20000, paid_by: "나", split_among: R, at: at(1), isSettle: false },
+  { amount: 10000, paid_by: "민수", split_among: ["나"], at: at(2), isSettle: true }, // 민수 → 나 1만 = 1차 정산 끝
+  { amount: 6000, paid_by: "민수", split_among: R, at: at(3), isSettle: false },
+];
+assert.deepEqual(rounds(log, R), [at(2)]);
+assert.deepEqual(rounds([...log, { amount: 3000, paid_by: "나", split_among: ["민수"], at: at(4), isSettle: true }], R), [at(2), at(4)]);
+assert.deepEqual(rounds(log.slice(0, 1), R), []); // 송금 전이면 회차 없음
 console.log("settle OK", t);
 
 // 외화: 최소 단위 정수 → 원 (고정 환율이 최신보다 먼저, 원은 그대로, 환율 없으면 0)
