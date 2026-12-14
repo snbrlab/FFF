@@ -10,6 +10,8 @@ import PasteLink from "@/components/PasteLink";
 import NewsPole from "@/components/NewsPole";
 import { ShopKiosk, type Slip } from "@/components/Shop";
 import { RECEIPTS } from "@/lib/receipts";
+import Gate from "@/components/Gate";
+import { nicknameOf, signOut, useSession } from "@/lib/auth";
 
 const KEY = "cc:trips";
 const split = (s: string) => s.split(/[,\s]+/).map((x) => x.trim()).filter(Boolean);
@@ -73,6 +75,12 @@ export default function Home() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [slips, setSlips] = useState<Slip[]>([]); // 구멍가게 꽂이 (이 기기에 기억된 영수증)
+  const [mine, setMine] = useState<Entry[]>([]); // 내가 입주한 집 (서버, 0018) — 폰을 바꿔도 따라온다
+  const { session, ready, err: loginErr } = useSession();
+  useEffect(() => {
+    if (!session) return;
+    anonClient().rpc("my_trips").then(({ data }) => { if (Array.isArray(data)) setMine((data as (Entry & { kind?: string })[]).filter((t) => t.kind !== "receipt")); });
+  }, [session]);
 
   const save = (list: Entry[]) => { setRecent(list); try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {} };
   useEffect(() => {
@@ -82,7 +90,7 @@ export default function Home() {
     try { setSlips(JSON.parse(localStorage.getItem(RECEIPTS) ?? "[]")); } catch {}
     // 동네 점검: 삭제돼 사라진 집은 빼고, 이름·날짜는 최신으로. 응답이 성공인데 없을 때만 뺀다 — 네트워크 오류면 그대로 둔다
     Promise.all(list.map(async (t) => {
-      const { data, error } = await tripClient(t.id).from("trips").select("*").maybeSingle(); // * : 0015(region) 적용 전에도 되게
+      const { data, error } = await tripClient(t.id).from("trips").select("*").eq("id", t.id).maybeSingle(); // * : 0015(region) 적용 전에도 되게
       if (data) { const { id, name, start_date, end_date, region } = data as Entry; return { id, name, start_date, end_date, region }; }
       return error ? t : null;
     })).then((res) => {
@@ -105,8 +113,18 @@ export default function Home() {
     const { data, error } = await anonClient().rpc("create_trip", { p_name: name.trim(), p_start: start, p_end: end, p_members: ms,
       ...(isAbroad(region) ? { p_region: region, p_currency: currencyOf(region) } : {}) });
     if (error) { setBusy(false); return setErr(error.message); }
+    await anonClient().rpc("claim_seat", { p_trip: data, p_slot: 0 }); // 지은 사람 = 첫 번째 입주민 → 301호에 바로 입주 (0018 전이면 실패해도 그냥 들어간다)
     location.href = `/t/${data}`;
   }
+
+  if (!ready) return null;
+  if (!session) return <Gate err={loginErr} />; // 3F 는 카카오로 로그인해서 쓴다
+  // 동네 집 = 내가 입주한 집(서버) + 이 기기에만 기억된 옛 집 (같은 집은 한 번만)
+  const town = [...mine, ...recent.filter((t) => !mine.some((m) => m.id === t.id))];
+  const remove = (t: Entry) => {
+    save(recent.filter((x) => x.id !== t.id)); setMine(mine.filter((x) => x.id !== t.id));
+    if (mine.some((x) => x.id === t.id)) anonClient().rpc("hide_trip", { p_trip: t.id }); // 서버 목록에서도 숨김 (입주는 그대로)
+  };
 
   return (
     <main className="mx-auto max-w-md p-3 pt-6 md:max-w-2xl">
@@ -121,6 +139,7 @@ export default function Home() {
           <div className="absolute bottom-0.5 right-full mr-1"><ShopKiosk left={slips.filter((s) => s.left).length} /></div>
         </div>
         <p className="mt-2 font-title text-xl">우리 동네</p>
+        <p className="mt-1 text-xs text-ink/45">● 카카오 {nicknameOf(session) || "로그인됨"} · <button onClick={() => signOut()} className="compact underline">로그아웃</button></p>
       </header>
 
       {/* 골목길 위: 새 집 짓기 → 공사 안내판 */}
@@ -137,7 +156,7 @@ export default function Home() {
           <div className="overflow-hidden rounded-lg border-4 border-ink bg-white shadow-md">
             <div className="flex items-center justify-between bg-ink px-4 py-2 text-paper">
               <span className="font-title text-lg tracking-widest">공 사 개 요</span>
-              {recent.length > 0 && <button onClick={() => setBuilding(false)} aria-label="안내판 접기" title="접기" className="compact text-paper/70 hover:text-paper">▴</button>}
+              {town.length > 0 && <button onClick={() => setBuilding(false)} aria-label="안내판 접기" title="접기" className="compact text-paper/70 hover:text-paper">▴</button>}
             </div>
             <dl className="divide-y divide-ink/15 text-sm">
               <Row label="공사명"><input className="w-full" placeholder="예: 강릉 1박 2일" value={name} onChange={(e) => setName(e.target.value)} /></Row>
@@ -181,11 +200,11 @@ export default function Home() {
 
       {/* 골목길 아래로 집들이 쭉 */}
       {gone > 0 && <p className="mb-3 text-center text-xs text-ink/50">없어진 집 {gone}곳은 동네에서 철거됐어요</p>}
-      {loaded && recent.length === 0 && <p className="py-6 text-center text-sm text-ink/45">아직 동네에 집이 없어요. 위 안내판에 적어서 첫 집을 지어 보세요.<br />초대받았다면 받은 링크를 열면 그 집이 동네에 생겨요.</p>}
-      {recent.length > 0 && <>
+      {loaded && town.length === 0 && <p className="py-6 text-center text-sm text-ink/45">아직 동네에 집이 없어요. 위 안내판에 적어서 첫 집을 지어 보세요.<br />초대받았다면 받은 링크를 열면 그 집이 동네에 생겨요.</p>}
+      {town.length > 0 && <>
         <p className="mb-2 text-xs text-ink/45">내가 가 본 집 · ✕는 동네 목록에서만 빼요 (집은 그대로)</p>
         <ul className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-x-4 gap-y-6 md:grid-cols-3">
-          {recent.map((t) => <MiniHouse key={t.id} t={t} onRemove={() => save(recent.filter((x) => x.id !== t.id))} />)}
+          {town.map((t) => <MiniHouse key={t.id} t={t} onRemove={() => remove(t)} />)}
         </ul>
         <div className="mt-2 h-1.5 rounded-sm bg-m2/50" aria-hidden />
       </>}

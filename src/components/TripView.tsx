@@ -1,6 +1,6 @@
 "use client";
 // 여행방 = 3층 집. 1F 일정 · 2F 가계부 · 3F 입주민(공사 일지) · 4F 사랑방
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { tripClient } from "@/lib/supabase";
 import type { Bundle, Expense, Hist, Memo, Place, Trip } from "@/lib/types";
 import { unitOf } from "@/lib/who";
@@ -19,8 +19,11 @@ import TripDates from "./TripDates";
 import Invite from "./Invite";
 import AddMembers from "./AddMembers";
 import TripRegion from "./RegionPick";
+import Gate, { type Lobby } from "./Gate";
+import { useSession } from "@/lib/auth";
 
-type Snap = { trip: Trip | null; places: Place[]; expenses: Expense[]; memos: Memo[]; bundles?: Bundle[]; history: Hist[]; visits: Visit[] }; // bundles: 0013 적용 전이면 없음
+type Seat = { slot: number; mine: boolean };
+type Snap = { trip: Trip | null; places: Place[]; expenses: Expense[]; memos: Memo[]; bundles?: Bundle[]; history: Hist[]; visits: Visit[]; seats?: Seat[] }; // bundles: 0013 · seats: 0018 적용 전이면 없음
 let hasSnapshotRpc: boolean | undefined; // 0009 적용 여부 (없으면 예전 방식)
 
 // 집 데이터 한 번에: DB 함수 trip_snapshot (왕복 1번). 함수가 없으면(0009 적용 전) 예전처럼 쿼리 6개
@@ -32,7 +35,7 @@ export async function fetchSnap(db: ReturnType<typeof tripClient>): Promise<Snap
     else return null;                                       // 네트워크 오류 등
   }
   const [t, p, e, m, h, v, b] = await Promise.all([
-    db.from("trips").select("*").maybeSingle(),
+    db.from("trips").select("*").maybeSingle(), // ponytail: 0009 전 옛 경로라 헤더 정책만으로 한 집(0019 뒤엔 trip_snapshot 만 씀)
     db.from("places").select("*"),
     db.from("expenses").select("*").order("updated_at", { ascending: false }),
     db.from("memos").select("*").order("created_at", { ascending: false }),
@@ -56,11 +59,18 @@ export default function TripView({ id }: { id: string }) {
   const [hist, setHist] = useState<Hist[]>([]);
   const [visits, setVisits] = useState<Visit[]>([]);
   const [offset, setOffset] = useState(0); // 서버 시계 - 내 시계 (문 열림 판단을 서버 시각 기준으로)
-  const [nick, setNick] = useState("");
+  const [seats, setSeats] = useState<Seat[] | undefined>(undefined); // 호실 상태 (0018). undefined = 0018 전 → 예전처럼 이름 고르기
+  const [legacyNick, setLegacyNick] = useState("");
+  const [lobby, setLobby] = useState<Lobby | null>(null);
+  const [doorMsg, setDoorMsg] = useState("");
+  const [joining, setJoining] = useState<string | null>(null); // ＋ 새 호실로 입주: 이름 입력
   const live = useLiveRates(isAbroad(trip?.region)); // 최신 환율: 해외 집에서만
+  const { session, ready, err: loginErr } = useSession();
 
   const key = `cc:nick:${id}`;
-  useEffect(() => { try { setNick(localStorage.getItem(key) ?? ""); } catch {} }, [key]);
+  useEffect(() => { try { setLegacyNick(localStorage.getItem(key) ?? ""); } catch {} }, [key]);
+  // 로그인 전 현관: 어느 집에 초대받았는지
+  useEffect(() => { if (ready && !session) db.rpc("trip_lobby", { p_trip: id }).then(({ data }) => setLobby((data as Lobby) ?? null)); }, [ready, session, db, id]);
 
   // 저장해 둔 마지막 모습이 있으면 "불러오는 중…" 없이 바로 그리고, 아래 load 가 곧 새 데이터로 바꾼다
   const snapKey = `cc:snap:${id}`;
@@ -73,7 +83,7 @@ export default function TripView({ id }: { id: string }) {
   }, [snapKey]);
   function applySnap(s: Snap) {
     setTrip(s.trip);
-    setPlaces(s.places); setExps(s.expenses); setMemos(s.memos); setBundles(s.bundles ?? []); setHist(s.history); setVisits(s.visits);
+    setPlaces(s.places); setExps(s.expenses); setMemos(s.memos); setBundles(s.bundles ?? []); setHist(s.history); setVisits(s.visits); setSeats(s.seats);
   }
 
   const load = useCallback(async () => {
@@ -93,6 +103,35 @@ export default function TripView({ id }: { id: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, id]);
 
+  // 내 이름 = 내 호실 이름 (서버). 0018 전이면 예전처럼 이 기기에 기억한 이름
+  const mySlot = seats?.find((x) => x.mine)?.slot;
+  const nick = seats === undefined ? legacyNick : mySlot != null ? trip?.members[mySlot] ?? "" : "";
+
+  // 기존 집 이어받기: 이 기기에 기억된 이름의 호실이 비어 있으면 로그인 후 자동으로 입주 (한 번만 시도)
+  const tried = useRef(false);
+  useEffect(() => {
+    if (!session || !trip || seats === undefined || mySlot != null || tried.current) return;
+    tried.current = true;
+    const i = trip.members.indexOf(legacyNick);
+    if (i >= 0 && !seats.some((x) => x.slot === i)) db.rpc("claim_seat", { p_trip: id, p_slot: i }).then(() => load());
+  }, [session, trip, seats, mySlot, legacyNick, db, id, load]);
+  async function claim(slot: number) {
+    const { error } = await db.rpc("claim_seat", { p_trip: id, p_slot: slot });
+    setDoorMsg(error ? (error.code === "23505" ? "방금 다른 친구가 들어갔어요" : error.message) : "");
+    load();
+  }
+  async function joinNew() {
+    const n = joining?.trim(); if (!n) return;
+    const { error } = await db.rpc("join_new", { p_trip: id, p_name: n });
+    if (error) return setDoorMsg(error.code === "23505" ? "이미 있는 이름이거나 12명이 다 찼어요" : error.message);
+    setJoining(null); setDoorMsg(""); load();
+  }
+  async function release(slot: number, mine: boolean) {
+    if (!confirm(mine ? "내 호실에서 나갈까요? 다시 문을 골라 들어올 수 있어요" : `${301 + slot}호를 비워 줄까요? (폰을 바꿔 못 들어오는 친구용 — 그 친구가 다시 입주해요)`)) return;
+    const { error } = await db.rpc("release_seat", { p_trip: id, p_slot: slot });
+    if (error) alert(error.message); else load();
+  }
+
   // "나 지금 집에 있어요" 신호: 방을 보고 있는 동안 1분마다 (탭을 내리면 멈춤 → 2분 뒤 문이 닫히기 시작)
   const beat = useCallback(async () => {
     if (!nick || document.hidden) return;
@@ -110,13 +149,16 @@ export default function TripView({ id }: { id: string }) {
   // 5초 폴링. 4명이면 충분, 느리면 Supabase Realtime(broadcast)으로
   useEffect(() => { load(); const i = setInterval(() => !document.hidden && load(), 5000); return () => clearInterval(i); }, [load]);
 
+  if (!ready) return <p className="p-6 text-ink/55">불러오는 중…</p>;
+  if (!session) return <Gate lobby={lobby} err={loginErr} />; // 로그인해야 들어온다 (링크 = 초대장)
   if (trip === undefined) return <p className="p-6 text-ink/55">불러오는 중…</p>;
   if (trip === null) return <p className="p-6">없는 집이에요. 링크를 다시 확인해 주세요.</p>;
 
   const members = trip.members;
   const abroadFlag = isAbroad(trip.region) ? flagOf(trip.region!) : undefined;
   const subtitle = `${md(trip.start_date)} ~ ${md(trip.end_date)}`;
-  const pick = (m: string) => { try { localStorage.setItem(key, m); } catch {} setNick(m); };
+  const pick = (m: string) => { if (seats === undefined) { try { localStorage.setItem(key, m); } catch {} setLegacyNick(m); } else claim(members.indexOf(m)); };
+  const takenBy = (i: number) => seats?.find((x) => x.slot === i);
 
   // 입장: 내 호실 문을 누르고 들어온다
   if (!nick || !members.includes(nick)) return (
@@ -125,10 +167,19 @@ export default function TripView({ id }: { id: string }) {
         <Roof title={trip.name} subtitle={subtitle} look={lookOf(trip.region)} flag={abroadFlag} />
         <div className="border-x-[8px] border-b-[8px] border-ink bg-paper p-4">
           <p className="mb-1 text-center font-title text-lg">누구세요?</p>
-          <p className="mb-4 text-center text-xs text-ink/55">내 호실 문을 눌러 들어오세요. 고친 내용마다 호실이 남아요</p>
+          <p className="mb-4 text-center text-xs text-ink/55">내 호실 문을 눌러 들어오세요. 한 번 들어가면 그 호실은 내 카카오 계정 것이에요</p>
           <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3">
-            {members.map((m) => <Door key={m} name={m} members={members} onClick={() => pick(m)} />)}
+            {members.map((m, i) => takenBy(i)
+              ? <Door key={m} name={m} members={members} onClick={() => setDoorMsg(`${301 + i}호는 다른 친구가 들어갔어요. 내 호실인데 잠겼으면, 집에 들어간 친구에게 "집 관리 → 호실 비워 주기"를 부탁하세요`)}>
+                  <span className="mt-1 block text-xs text-ink/50">🔒 입주 완료</span></Door>
+              : <Door key={m} name={m} members={members} onClick={() => pick(m)} />)}
           </div>
+          {seats !== undefined && (joining === null
+            ? <button onClick={() => setJoining("")} className="mt-4 w-full rounded-xl border-2 border-dashed border-ink/25 py-2.5 text-sm text-ink/60">＋ 내 이름이 없어요 · 새 호실로 입주</button>
+            : <div className="mt-4 flex gap-2"><input autoFocus className="min-w-0 flex-1" placeholder="내 이름" value={joining} onChange={(e) => setJoining(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) joinNew(); }} />
+                <button onClick={joinNew} className="shrink-0 rounded-lg bg-ink px-4 text-paper">입주</button></div>)}
+          {doorMsg && <p className="mt-3 text-center text-sm text-m0">{doorMsg}</p>}
         </div>
         <Ground />
       </div>
@@ -168,7 +219,8 @@ export default function TripView({ id }: { id: string }) {
             동네로 나가기</a>
           <div className="ml-auto flex items-center gap-2">
             <Invite title={trip.name} />
-            <button title="내 이름 바꾸기" aria-label="내 이름 바꾸기" onClick={() => { try { localStorage.removeItem(key); } catch {} setNick(""); }}
+            <button title={seats === undefined ? "내 이름 바꾸기" : "내 호실에서 나가기"} aria-label="내 호실" onClick={() => {
+              if (seats === undefined) { try { localStorage.removeItem(key); } catch {} setLegacyNick(""); } else if (mySlot != null) release(mySlot, true); }}
               className="compact rounded bg-ink px-2.5 py-1.5 text-sm text-brick">{unitOf(nick, members)}호 {nick}</button>
           </div>
         </div>
@@ -181,6 +233,12 @@ export default function TripView({ id }: { id: string }) {
             <AddMembers db={db} trip={trip} reload={load} />
             <TripRegion db={db} trip={trip} places={places} hasSpends={exps.length > 0} reload={load} />
             <TripDates db={db} trip={trip} places={places} exps={exps} reload={load} />
+            {/* 호실 비워 주기: 폰·카카오 계정을 바꿔 자기 호실에 못 들어오는 친구 구제 (입주민 모두가 공동 집주인) */}
+            {seats && seats.some((x) => !x.mine) && <div className="rounded-xl bg-white p-3 ring-1 ring-ink/10">
+              <p className="mb-2 text-ink/60">호실 비워 주기 <span className="text-ink/40">· 폰을 바꿔 못 들어오는 친구가 있을 때</span></p>
+              <div className="flex flex-wrap gap-1.5">{seats.filter((x) => !x.mine).map((x) => (
+                <button key={x.slot} onClick={() => release(x.slot, false)} className="compact rounded-full px-3 py-1 ring-1 ring-ink/15">🔓 {301 + x.slot}호 {members[x.slot]}</button>))}</div>
+            </div>}
           </div>
         </details>
       } />

@@ -2,7 +2,7 @@
 
 > 친구의 친구는 친구다. 처음 보는 사이가 섞인 4명이 **같이 짜고, 같이 쓰고, 같이 보는** 여행 일정 웹앱 (국내 = 카카오 지도, 해외 = 구글 지도).
 
-로그인 없음. 링크 하나로 입장. 일정(카카오맵) · 가계부(정산) · 편집이력(되돌리기) · 사랑방(메모보드).
+카카오 로그인 + 링크(초대장)로 입장, 호실은 내 계정 것. 일정(카카오맵) · 가계부(정산) · 편집이력(되돌리기) · 사랑방(메모보드).
 
 ## 1. 왜 만드나
 
@@ -70,11 +70,15 @@
 ### 스택
 Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS) · 카카오맵 JS SDK · Vercel (운영 https://f-f-f.vercel.app). 나중에 PWA → 필요하면 Capacitor로 앱 포장(재작성 없음).
 
-### 접근 제어: 로그인 없이 "방 링크를 아는 사람만"
-- 방 id는 추측 불가능한 `uuid`. 링크 = 열쇠.
-- 클라이언트가 모든 요청에 헤더 `x-trip-id: <방 id>`를 붙이고(`src/lib/supabase.ts`), RLS 정책이 `trip_id = cur_trip()`(헤더 값)인 행만 허용한다 (`0001_init.sql`).
-- 방 생성만 RPC `create_trip()`(id를 돌려줘야 하므로).
-- 입장하면 "누구세요?"에서 이름을 고르고 `localStorage`에 기억 → 모든 수정에 `updated_by`로 실린다. 4명 용도라 이름 사칭은 위험으로 보지 않는다.
+### 접근 제어: 카카오 로그인 + 호실 (`0018_login.sql`, `docs/LOGIN_STEP1.md`)
+- **동네·집은 카카오 로그인 필수**(`Gate.tsx` 현관 로그인 화면, 집 링크로 왔으면 `trip_lobby` 로 어느 집·입주민인지 보여 줌). 영수증(`/r`)·구멍가게(`/shop`)는 로그인 없이 그대로.
+- 로그인: 카카오(OIDC, 이메일 없이) → `/api/kakao/callback`(code → ID 토큰, `#` 뒤로) → 돌아온 페이지에서 `signInWithIdToken`(`src/lib/auth.ts` `useSession`·`kakaoStart`). 세션은 `authClient()`(storageKey `fff-auth`) 하나가 기억하고, `tripClient`/`anonClient` 는 `accessToken` 으로 그 토큰을 싣는다(없으면 anon 키 = 예전 그대로). 익명 로그인은 안 쓴다.
+- **호실(좌석) `seats`**: 입주한 호실만 행(`slot` = members 의 0부터 번호, 한 집 한 계정 한 호실). 직접 못 읽고(RLS 정책 없음) 함수로만: `claim_seat`(빈 호실만, 옮기기) · `join_new`(새 이름 추가 + 입주) · `release_seat`(내 호실, 또는 입주민이면 남의 호실 = 잃어버린 호실 구제) · `my_trips`/`hide_trip`(동네) · `trip_lobby`·`seat_state`(찼는지·내 것인지만, 남의 user_id 안 보냄). `trip_snapshot` 에 `seats` 가 실린다.
+- **이름 = 내 호실 이름**(`members[slot]`). 이름·색·정산은 예전처럼 이름 기준 — 계정은 "어느 이름을 쓸 수 있나"만 정한다. 로그인 후 이 기기의 옛 이름(`cc:nick:<집>`) 호실이 비어 있으면 **자동 입주**. 집 짓기 = 첫 이름(나)으로 301호 자동 입주. 명패 누르기 = 내 호실에서 나가기.
+- **작성자는 서버가 찍는다**: `stamp_author` 트리거(places·expenses·memos·memo_bundles·visits BEFORE INSERT/UPDATE)가 입주민이면 `updated_by`(visits 는 member)를 호실 이름으로 덮어씀 → `remove_row`·`revert_history`·집게 함수까지 한 번에. `created_by`(★·포스트잇 색)는 안 건드림(되살릴 때 색이 바뀌지 않게).
+- **옛 길(링크 헤더 `x-trip-id` + anon)은 아직 열려 있다** → 배포 순서 무관. 로그인한 요청은 `authenticated` 역할이라 0018 이 anon 과 같은 권한을 준다. 닫는 건 `0019`(입주민만 읽기·쓰기, 영수증만 링크 읽기) — 다들 로그인해 들어오는 걸 본 뒤.
+- 0018 전이면(스냅샷에 `seats` 없음) 집 화면은 예전처럼 이름 고르기로 동작한다.
+- (예전) 방 id 는 추측 불가능한 `uuid` = 링크가 열쇠. 클라이언트가 헤더 `x-trip-id` 를 붙이고 RLS 가 `trip_id = cur_trip()` 인 행만 허용(`0001_init.sql`). 방 생성만 RPC `create_trip()`.
 
 ### 데이터 모델 (`supabase/migrations/0001_init.sql`)
 | 테이블 | 핵심 컬럼 |
@@ -150,16 +154,16 @@ src/app/lab/overseas/page.tsx  해외 집 디자인 견본(가짜 데이터, 001
 src/app/globals.css         디자인 토큰(@theme) + 모바일 공통 규칙
 src/app/fonts/              이서윤체·Cloudsofa 공식 원본 ttf (변환 금지)
 src/app/icon.png · apple-icon.png · manifest.ts, public/icon-*.png   앱 아이콘(메인 로고와 같은 집)·홈 화면 추가 정보. `python3 scripts/make-icons.py` 로 다시 만든다(Pillow, Cloudsofa 폰트 필요)
-src/components/             SettleDetail(정산 세부내용 판·정산 요청 글), Shop(로고 옆 작은 가게 ShopKiosk · /shop 가게 앞면·계산대·꽂이 다발), ReceiptView·Receipt(영수증 한 장), MiniHouse(동네의 작은 집), GoogleMap(해외 지도·검색), RegionPick(여행지 고르기·바꾸기), NewsPole(로고 옆 전봇대·동네 소식 판), PasteLink(받은 링크 붙여넣기), AddMembers(집 관리: 입주민 추가), House(지붕·층·안내도·호실 문·현관문 셸), Invite(편지 초대장 버튼), TripDates(여행 기간 변경), TripView, Plan(1F), Ledger(2F), Residents(3F), Lounge(4F 메모), Wishes(4F 가고 싶은 곳 ★), KakaoMap
+src/components/             Gate(현관 로그인 화면), SettleDetail(정산 세부내용 판·정산 요청 글), Shop(로고 옆 작은 가게 ShopKiosk · /shop 가게 앞면·계산대·꽂이 다발), ReceiptView·Receipt(영수증 한 장), MiniHouse(동네의 작은 집), GoogleMap(해외 지도·검색), RegionPick(여행지 고르기·바꾸기), NewsPole(로고 옆 전봇대·동네 소식 판), PasteLink(받은 링크 붙여넣기), AddMembers(집 관리: 입주민 추가), House(지붕·층·안내도·호실 문·현관문 셸), Invite(편지 초대장 버튼), TripDates(여행 기간 변경), TripView, Plan(1F), Ledger(2F), Residents(3F), Lounge(4F 메모), Wishes(4F 가고 싶은 곳 ★), KakaoMap
 src/content/news.ts         동네 소식(릴리스 노트) 데이터 — 9. 작업 원칙 참고
 src/lib/photo.ts            사진 줄이기·올리기·주소
 src/lib/region.ts · money.ts 나라 표(모양·통화·지도 가운데) · 외화 자릿수·표시·원 환산·최신 환율 훅
 src/app/api/rates/route.ts  최신 환율(1단위당 원, 12시간 캐시)
 src/app/api/kakao/place/route.ts  카카오맵 링크 → 장소(이름·주소·좌표), 하루 캐시
 scripts/photo-cleanup.mjs   사진 용량 점검·정리(운영자, 기본 미리보기 · --go 로 삭제)
-src/lib/                    supabase(헤더 클라이언트), settle(+test), who(멤버 색·호실), types
-supabase/migrations/        0001_init.sql, 0002_memos.sql, 0003_wishlist.sql(places.day ≥ 0), 0004_trip_delete.sql(방 삭제 시 연쇄 삭제는 이력 안 남김), 0005_presence.sql(visits: 지금 보는 입주민), 0006_memo_replies.sql(memos.parent_id: 메모 아래 인덱스 스티커), 0007_places_created_by.sql(places.created_by: 별표한 사람 → ★ 색), 0008_history_noise.sql, 0009_snapshot.sql(trip_snapshot: 집 데이터 한 번에), 0012_memo_photos.sql(사랑방 사진·버킷·상한·정리 함수), 0013_memo_bundles.sql(집게 묶음, trip_snapshot 에 묶음), 0015_overseas.sql(지역·통화·고정 환율·google_id, create_trip 인자 6개), 0016_receipts.sql(trips.kind·영수증 끊기·항목 시간/카카오 id), 0017_receipt_delete.sql(영수증만 찢기)
-supabase/tests/rls.sql      로컬 Postgres 검증(이력·복원·다른 방 차단). snapshot·photos·bundles.sql 도 같은 방식
+src/lib/                    auth(카카오 로그인·세션), supabase(세션 클라이언트·헤더+토큰 클라이언트), settle(+test), who(멤버 색·호실), types
+supabase/migrations/        0001_init.sql, 0002_memos.sql, 0003_wishlist.sql(places.day ≥ 0), 0004_trip_delete.sql(방 삭제 시 연쇄 삭제는 이력 안 남김), 0005_presence.sql(visits: 지금 보는 입주민), 0006_memo_replies.sql(memos.parent_id: 메모 아래 인덱스 스티커), 0007_places_created_by.sql(places.created_by: 별표한 사람 → ★ 색), 0008_history_noise.sql, 0009_snapshot.sql(trip_snapshot: 집 데이터 한 번에), 0012_memo_photos.sql(사랑방 사진·버킷·상한·정리 함수), 0013_memo_bundles.sql(집게 묶음, trip_snapshot 에 묶음), 0015_overseas.sql(지역·통화·고정 환율·google_id, create_trip 인자 6개), 0016_receipts.sql(trips.kind·영수증 끊기·항목 시간/카카오 id), 0017_receipt_delete.sql(영수증만 찢기), 0018_login.sql(호실 seats·입주 함수·작성자 트리거·authenticated 권한)
+supabase/tests/rls.sql      로컬 Postgres 검증(이력·복원·다른 방 차단). snapshot·photos·bundles·receipts·overseas·login.sql 도 같은 방식
 fonts-src/                  폰트 원본 (git 제외, 라이선스)
 ```
 
@@ -180,7 +184,7 @@ cp .env.example .env.local
 #  NEXT_PUBLIC_KAKAO_JS_KEY  (developers.kakao.com → 플랫폼 > Web 에 localhost:3000 + 배포 도메인)
 #  NEXT_PUBLIC_GOOGLE_MAPS_KEY / NEXT_PUBLIC_GOOGLE_MAP_ID  (해외 집. Vercel 에도 같은 이름)
 #  ※ service_role / secret 키는 쓰지 않는다. 브라우저에 노출되는 값만 NEXT_PUBLIC_ 에.
-# Supabase SQL Editor 에 supabase/migrations/ 의 파일을 번호 순서로 통째로 실행 (main: 0001~0009, 0012, 0013, 0015, 0016, 0017 / 0010·0011 은 feat/complex-login 브랜치)
+# Supabase SQL Editor 에 supabase/migrations/ 의 파일을 번호 순서로 통째로 실행 (main: 0001~0009, 0012, 0013, 0015, 0016, 0017, 0018 / 0010·0011 은 feat/complex-login 브랜치)
 npm run dev          # http://localhost:3000  (/demo 에서 새 디자인)
 npm test             # 정산 로직
 ```
