@@ -334,7 +334,13 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
         </Hit>
         <span className="absolute bottom-9 right-[9%] h-[26%] w-[9%]" aria-hidden>
           <span className="absolute left-1/2 top-0 h-[16%] w-[46%] -translate-x-1/2 rounded-t-md border-[3px] border-b-0 border-ink" />
-          <span className="absolute inset-x-0 bottom-0 top-[14%] rounded-md border-[3px] border-ink bg-m3" />
+          <span className="absolute inset-x-0 bottom-[6%] top-[14%] overflow-hidden rounded-md border-[3px] border-ink bg-m3">
+            {/* 캐리어 세로 줄(골) 셋 + 가운데 가로 띠 */}
+            {[25, 50, 75].map((x) => <span key={x} className="absolute inset-y-[8%] w-[3px] -translate-x-1/2 rounded-full bg-ink/35" style={{ left: `${x}%` }} />)}
+            <span className="absolute inset-x-0 top-[46%] h-[10%] bg-brick/70" />
+          </span>
+          {/* 바퀴 */}
+          <span className="absolute bottom-0 left-[14%] h-[9%] w-[18%] rounded-full bg-ink" /><span className="absolute bottom-0 right-[14%] h-[9%] w-[18%] rounded-full bg-ink" />
         </span>
         {tour && <button onClick={endTour} aria-label="안내 닫기" className="absolute inset-0 z-30 bg-ink/50 text-left text-lg text-[#fdf1b8]">
           <span className="absolute left-[22%] top-[22%] -rotate-2">← 보낼 돈 청구서는 우편함으로</span>
