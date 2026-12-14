@@ -4,6 +4,7 @@
 //   현관: 우편함 = 청구서(내가 보낼 돈, 정산에서 저절로 — 편지는 다음 단계) · 현관문 = 동네로 · 열쇠걸이 = 내 정보(기본 이름·로그아웃)
 // 데이터: 내가 입주한 집(my_trips) + 이 기기의 구멍가게 영수증(cc:receipts, 그 영수증에서 고른 이름) → 집마다 trip_snapshot → src/lib/me.ts 로 계산. DB 변경 없음.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import type { Session } from "@supabase/supabase-js";
 import { anonClient, authClient, tripClient } from "@/lib/supabase";
 import { nicknameOf, signOut, useSession } from "@/lib/auth";
 import { krwOf, won, type Live } from "@/lib/money";
@@ -176,8 +177,10 @@ function Calendar({ books }: { books: Book[] }) {
   );
 }
 
-export default function MyHome() {
-  const { session, ready, err } = useSession();
+// demo: /lab/me 견본용 가짜 데이터 (로그인·DB 없이 같은 화면) — 저장은 안 된다
+export default function MyHome({ demo }: { demo?: Book[] }) {
+  const { session: real, ready: realReady, err } = useSession();
+  const session = demo ? ({ user: { user_metadata: { nickname: "지수짱", home_name: "지수" } } } as unknown as Session) : real, ready = demo ? true : realReady;
   const [books, setBooks] = useState<Book[] | null>(null);
   const [open, setOpen] = useState<Open>(null);
   const [tab, setTab] = useState<"left" | "done">("left");
@@ -185,7 +188,7 @@ export default function MyHome() {
   const meta = (session?.user.user_metadata ?? {}) as { home_name?: string; pay_link?: string };
   const [name, setName] = useState(""), [pay, setPay] = useState(""), [saved, setSaved] = useState("");
   useEffect(() => { setName(meta.home_name ?? ""); setPay(meta.pay_link ?? ""); }, [meta.home_name, meta.pay_link]);
-  useEffect(() => { if (session) loadBooks().then(setBooks); }, [session]);
+  useEffect(() => { if (demo) setBooks(demo); else if (real) loadBooks().then(setBooks); }, [real, demo]);
   useEffect(() => { try { if (!localStorage.getItem(TOUR)) setTour(true); } catch {} }, []);
   if (!ready) return null;
   if (!session) return <Gate err={err} />;
@@ -201,6 +204,7 @@ export default function MyHome() {
   const close = () => setOpen(null);
   const endTour = () => { setTour(false); try { localStorage.setItem(TOUR, "1"); } catch {} };
   const save = async (data: Record<string, string>) => {
+    if (demo) { setSaved("견본이라 저장 안 해요"); setTimeout(() => setSaved(""), 2000); return; }
     const { error } = await authClient().auth.updateUser({ data });
     setSaved(error ? error.message : "저장했어요"); setTimeout(() => setSaved(""), 2000);
   };
