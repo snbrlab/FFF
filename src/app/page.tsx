@@ -89,7 +89,7 @@ export default function Home() {
   useEffect(() => {
     let list: Entry[] = [];
     try { list = JSON.parse(localStorage.getItem(KEY) ?? "[]"); } catch {}
-    setRecent(list); setLoaded(true); if (!list.length) setBuilding(true);
+    setRecent(list); setLoaded(true);
     try { setSlips(JSON.parse(localStorage.getItem(RECEIPTS) ?? "[]")); } catch {}
     // 동네 점검: 삭제돼 사라진 집은 빼고, 이름·날짜는 최신으로. 응답이 성공인데 없을 때만 뺀다 — 네트워크 오류면 그대로 둔다
     Promise.all(list.map(async (t) => {
@@ -132,30 +132,11 @@ export default function Home() {
     if (mine.some((x) => x.id === t.id)) anonClient().rpc("hide_trip", { p_trip: t.id }); // 서버 목록에서도 숨김 (입주는 그대로)
   };
 
-  return (
-    <main className="mx-auto max-w-md p-3 pt-6 md:max-w-2xl">
-      {/* 동네 표지석 */}
-      <header className="mb-5 text-center">
-        <h1 className="sr-only">3F</h1>
-        {/* 로고 집 오른쪽에 같은 땅을 딛고 선 전봇대(동네 소식). 아주 좁은 폰(<360px)에서는 로고를 줄여 화면 밖으로 안 나가게 */}
-        <div className="relative mx-auto w-32 min-[360px]:w-40">
-          {/* 로고 집 = 내 집 (/me) */}
-          <a href="/me" aria-label="내 집으로" title="내 집" className="block transition hover:-translate-y-0.5"><Logo /></a>
-          <div className="absolute bottom-0.5 left-full ml-1"><NewsPole /></div>
-          {/* 왼쪽: 구멍가게 (하루 모임 영수증, 집과 따로) */}
-          <div className="absolute bottom-0.5 right-full mr-1"><ShopKiosk left={slips.filter((s) => s.left).length} /></div>
-        </div>
-        <p className="mt-2 font-title text-xl">우리 동네</p>
-        {/* 내 집 문패(→ /me) + 로그아웃. 문패 이름 = 열쇠걸이 기본 이름, 없으면 카카오 닉네임 */}
-        <p className="mt-2 flex items-center justify-center gap-2 text-xs text-ink/45">
-          <a href="/me" className="compact inline-flex items-center gap-1 rounded-[3px] border-2 border-[#5a3e28] bg-[#a87b50] px-2.5 py-0.5 font-title text-sm text-[#f6e8d8] shadow-[0_2px_0_#5a3e28] transition hover:-translate-y-0.5">
-            <span aria-hidden>🏠</span>{(session.user.user_metadata?.home_name as string | undefined) || nicknameOf(session) || "내"}네</a>
-          <button onClick={() => signOut()} className="compact underline">로그아웃</button></p>
-      </header>
-
-      {/* 골목길 위: 새 집 짓기 → 공사 안내판 */}
+  // 새 집 짓기(공사 안내판) + 받은 링크 붙여넣기: 집이 없으면 골목길 위(첫 화면), 있으면 집들 아래로
+  const hasTown = town.length > 0;
+  const builder = (<>
       <section aria-label="새 집 짓기">
-        {!building ? (
+        {!(building || !hasTown) ? (
           <div className="flex items-end justify-center gap-4">
             <Cone />
             <button onClick={() => setBuilding(true)} className="rounded-md p-1.5 shadow-md transition hover:-translate-y-0.5" style={hazard}>
@@ -203,6 +184,32 @@ export default function Home() {
         )}
       </section>
       <PasteLink />
+  </>);
+
+  return (
+    <main className="mx-auto max-w-md p-3 pt-6 md:max-w-2xl">
+      {/* 동네 표지석 */}
+      <header className="mb-5 text-center">
+        <h1 className="sr-only">3F</h1>
+        {/* 로고 집 오른쪽에 같은 땅을 딛고 선 전봇대(동네 소식). 아주 좁은 폰(<360px)에서는 로고를 줄여 화면 밖으로 안 나가게 */}
+        <div className="relative mx-auto w-32 min-[360px]:w-40">
+          {/* 로고 집 = 내 집 (/me) */}
+          <a href="/me" aria-label="내 집으로" title="내 집" className="block transition hover:-translate-y-0.5"><Logo /></a>
+          <div className="absolute bottom-0.5 left-full ml-1"><NewsPole /></div>
+          {/* 왼쪽: 구멍가게 (하루 모임 영수증, 집과 따로) */}
+          <div className="absolute bottom-0.5 right-full mr-1"><ShopKiosk left={slips.filter((s) => s.left).length} /></div>
+        </div>
+        <p className="mt-2 font-title text-xl">우리 동네</p>
+        {/* 내 집 문패(→ /me) + 로그아웃. 문패 이름 = 열쇠걸이 기본 이름, 없으면 카카오 닉네임 */}
+        <p className="mt-2 flex items-center justify-center gap-2 text-xs text-ink/45">
+          {/* 내 집 가구 이름표와 같은 크림 종이 꼬리표 (구멍 + 끈) */}
+          <a href="/me" className="compact relative inline-flex items-center gap-1.5 rounded-md border border-[#5a3e28]/35 bg-[#fffaf2] py-1 pl-5 pr-2.5 text-sm text-[#5a3e28] shadow-sm transition hover:-translate-y-0.5">
+            <span aria-hidden className="absolute left-2 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full border border-[#5a3e28]/50 bg-[#f3e6d6]" />
+            {(session.user.user_metadata?.home_name as string | undefined) || nicknameOf(session) || "내"}네<span aria-hidden className="text-xs opacity-60">→</span></a>
+          <button onClick={() => signOut()} className="compact underline">로그아웃</button></p>
+      </header>
+
+      {!hasTown && builder}
 
       {/* 골목길 */}
       <div className="relative my-5 h-7 rounded-sm bg-ink/15" aria-hidden>
@@ -218,6 +225,7 @@ export default function Home() {
           {town.map((t) => <MiniHouse key={t.id} t={t} onRemove={() => remove(t)} />)}
         </ul>
         <div className="mt-2 h-1.5 rounded-sm bg-m2/50" aria-hidden />
+        <div className="mt-8">{builder}</div>
       </>}
       <Credits />
     </main>

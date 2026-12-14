@@ -46,6 +46,9 @@ async function loadBooks(): Promise<Book[]> {
   });
 }
 
+// 창밖 아파트 3동 [x, 폭, 높이, 벽색] · 불 켜지는 창 순서(이웃 수만큼 앞에서부터)
+const APTS: [number, number, number, string][] = [[4, 28, 62, "#efe6d8"], [36, 30, 80, "#e3d6c6"], [70, 26, 54, "#efe6d8"]];
+const LIT = [10, 4, 16, 1, 22, 7, 19, 13, 25, 3, 28, 11];
 const link = (b: Book) => (b.kind === "receipt" ? `/r/${b.id}` : `/t/${b.id}`);
 const icon = (b: Book) => (b.kind === "receipt" ? "🧾" : "🏠");
 const zig = (
@@ -398,10 +401,19 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
         <Hit label={`창밖 이웃 ${neighbors.length}`} onClick={() => setOpen("friends")} className="left-[34%] top-[6%] h-[24%] w-[32%]">
           <span className="absolute inset-0 overflow-hidden rounded-t-[40%] border-[5px] bg-[#cfe3ea]" style={{ borderColor: woodDark }}>
             <span className="absolute inset-x-0 bottom-0 h-[22%] bg-[#b8cf9c]" />
-            {neighbors.slice(0, 4).map(([n], i) => (
-              <svg key={n} viewBox="0 0 20 18" className="absolute" style={{ width: `${30 - i * 5}%`, left: `${[6, 60, 34, 82][i]}%`, bottom: `${12 + i * 4}%` }} aria-hidden>
-                <polygon points="10,1 19,8 1,8" style={{ fill: colors[(i + 1) % 6] }} /><rect x="3" y="8" width="14" height="9" fill="#fff" stroke="var(--color-ink)" strokeWidth="1" />
-                <rect x="8.5" y="11.5" width="3" height="3" fill="#f2c96b" className={i === 0 ? "a-glint" : ""} /></svg>))}
+            {/* 창밖 = 아파트 단지(뾰족 지붕 여행 집과 헷갈리지 않게). 이웃 수만큼 창에 불이 켜짐, 하나는 반짝 */}
+            <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMax meet" className="absolute inset-x-0 bottom-0 h-[88%] w-full" aria-hidden>
+              {APTS.map(([x, w, h, c], k) => (
+                <g key={k}>
+                  <rect x={x} y={100 - h} width={w} height={h} fill={c} stroke="var(--color-ink)" strokeWidth="1.2" />
+                  <rect x={x - 1} y={100 - h - 2.5} width={w + 2} height="2.5" fill="var(--color-ink)" opacity=".75" />
+                  {Array.from({ length: Math.floor((h - 8) / 9) }, (_, r) => [0, 1, 2].map((col) => {
+                    const idx = APTS.slice(0, k).reduce((a, q) => a + Math.floor((q[2] - 8) / 9) * 3, 0) + r * 3 + col, lit = LIT.indexOf(idx);
+                    return <rect key={`${r}-${col}`} x={x + 3 + col * ((w - 6) / 3)} y={100 - h + 5 + r * 9} width={(w - 6) / 3 - 2.5} height="5"
+                      fill={lit >= 0 && lit < neighbors.length ? "#f6d36b" : "#8fa6b8"} className={lit === 0 && neighbors.length ? "a-glint" : ""} />;
+                  }))}
+                </g>))}
+            </svg>
           </span>
           <span className="absolute inset-y-[5px] left-1/2 w-1 -translate-x-1/2" style={{ background: woodDark }} />
         </Hit>
