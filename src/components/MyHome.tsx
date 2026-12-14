@@ -14,7 +14,7 @@ import { SETTLE, duesOf, ledger, linesOf, neighborsOf, type Book } from "@/lib/m
 import type { Expense, Trip } from "@/lib/types";
 import { linesOf as rowsFor } from "./SettleDetail";
 import Gate from "./Gate";
-import { ANIM, Bar, Hit, Model, Pig, Sheet, wood, woodDark } from "./MyRoom";
+import { ANIM, Bar, Hit, Model, Pig, Sheet, TAG, wood, woodDark } from "./MyRoom";
 
 type Snap = { trip: Trip | null; expenses: Expense[]; seats?: { slot: number; mine: boolean }[] };
 type Open = null | "shelf" | "book" | "list" | "pay" | "friends" | "mail" | "keys" | "cal";
@@ -244,11 +244,11 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
 
         {/* 일력: 오늘 → 누르면 여행 간 날이 표시된 달력 */}
         <Hit label="달력" onClick={() => setOpen("cal")} className="right-[8%] top-[8%] w-[20%]">
-          <span className="block rotate-[2deg] rounded-sm bg-[#fbf4ea] text-center shadow ring-1 ring-ink/15" aria-label={`오늘 ${today.getMonth() + 1}월 ${today.getDate()}일`}>
+          <span className="block rotate-[2deg] rounded-sm bg-white text-center shadow ring-1 ring-ink/15" aria-label={`오늘 ${today.getMonth() + 1}월 ${today.getDate()}일`}>
             <span className="absolute -top-2 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-ink" />
-            <span className="block rounded-t-sm py-0.5 text-[10px] tracking-widest text-[#f6e8d8]" style={{ background: wood }}>{today.getMonth() + 1}월</span>
-            <span className={`block font-title text-3xl leading-tight ${today.getDay() === 0 ? "text-brick" : "text-ink"}`}>{today.getDate()}</span>
-            <span className="block pb-1 text-[10px] text-ink/55">{"일월화수목금토"[today.getDay()]}요일</span>
+            <span className="block rounded-t-sm bg-brick py-0.5 text-[10px] text-white">{today.getMonth() + 1}월</span>
+            <span className={`block font-title text-3xl leading-tight ${today.getDay() === 0 ? "text-brick" : ""}`}>{today.getDate()}</span>
+            <span className="block pb-1 text-[10px] text-ink/50">{"일월화수목금토"[today.getDay()]}요일</span>
           </span>
         </Hit>
 
@@ -324,7 +324,7 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
           <span className="absolute inset-x-[16%] top-[7%] h-[22%] rounded-t-[999px] border-[3px] bg-[#cfe3ea]" style={{ borderColor: woodDark }} />
           <span className="absolute inset-x-[18%] top-[38%] h-[22%] rounded-sm border-2 border-ink/25" /><span className="absolute inset-x-[18%] top-[66%] h-[22%] rounded-sm border-2 border-ink/25" />
           <span className="absolute right-[12%] top-[58%] h-3 w-3 rounded-full bg-m3 ring-2 ring-ink/40" />
-          <span className="pointer-events-none absolute left-1/2 top-full z-10 mt-1 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] text-[#f6e8d8]" style={{ background: woodDark }}>동네로 나가기</span>
+          <span className={`absolute left-1/2 top-full mt-1 -translate-x-1/2 ${TAG}`}>동네로 나가기</span>
         </a>
         <Hit label="내 열쇠" onClick={() => setOpen("keys")} className="right-[8%] top-[6%] w-[14%]">
           <span className="block h-2.5 rounded-sm" style={{ background: wood, border: `2px solid ${woodDark}` }} />
