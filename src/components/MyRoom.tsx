@@ -37,16 +37,16 @@ export function Model({ t, className = "" }: { t: { look: Look; color: string };
 
 // 정면 돼지 저금통: 동그란 몸, 세모 귀, 가운데 코(콧구멍 둘), 볼터치, 머리 위 동전 구멍 + 들어가는 동전
 export function Pig({ className = "" }: { className?: string }) {
-  const pink = "#f4b6c2", deep = "#e48fa1", ink = "var(--color-ink)";
+  const pink = "#f1d7c8", deep = "#d9a08f", ink = "var(--color-ink)"; // 살구(blush) 몸 + 벽돌빛 코 — 앱 팔레트 안에서
   return (
     <svg viewBox="0 0 64 60" className={className} aria-hidden>
-      <circle cx="32" cy="4" r="4" fill="#e8c15a" stroke={ink} strokeWidth="1.5" />
+      <circle cx="32" cy="4" r="4" fill="var(--color-m3)" stroke={ink} strokeWidth="1.5" />
       <path d="M14 18 L12 4 L25 12 Z" fill={deep} stroke={ink} strokeWidth="2" strokeLinejoin="round" />
       <path d="M50 18 L52 4 L39 12 Z" fill={deep} stroke={ink} strokeWidth="2" strokeLinejoin="round" />
       <ellipse cx="32" cy="32" rx="24" ry="21" fill={pink} stroke={ink} strokeWidth="2.2" />
       <rect x="26" y="11.5" width="12" height="2.6" rx="1.3" fill={ink} />
       <circle cx="23" cy="27" r="2.2" fill={ink} /><circle cx="41" cy="27" r="2.2" fill={ink} />
-      <ellipse cx="17" cy="35" rx="4" ry="2.5" fill={deep} opacity=".55" /><ellipse cx="47" cy="35" rx="4" ry="2.5" fill={deep} opacity=".55" />
+      <ellipse cx="17" cy="35" rx="4" ry="2.5" fill="var(--color-brick)" opacity=".3" /><ellipse cx="47" cy="35" rx="4" ry="2.5" fill="var(--color-brick)" opacity=".3" />
       <ellipse cx="32" cy="36" rx="9" ry="6.5" fill={deep} stroke={ink} strokeWidth="2" />
       <ellipse cx="28.5" cy="36" rx="1.6" ry="2.2" fill={ink} /><ellipse cx="35.5" cy="36" rx="1.6" ry="2.2" fill={ink} />
       <rect x="17" y="49" width="8" height="8" rx="3" fill={deep} stroke={ink} strokeWidth="2" /><rect x="39" y="49" width="8" height="8" rx="3" fill={deep} stroke={ink} strokeWidth="2" />

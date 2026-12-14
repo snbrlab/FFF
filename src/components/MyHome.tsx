@@ -198,6 +198,10 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
   const past = all.filter((b) => b.kind === "house" && b.end < td).sort((a, b) => b.start.localeCompare(a.start)); // 장식장: 다녀온 집
   const dues = all.flatMap(duesOf);
   const get = dues.filter((d) => d.amt > 0).reduce((a, d) => a + d.amt, 0), send = dues.filter((d) => d.amt < 0).reduce((a, d) => a - d.amt, 0);
+  // 메모용: 같은 사람은 합쳐서 (받을·보낼 따로), 큰 것부터
+  const todo = [...dues.reduce((m, d) => m.set(`${d.who}${d.amt > 0}`, { who: d.who, amt: (m.get(`${d.who}${d.amt > 0}`)?.amt ?? 0) + d.amt }), new Map<string, { who: string; amt: number }>()).values()]
+    .sort((a, b) => Math.abs(b.amt) - Math.abs(a.amt));
+  const short = (n: number) => (n >= 10000 ? `${Math.round(n / 1000) / 10}만` : `${n.toLocaleString("ko-KR")}원`);
   const leftBooks = all.filter((b) => duesOf(b).length), doneBooks = all.filter((b) => !duesOf(b).length && linesOf(b).length);
   const billBooks = all.filter((b) => duesOf(b).some((d) => d.amt < 0));
   const neighbors = neighborsOf(all);
@@ -240,11 +244,11 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
 
         {/* 일력: 오늘 → 누르면 여행 간 날이 표시된 달력 */}
         <Hit label="달력" onClick={() => setOpen("cal")} className="right-[8%] top-[8%] w-[20%]">
-          <span className="block rotate-[2deg] rounded-sm bg-white text-center shadow ring-1 ring-ink/15" aria-label={`오늘 ${today.getMonth() + 1}월 ${today.getDate()}일`}>
+          <span className="block rotate-[2deg] rounded-sm bg-[#fbf4ea] text-center shadow ring-1 ring-ink/15" aria-label={`오늘 ${today.getMonth() + 1}월 ${today.getDate()}일`}>
             <span className="absolute -top-2 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-ink" />
-            <span className="block rounded-t-sm bg-brick py-0.5 text-[10px] text-white">{today.getMonth() + 1}월</span>
-            <span className={`block font-title text-3xl leading-tight ${today.getDay() === 0 ? "text-brick" : ""}`}>{today.getDate()}</span>
-            <span className="block pb-1 text-[10px] text-ink/50">{"일월화수목금토"[today.getDay()]}요일</span>
+            <span className="block rounded-t-sm py-0.5 text-[10px] tracking-widest text-[#f6e8d8]" style={{ background: wood }}>{today.getMonth() + 1}월</span>
+            <span className={`block font-title text-3xl leading-tight ${today.getDay() === 0 ? "text-brick" : "text-ink"}`}>{today.getDate()}</span>
+            <span className="block pb-1 text-[10px] text-ink/55">{"일월화수목금토"[today.getDay()]}요일</span>
           </span>
         </Hit>
 
@@ -266,8 +270,13 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
           <span className="absolute inset-x-0 top-[46%] h-[9%] rounded-sm" style={{ background: wood, border: `3px solid ${woodDark}` }} />
           <span className="absolute right-[6%] top-[55%] h-[30%] w-[36%] rounded-b-sm" style={{ background: wood, border: `3px solid ${woodDark}`, borderTop: 0 }}><span className="absolute inset-x-[30%] top-[40%] h-1 rounded bg-m3" /></span>
           <span className="absolute bottom-0 left-[6%] top-[55%] w-2" style={{ background: woodDark }} /><span className="absolute bottom-0 right-[6%] top-[85%] w-2" style={{ background: woodDark }} />
-          <span className="absolute -top-[6%] left-[2%] w-[44%] rotate-[-3deg] bg-[#fdf1b8] px-1 py-1 text-left shadow ring-1 ring-ink/10">
-            <span className="block text-[9px] leading-tight text-m5">받을 {won(get)}</span><span className="block text-[9px] leading-tight text-brick">보낼 {won(send)}</span>
+          {/* 할 일 메모: 누구한테 받고 누구한테 보낼지 (큰 것부터 두 줄) */}
+          <span className="absolute -top-[10%] left-[2%] w-[48%] rotate-[-3deg] bg-[#fbf0d0] px-1.5 py-1 text-left shadow ring-1 ring-ink/10">
+            <i className="absolute -top-1 left-1/2 h-2 w-6 -translate-x-1/2 rotate-2 bg-m2/50" />
+            {todo.length ? todo.slice(0, 2).map((d, i) => (
+              <span key={i} className="block truncate text-[9px] leading-snug text-ink/80">□ {d.who} <b className={d.amt > 0 ? "text-m5" : "text-brick"}>{short(Math.abs(d.amt))}</b> {d.amt > 0 ? "받기" : "보내기"}</span>))
+              : <span className="block text-[9px] leading-snug text-ink/60">정산할 거 없음 ✓</span>}
+            {todo.length > 2 && <span className="block text-right text-[8px] text-ink/45">외 {todo.length - 2}건</span>}
           </span>
         </span>
         {/* 노트 = 가계부 */}
