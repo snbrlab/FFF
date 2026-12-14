@@ -86,15 +86,18 @@ export default function SettleDetail({ t, rows, members, cp, cpLabel, onClose }:
 // me: 이 기기의 내 이름 — 받는 줄에 내가 있으면 내 집 저금통의 송금 링크를 "💸 ○○에게 보내기"로 붙인다
 export async function askToSettle(title: string, transfers: Transfer[], note = "", me = ""): Promise<"sent" | "copied" | null> {
   const url = location.origin + location.pathname;
-  const pay = me && transfers.some((x) => x.to === me) ? ((await authClient().auth.getSession()).data.session?.user.user_metadata?.pay_link as string | undefined) : undefined;
+  const raw = me && transfers.some((x) => x.to === me) ? ((await authClient().auth.getSession()).data.session?.user.user_metadata?.pay_link as string | undefined)?.trim() : undefined;
+  const pay = raw && (/^https?:\/\//i.test(raw) ? raw : /^[\w-]+(\.[\w-]+)+\/\S*$/.test(raw) ? `https://${raw}` : raw); // "qr.kakaopay.com/…" 처럼 https 없이 적어도 링크로
+  // 카톡에서 링크가 눌리게: 주소는 글 안에 **자기 줄에 혼자**(앞뒤 글자·이모지 없이). 공유 창에 url 을 따로 주면 카톡이 글과 링크를
+  // 따로 처리해 링크가 빠지거나 안 눌리는 일이 있어서 글 하나로만 보낸다
   const text = [`[${title}] 정산 부탁해요 🙏`, note, ...transfers.map((x) => `· ${x.from} → ${x.to} ${won(x.amount)}`),
-    pay && `💸 ${me}에게 보내기: ${pay}`, "보내고 나서 여기서 [보냈어요] 눌러 주세요"].filter(Boolean).join("\n");
+    pay && `\n💸 ${me}에게 보내기\n${pay}`, `\n보내고 나서 여기서 [보냈어요] 눌러 주세요\n${url}`].filter(Boolean).join("\n");
   const canShare = typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches;
   try {
-    if (canShare) { await navigator.share({ title: `${title} 정산`, text, url }); return "sent"; }
-    await navigator.clipboard.writeText(`${text}\n${url}`); return "copied";
+    if (canShare) { await navigator.share({ text }); return "sent"; }
+    await navigator.clipboard.writeText(text); return "copied";
   } catch (e) {
     if ((e as Error).name === "AbortError") return null;
-    try { await navigator.clipboard.writeText(`${text}\n${url}`); return "copied"; } catch { return null; }
+    try { await navigator.clipboard.writeText(text); return "copied"; } catch { return null; }
   }
 }
