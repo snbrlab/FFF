@@ -177,7 +177,7 @@ function Stuck({ b, ops, on, onOpen, onClip }: { b: Book; ops: ClipOps; on: bool
 
 function Ledger({ books: allBooks, ops }: { books: Book[]; ops: ClipOps }) {
   const [sel, setSel] = useState<string | null>(null); // 고른 클립 (null = 전체)
-  const [i, setI] = useState(0), [dir, setDir] = useState(1);
+  const [i, setI] = useState<number | null>(null), [dir, setDir] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null), [clipId, setClipId] = useState<string | null>(null);
   const [stats, setStats] = useState(false);
   const [p, setP] = useState<Period>("month");
@@ -194,7 +194,9 @@ function Ledger({ books: allBooks, ops }: { books: Book[]; ops: ClipOps }) {
     return out;
   }, [books]);
   const months = [...new Set(pages.map((x) => x.ym))];
-  const at = Math.min(i, Math.max(0, pages.length - 1)), pg = pages[at];
+  // 처음 펼치는 쪽 = 이번 달(없으면 오늘 이전 가장 가까운 달, 전부 앞날이면 가장 가까운 앞날). 앞날 쪽은 ← 쪽에
+  const nowYm = ymd(new Date()).slice(0, 7), past = pages.findIndex((x) => x.ym <= nowYm);
+  const at = Math.min(i ?? (past < 0 ? pages.length - 1 : past), Math.max(0, pages.length - 1)), pg = pages[at];
   const turn = (j: number) => { if (j >= 0 && j < pages.length && j !== at) { setDir(j > at ? 1 : -1); setI(j); setOpenId(null); setClipId(null); } };
   const go = (d: number) => turn(at + d);
   const thisYear = String(new Date().getFullYear());
@@ -207,7 +209,7 @@ function Ledger({ books: allBooks, ops }: { books: Book[]; ops: ClipOps }) {
   const inRange = lines.filter((l) => l.date >= from && l.date <= to).sort((a, b) => b.date.localeCompare(a.date));
   const chip = (k: Period, label: string) => <button key={k} onClick={() => setP(k)} className={`compact rounded-full px-3 py-1 text-sm ring-1 ${p === k ? "bg-ink text-paper ring-ink" : "ring-ink/15"}`}>{label}</button>;
   const maxM = Math.max(1, ...L.byMonth.map((x) => x[1]));
-  const pick = (id: string | null) => { setSel(id); setI(0); };
+  const pick = (id: string | null) => { setSel(id); setI(null); };
   return (
     <div>
       {/* 클립(모임 목록)별로 보기 */}
@@ -270,9 +272,9 @@ function Ledger({ books: allBooks, ops }: { books: Book[]; ops: ClipOps }) {
           <div className="mt-3"><p className="mb-1 flex justify-between text-xs text-ink/55"><span>펼친 영수증</span><button onClick={() => setOpenId(null)} className="underline">접기</button></p>
             <ul><ReceiptCard key={b.id} b={b} ops={ops} startOpen /></ul></div>); })()}
         <div className="mt-3 flex items-center justify-between text-sm">
-          <button onClick={() => go(-1)} disabled={at === 0} className="compact rounded-full px-3 py-1.5 ring-1 ring-ink/20 disabled:opacity-30">← 최근</button>
+          <button onClick={() => go(-1)} disabled={at === 0} className="compact rounded-full px-3 py-1.5 ring-1 ring-ink/20 disabled:opacity-30">← 이후</button>
           <span className="text-xs text-ink/50">{at + 1} / {pages.length}쪽</span>
-          <button onClick={() => go(1)} disabled={at >= pages.length - 1} className="compact rounded-full px-3 py-1.5 ring-1 ring-ink/20 disabled:opacity-30">지난 쪽 →</button>
+          <button onClick={() => go(1)} disabled={at >= pages.length - 1} className="compact rounded-full px-3 py-1.5 ring-1 ring-ink/20 disabled:opacity-30">이전 →</button>
         </div>
       </> : <p className="py-10 text-center text-sm text-ink/45">{clip ? "이 클립엔 아직 붙인 영수증이 없어요" : "아직 붙인 영수증이 없어요"}</p>}
       <p className="mt-3 text-center text-[11px] text-ink/45">📎 클립에 끼우면 모임별로 모아 봐요 · 해외는 원으로 · 송금 기록은 빼고</p>
