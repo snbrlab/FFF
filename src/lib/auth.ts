@@ -40,7 +40,9 @@ export function kakaoStart(): string {
   const rest = process.env.NEXT_PUBLIC_KAKAO_REST_KEY;
   if (!rest) return "카카오 로그인 설정이 없어요 (NEXT_PUBLIC_KAKAO_REST_KEY)";
   try {
-    const st = rand();
+    // 여러 번 눌러도(아래 Gate 의 자동 재시도 포함) 같은 값 → 어느 이동이 이기든 돌아왔을 때 맞는다. 돌아오면 지운다
+    let st = ""; try { st = localStorage.getItem(NONCE) ?? ""; } catch {}
+    st ||= rand();
     try { localStorage.setItem(NONCE, st); } catch { return "이 브라우저가 저장소를 막고 있어요 (개인정보 보호 모드?)"; }
     const q = new URLSearchParams({ client_id: rest, redirect_uri: `${location.origin}/api/kakao/callback`, response_type: "code",
       scope: "openid profile_nickname profile_image", state: `${location.pathname}${location.search}|${st}` });

@@ -4,16 +4,19 @@ import type { ReactNode } from "react";
 import { won } from "@/lib/money";
 import { RoofShape } from "./House";
 import type { Look } from "@/lib/region";
+import { PaintDef, paintFill, type Paint } from "./RoofPaint";
 
 export const ANIM = `
 @keyframes wig { 0%,100% { transform: rotate(0) } 50% { transform: rotate(-12deg) } }
 @keyframes sway { 0%,100% { transform: rotate(-4deg) } 50% { transform: rotate(3deg) } }
+@keyframes float { 0% { transform: translateY(70%) rotate(-5deg); opacity: 0 } 12% { opacity: 1 } 50% { transform: translateY(-90%) rotate(5deg) } 100% { transform: translateY(-260%) rotate(-5deg); opacity: 1 } }
 @keyframes glint { 0%,70%,100% { opacity: 0 } 80% { opacity: 1 } }
 @keyframes flip { from { transform: perspective(900px) rotateY(-70deg); opacity: .4 } to { transform: none; opacity: 1 } }
 @media (prefers-reduced-motion: no-preference) {
   .a-wig { animation: wig 2.4s ease-in-out infinite; transform-origin: 0 100%; }
   .a-sway { animation: sway 3.2s ease-in-out infinite; transform-origin: 50% 0; }
   .a-glint { animation: glint 2.8s ease-in-out infinite; }
+  .a-float { animation: float 10s linear infinite; }
   .a-flip { animation: flip .35s ease-out; transform-origin: 0 50%; }
   .a-flipb { animation: flip .35s ease-out reverse; transform-origin: 0 50%; }
 }`;
@@ -29,13 +32,16 @@ export const wood = "#a87b50", woodDark = "#5a3e28";
 // 가구 이름표: 크림 종이 꼬리표 + 갈색 글씨 + 얇은 갈색 테두리 (어두운 캡슐은 벽지·책상 위에서 무거워서)
 export const TAG = "pointer-events-none z-10 whitespace-nowrap rounded-md border border-[#5a3e28]/35 bg-[#fffaf2] px-1.5 py-0.5 text-[10px] text-[#5a3e28] shadow-sm";
 
-export function Model({ t, className = "" }: { t: { look: Look; color: string }; className?: string }) {
+// 장식장 집 모형. 국내 집은 동네에서 꾸민 지붕(paint)을 그대로
+export function Model({ t, className = "" }: { t: { id?: string; look: Look; color: string; paint?: Paint }; className?: string }) {
+  const pid = `mp-${t.id}`;
   return (
     <svg viewBox="0 0 60 56" className={className} aria-hidden>
-      {t.look === "kr" ? <polygon points="30,4 57,24 3,24" style={{ fill: "var(--color-brick)" }} />
+      {t.paint && <defs><PaintDef id={pid} paint={t.paint} /></defs>}
+      {t.look === "kr" ? <polygon points="30,4 57,24 3,24" style={{ fill: t.paint ? paintFill(pid, t.paint) : "var(--color-brick)" }} />
         : <g transform="translate(2 4) scale(.56 .2)"><RoofShape look={t.look} /></g>}
       <rect x="9" y="24" width="42" height="28" rx="1.5" fill="#fff" style={{ stroke: "var(--color-ink)" }} strokeWidth="2.5" />
-      <path d="M25 52V42a5 5 0 0 1 10 0v10z" style={{ fill: t.color }} />
+      <path d="M25 52V42a5 5 0 0 1 10 0v10z" style={{ fill: t.paint?.c ?? t.color }} />
     </svg>
   );
 }

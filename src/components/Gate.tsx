@@ -7,13 +7,17 @@ import { colorOf } from "@/lib/who";
 export type Lobby = { id: string; name: string; members: string[]; seats: { slot: number; mine: boolean }[] };
 
 export default function Gate({ lobby, err }: { lobby?: Lobby | null; err?: string }) {
-  // 누르면 바로 "가는 중…", 오류면 문구, 4초 지나도 이 화면에 그대로면(카카오로 안 넘어감) 다시 누르기 안내 + 진단 한 줄
+  // 아이폰 홈 화면 앱은 첫 이동을 가끔 조용히 무시한다(연타하면 됨, 12-14 제보) → 1.5초·3초에 그대로면 앱이 다시 보낸다.
+  // 누르면 바로 "가는 중…", 오류면 문구, 5초 지나도 그대로면 다시 누르기 안내 + 진단 한 줄. 버튼은 잠그지 않는다(직접 연타도 됨)
   const [going, setGoing] = useState(false), [startErr, setStartErr] = useState(""), [stuck, setStuck] = useState(false);
   const start = () => {
     setStartErr(""); setStuck(false); setGoing(true);
     const e = kakaoStart();
     if (e) { setStartErr(e); setGoing(false); return; }
-    setTimeout(() => { if (document.visibilityState === "visible") { setStuck(true); setGoing(false); } }, 4000);
+    const still = () => document.visibilityState === "visible";
+    setTimeout(() => { if (still()) kakaoStart(); }, 1500);
+    setTimeout(() => { if (still()) kakaoStart(); }, 3000);
+    setTimeout(() => { if (still()) { setStuck(true); setGoing(false); } }, 5000);
   };
   return (
     <main className="mx-auto flex min-h-[90dvh] max-w-sm flex-col justify-center p-6 text-center">
@@ -39,7 +43,7 @@ export default function Gate({ lobby, err }: { lobby?: Lobby | null; err?: strin
         <p className="mt-3 text-xs text-ink/50">로그인하고 내 호실 문을 고르면 들어가요</p>
       </div> : <p className="mt-6 text-ink/70">친구들과 같이 짜고, 같이 쓰고, 같이 보는 여행 집</p>}
 
-      <button onClick={start} disabled={going} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#FEE500] py-3.5 text-[#191919] shadow-sm">
+      <button onClick={start} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#FEE500] py-3.5 text-[#191919] shadow-sm">
         <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden><path fill="#191919" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.9 5.3 4.7 6.7l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1 .1 1.5.1 5.5 0 10-3.6 10-8S17.5 3 12 3z" /></svg>
         {going ? "카카오로 가는 중…" : "카카오로 시작하기"}
       </button>

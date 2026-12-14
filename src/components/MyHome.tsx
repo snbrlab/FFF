@@ -14,6 +14,7 @@ import { SETTLE, duesOf, ledger, linesOf, neighborsOf, type Book } from "@/lib/m
 import type { Expense, Trip } from "@/lib/types";
 import { linesOf as rowsFor } from "./SettleDetail";
 import Gate from "./Gate";
+import { roofsOf } from "./RoofPaint";
 import { ANIM, Bar, Hit, Model, Pig, Sheet, TAG, wood, woodDark } from "./MyRoom";
 
 type Snap = { trip: Trip | null; expenses: Expense[]; seats?: { slot: number; mine: boolean }[] };
@@ -46,9 +47,6 @@ async function loadBooks(): Promise<Book[]> {
   });
 }
 
-// 창밖 아파트 3동 [x, 폭, 높이, 벽색] · 불 켜지는 창 순서(이웃 수만큼 앞에서부터)
-const APTS: [number, number, number, string][] = [[4, 28, 62, "#efe6d8"], [36, 30, 80, "#e3d6c6"], [70, 26, 54, "#efe6d8"]];
-const LIT = [10, 4, 16, 1, 22, 7, 19, 13, 25, 3, 28, 11];
 const link = (b: Book) => (b.kind === "receipt" ? `/r/${b.id}` : `/t/${b.id}`);
 const icon = (b: Book) => (b.kind === "receipt" ? "🧾" : "🏠");
 const zig = (
@@ -332,6 +330,7 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
   const [tab, setTab] = useState<"left" | "done">("left");
   const [tour, setTour] = useState(false);
   const meta = (session?.user.user_metadata ?? {}) as { home_name?: string; pay_link?: string; clips?: Clip[] };
+  const roofs = roofsOf(session); // 동네에서 꾸민 지붕 → 장식장 모형에도
   const [clips, setClips] = useState<Clip[]>([]);
   useEffect(() => { if (meta.clips) setClips(meta.clips); }, [meta.clips]);
   const [name, setName] = useState(""), [pay, setPay] = useState(""), [saved, setSaved] = useState("");
@@ -401,19 +400,16 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
         <Hit label={`창밖 이웃 ${neighbors.length}`} onClick={() => setOpen("friends")} className="left-[34%] top-[6%] h-[24%] w-[32%]">
           <span className="absolute inset-0 overflow-hidden rounded-t-[40%] border-[5px] bg-[#cfe3ea]" style={{ borderColor: woodDark }}>
             <span className="absolute inset-x-0 bottom-0 h-[22%] bg-[#b8cf9c]" />
-            {/* 창밖 = 아파트 단지(뾰족 지붕 여행 집과 헷갈리지 않게). 이웃 수만큼 창에 불이 켜짐, 하나는 반짝 */}
-            <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMax meet" className="absolute inset-x-0 bottom-0 h-[88%] w-full" aria-hidden>
-              {APTS.map(([x, w, h, c], k) => (
-                <g key={k}>
-                  <rect x={x} y={100 - h} width={w} height={h} fill={c} stroke="var(--color-ink)" strokeWidth="1.2" />
-                  <rect x={x - 1} y={100 - h - 2.5} width={w + 2} height="2.5" fill="var(--color-ink)" opacity=".75" />
-                  {Array.from({ length: Math.floor((h - 8) / 9) }, (_, r) => [0, 1, 2].map((col) => {
-                    const idx = APTS.slice(0, k).reduce((a, q) => a + Math.floor((q[2] - 8) / 9) * 3, 0) + r * 3 + col, lit = LIT.indexOf(idx);
-                    return <rect key={`${r}-${col}`} x={x + 3 + col * ((w - 6) / 3)} y={100 - h + 5 + r * 9} width={(w - 6) / 3 - 2.5} height="5"
-                      fill={lit >= 0 && lit < neighbors.length ? "#f6d36b" : "#8fa6b8"} className={lit === 0 && neighbors.length ? "a-glint" : ""} />;
-                  }))}
-                </g>))}
-            </svg>
+            {/* 창밖 = 이웃 색 풍선이 둥실 떠오름 (뾰족 지붕 여행 집과 헷갈리지 않게). 이웃 수만큼(최대 5), 모션 줄이기면 그 자리에 */}
+            <span className="absolute left-[14%] top-[14%] h-[9%] w-[26%] rounded-full bg-white/80" /><span className="absolute right-[10%] top-[30%] h-[7%] w-[20%] rounded-full bg-white/70" />
+            {neighbors.slice(0, 5).map(([n], i) => (
+              <svg key={n} viewBox="0 0 20 40" className="a-float absolute" aria-hidden
+                style={{ width: `${17 - (i % 3) * 2}%`, left: `${[10, 58, 34, 76, 22][i]}%`, bottom: `${[14, 30, 6, 20, 40][i]}%`, animationDelay: `${-i * 2.3}s`, animationDuration: `${10 + (i % 3) * 2}s` }}>
+                <path d="M10 26 Q8 32 11 36 T10 40" fill="none" stroke="var(--color-ink)" strokeWidth=".8" opacity=".6" />
+                <ellipse cx="10" cy="13" rx="8.5" ry="11" style={{ fill: colors[(i + 1) % 6] }} stroke="var(--color-ink)" strokeWidth=".9" />
+                <path d="M8.5 24.5 h3 l-1.5 2 z" style={{ fill: colors[(i + 1) % 6] }} />
+                <ellipse cx="6.5" cy="8" rx="2" ry="3.2" fill="#fff" opacity=".55" />
+              </svg>))}
           </span>
           <span className="absolute inset-y-[5px] left-1/2 w-1 -translate-x-1/2" style={{ background: woodDark }} />
         </Hit>
@@ -434,7 +430,7 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
             {[0, 1, 2].map((r) => <span key={r} className="absolute inset-x-0 h-[2.5%]" style={{ top: `${30 + r * 24}%`, background: woodDark }} />)}
             {[0, 1, 2].map((r) => <span key={r} className="absolute left-1/2 h-[10%] w-[60%] -translate-x-1/2 rounded-[50%] bg-[#f2c96b]/25" style={{ top: `${10 + r * 24}%` }} />)}
             {past.slice(0, 6).map((b, i) => (
-              <span key={b.id} className="absolute w-[40%]" style={{ left: `${8 + (i % 2) * 46}%`, top: `${13 + Math.floor(i / 2) * 24}%` }}><Model t={{ look: lookOf(b.region), color: colors[i % 6] }} className="w-full" /></span>))}
+              <span key={b.id} className="absolute w-[40%]" style={{ left: `${8 + (i % 2) * 46}%`, top: `${13 + Math.floor(i / 2) * 24}%` }}><Model t={{ id: b.id, look: lookOf(b.region), color: colors[i % 6], paint: roofs[b.id] }} className="w-full" /></span>))}
             <span className="a-glint absolute -left-[20%] top-0 h-[140%] w-[14%] rotate-[25deg] bg-white/60" />
           </span>
           <span className="absolute bottom-0 left-[10%] h-[4%] w-[8%]" style={{ background: woodDark }} /><span className="absolute bottom-0 right-[10%] h-[4%] w-[8%]" style={{ background: woodDark }} />
@@ -551,7 +547,7 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
       {pane(`장식장 · 다녀온 집 ${past.length}채`, "shelf", <>
         <p className="mb-3 text-xs text-ink/50">다녀온 여행은 동네에서 여기로 옮겨 와요. 누르면 그 집으로 들어가요</p>
         <ul className="grid grid-cols-3 gap-x-3 gap-y-4">{past.map((b, i) => (
-          <li key={b.id} className="text-center"><a href={link(b)}><Model t={{ look: lookOf(b.region), color: colors[i % 6] }} className="mx-auto w-full max-w-[5.5rem]" />
+          <li key={b.id} className="text-center"><a href={link(b)}><Model t={{ id: b.id, look: lookOf(b.region), color: colors[i % 6], paint: roofs[b.id] }} className="mx-auto w-full max-w-[5.5rem]" />
             <p className="mt-1 truncate text-sm">{b.name}</p><p className="text-[11px] text-ink/45">{b.start.slice(2).replaceAll("-", ".")}</p></a></li>))}</ul>
         {!past.length && <p className="py-6 text-center text-sm text-ink/40">아직 다녀온 집이 없어요</p>}
       </>)}

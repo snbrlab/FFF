@@ -7,6 +7,8 @@ import MiniHouse, { type Entry } from "@/components/MiniHouse";
 import { RegionPick } from "@/components/RegionPick";
 import { currencyOf, isAbroad } from "@/lib/region";
 import PasteLink from "@/components/PasteLink";
+import { RoofPicker, roofsOf, saveRoofs, type Roofs } from "@/components/RoofPaint";
+import { Sheet } from "@/components/MyRoom";
 import NewsPole from "@/components/NewsPole";
 import { ShopKiosk, type Slip } from "@/components/Shop";
 import { RECEIPTS } from "@/lib/receipts";
@@ -66,6 +68,8 @@ export default function Home() {
   const [loaded, setLoaded] = useState(false);
   const [gone, setGone] = useState(0);
   const [building, setBuilding] = useState(false); // 공사 안내판이 펼쳐져 있는지
+  const [painting, setPainting] = useState<Entry | null>(null); // 지붕 꾸미기 판
+  const [roofs, setRoofs] = useState<Roofs | null>(null); // 저장 전에도 바로 보이게 (null = 계정 정보 그대로)
   const [name, setName] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -134,6 +138,7 @@ export default function Home() {
 
   // 새 집 짓기(공사 안내판) + 받은 링크 붙여넣기: 집이 없으면 골목길 위(첫 화면), 있으면 집들 아래로
   const hasTown = town.length > 0;
+  const myRoofs = roofs ?? roofsOf(session);
   const builder = (<>
       <section aria-label="새 집 짓기">
         {!(building || !hasTown) ? (
@@ -144,7 +149,9 @@ export default function Home() {
             </button>
             <Cone />
           </div>
-        ) : (
+        ) : null}
+        {!(building || !hasTown) && <button onClick={() => setBuilding(true)} className="compact mx-auto mt-2 block text-xs text-ink/45 underline">초대 링크를 받았어요? 여기서 붙여 넣어요</button>}
+        {!(building || !hasTown) ? null : (
           <div className="overflow-hidden rounded-lg border-4 border-ink bg-white shadow-md">
             <div className="flex items-center justify-between bg-ink px-4 py-2 text-paper">
               <span className="font-title text-lg tracking-widest">공 사 개 요</span>
@@ -179,11 +186,12 @@ export default function Home() {
             </dl>
             {err && <p className="px-4 pb-2 text-sm text-m0">{err}</p>}
             <div className="p-3 pt-1"><button onClick={create} disabled={busy} className="w-full rounded-2xl bg-ink py-3.5 text-lg text-paper shadow-sm">{busy ? "짓는 중…" : "새 집 짓기"}</button></div>
+            {/* 받은 링크도 여기서: 새로 짓거나, 이미 지어진 집에 들어가거나 */}
+            <div className="border-t border-dashed border-ink/20 px-3 pb-3"><PasteLink /></div>
             <div className="h-2.5" style={hazard} aria-hidden />
           </div>
         )}
       </section>
-      <PasteLink />
   </>);
 
   return (
@@ -201,12 +209,18 @@ export default function Home() {
         </div>
         <p className="mt-2 font-title text-xl">우리 동네</p>
         {/* 내 집 문패(→ /me) + 로그아웃. 문패 이름 = 열쇠걸이 기본 이름, 없으면 카카오 닉네임 */}
-        <p className="mt-2 flex items-center justify-center gap-2 text-xs text-ink/45">
-          {/* 내 집 가구 이름표와 같은 크림 종이 꼬리표 (구멍 + 끈) */}
-          <a href="/me" className="compact relative inline-flex items-center gap-1.5 rounded-md border border-[#5a3e28]/35 bg-[#fffaf2] py-1 pl-5 pr-2.5 text-sm text-[#5a3e28] shadow-sm transition hover:-translate-y-0.5">
-            <span aria-hidden className="absolute left-2 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full border border-[#5a3e28]/50 bg-[#f3e6d6]" />
-            {(session.user.user_metadata?.home_name as string | undefined) || nicknameOf(session) || "내"}네<span aria-hidden className="text-xs opacity-60">→</span></a>
-          <button onClick={() => signOut()} className="compact underline">로그아웃</button></p>
+        {/* 내 집 입구: 아치 문(내 이름 문패) + "○○네 집" + 안에 뭐가 있는지 → 눌러 보고 싶게. 로그아웃은 작게 따로 */}
+        <a href="/me" className="group mx-auto mt-3 flex w-fit items-center gap-3 rounded-2xl bg-white py-2 pl-2 pr-4 text-left shadow-md ring-1 ring-ink/10 transition hover:-translate-y-0.5">
+          <svg viewBox="0 0 40 48" className="h-12 w-10 shrink-0 transition group-hover:rotate-[-2deg]" aria-hidden>
+            <path d="M4 46V20a16 16 0 0 1 32 0v26z" fill="#a87b50" stroke="#5a3e28" strokeWidth="2.5" />
+            <path d="M9 46V22a11 11 0 0 1 22 0v24" fill="none" stroke="#5a3e28" strokeWidth="1.2" opacity=".5" />
+            <rect x="12" y="14" width="16" height="7" rx="1.5" fill="#fffaf2" stroke="#5a3e28" strokeWidth="1" />
+            <circle cx="28" cy="32" r="2.2" fill="#e8c15a" stroke="#5a3e28" strokeWidth="1" />
+          </svg>
+          <span><span className="block font-title text-lg leading-tight">{(session.user.user_metadata?.home_name as string | undefined) || nicknameOf(session) || "내"}네 집 <span aria-hidden className="text-sm text-ink/40 transition group-hover:translate-x-0.5">→</span></span>
+            <span className="block text-xs text-ink/50">가계부 · 영수증 · 달력 · 장식장</span></span>
+        </a>
+        <button onClick={() => signOut()} className="compact mt-2 text-xs text-ink/40 underline">로그아웃</button>
       </header>
 
       {!hasTown && builder}
@@ -222,11 +236,15 @@ export default function Home() {
       {town.length > 0 && <>
         <p className="mb-2 text-xs text-ink/45">내가 가 본 집 · ✕는 동네 목록에서만 빼요 (집은 그대로){archived > 0 && <> · 다녀온 집 {archived}채는 <a href="/me" className="underline">내 집 장식장</a>에</>}</p>
         <ul className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-x-4 gap-y-6 md:grid-cols-3">
-          {town.map((t) => <MiniHouse key={t.id} t={t} onRemove={() => remove(t)} />)}
+          {town.map((t) => <MiniHouse key={t.id} t={t} onRemove={() => remove(t)} paint={myRoofs[t.id]} onPaint={() => setPainting(t)} />)}
         </ul>
         <div className="mt-2 h-1.5 rounded-sm bg-m2/50" aria-hidden />
         <div className="mt-8">{builder}</div>
       </>}
+      {painting && <Sheet title={`${painting.name} 지붕 꾸미기`} onClose={() => setPainting(null)}>
+        <RoofPicker paint={myRoofs[painting.id] ?? { c: "#C05F58", p: "dots" }}
+          onChange={(pt) => { const next = { ...myRoofs, [painting.id]: pt }; setRoofs(next); saveRoofs(next); }} />
+      </Sheet>}
       <Credits />
     </main>
   );
