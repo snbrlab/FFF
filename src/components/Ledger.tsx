@@ -96,7 +96,7 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
                   <button onClick={() => sent(t)} className="shrink-0 rounded-full bg-ink px-3 py-1 text-xs text-paper">보냈어요</button>
                 </li>))}
             </ul>
-            <button onClick={async () => { const r = await askToSettle(trip.name, transfers, cps.length ? `${cpLabel} 뒤에 새로 쓴 것만이에요` : ""); if (r) { setAsked(r === "sent" ? "보냈어요" : "복사했어요 · 카톡에 붙여 넣어 주세요"); setTimeout(() => setAsked(""), 2500); } }}
+            <button onClick={async () => { const r = await askToSettle(trip.name, transfers, cps.length ? `${cpLabel} 뒤에 새로 쓴 것만이에요` : "", nick); if (r) { setAsked(r === "sent" ? "보냈어요" : "복사했어요 · 카톡에 붙여 넣어 주세요"); setTimeout(() => setAsked(""), 2500); } }}
               className="w-full rounded-xl bg-blush py-2 text-sm">📨 정산 요청 보내기{asked && ` · ${asked}`}</button>
           </> : <p className={paid.length ? "text-m2" : "text-ink/40"}>{paid.length ? "정산 끝! 서로 주고받을 돈이 없어요 🎉" : "정산할 내역이 없어요"}</p>}
           {paid.length > 0 && <details className="pt-1 text-xs text-ink/55">

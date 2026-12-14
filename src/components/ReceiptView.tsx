@@ -183,7 +183,7 @@ export default function ReceiptView({ id }: { id: string }) {
         </div>)}
       <Receipt id={id} name={trip.name} date={trip.start_date} members={members} items={items} sent={sent} log={log}
         onDetail={setDetail}
-        onAsk={async (left) => { const r = await askToSettle(trip.name, left); if (r === "copied") setErr("정산 요청을 복사했어요 · 카톡에 붙여 넣어 주세요"); }}
+        onAsk={async (left) => { const r = await askToSettle(trip.name, left, "", me); if (r === "copied") setErr("정산 요청을 복사했어요 · 카톡에 붙여 넣어 주세요"); }}
         onAdd={() => act((who) => { setErr(""); setHits(null); setF(blank(who)); })}
         onEdit={(e) => act(() => { setErr(""); setHits(null); const x = exps.find((y) => y.id === e.id)!;
           setF({ id: x.id, time: x.time?.slice(0, 5) ?? "", title: x.title, kakao_id: x.kakao_id ?? null, amount: x.amount.toLocaleString("ko-KR"), paid_by: x.paid_by, split: x.category === TREAT ? members : x.split_among, treat: x.category === TREAT }); })}

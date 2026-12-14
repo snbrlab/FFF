@@ -117,6 +117,12 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 ### 지도·장소 검색
 카카오 JS SDK의 `services.Places`를 브라우저에서 직접 호출 → **REST 키/서버 라우트 불필요**. 번호 핀(`CustomOverlay`) + 경로선(`Polyline`). 길찾기는 `map.kakao.com/link/to/이름,위도,경도` 링크(폰에서 카카오맵 앱이 열림). SDK 키는 도메인 등록 필요. **카카오맵 링크로 넣기**(`/api/kakao/place`): 키워드 검색에 안 나오는 가게는 카카오맵 공유 링크(`kko.to`·`place.map.kakao.com/<번호>`·`map.kakao.com/?itemId=`·장소 번호, 공유 문구째도 됨)를 검색 칸에 붙인다 → 서버가 장소 번호를 뽑아 1순위 panel3 JSON(카카오맵 웹이 쓰는 비공식 주소: 이름·주소·좌표), 2순위 장소 페이지 og 태그 + 지도 미리보기 이미지의 `m=경도,위도`(lunchlog 방식)로 이름·주소·좌표를 받는다. 바깥 요청은 kko.to·place-api·place.map.kakao.com 의 **숫자 장소 번호**뿐(입력 주소를 그대로 fetch 하지 않음). 없는 장소 번호는 카카오가 400/404 를 준다(막힌 게 아님). `searchKakao()` 한 곳에서 처리해서 1F·4F `Finder`·영수증 항목이 같이 쓴다.
 
+### 내 집 = `/me` (`MyHome.tsx`, `docs/ME_PLAN.md`) — DB 변경 없음
+- 동네 **로고 집을 누르면** 온다. 여행 집(3층 단면·벽돌 지붕)과 다르게 **방 하나 실내 + 가구 = 기능**(그림 부품 `MyRoom.tsx`): 장식장(다녀온 집 = 끝난 날 < 오늘 → **동네에선 빠짐**) · 창밖 이웃(같은 집·영수증 이름) · 일력(오늘, 누르면 **여행 간 날 달력**) · 책상 **노트 = 가계부** · **계산기 = 영수증 목록**(정산 남은/끝, 펼치면 내 기준 세부내역 — `SettleDetail.linesOf` 재사용) · 돼지 저금통 · 1층 현관: 집 밖 마당의 우편함(지금은 **청구서** = 내가 보낼 돈, 정산에서 저절로 · 편지는 다음) · 현관문(동네로) · 열쇠걸이(내 기본 이름·로그아웃). 누를 수 있는 가구만 살짝 움직임 + 첫 방문 손글씨 안내(`cc:me:tour`).
+- 데이터: `my_trips()`(입주한 집) + 이 기기의 구멍가게 영수증(`cc:receipts` 중 이름을 고른 것 `cc:nick:<id>`) → 집마다 `trip_snapshot`(내 이름 = 내 호실) → `src/lib/me.ts`: **내 몫** = 정산과 같은 계산(금액 ÷ 나눈 사람 내림, 끝수는 낸 사람, 송금 기록 제외, 남이 쏜 건 0) · 날짜 = 시작일 + (일차−1) · 친구별 = 같이 나눈 지출의 내 몫 합(겹침) · 해외는 원(고정 환율 먼저). 테스트 `src/lib/me.test.ts`.
+- 가계부 기간: 기본 **이번 달**, 지난달·최근 3개월·올해·직접(날짜 둘).
+- 내 정보는 Supabase Auth `user_metadata`(`home_name`: 집 짓기·계산대의 "첫 번째 = 나" 미리 채움 / `pay_link`: 📨 정산 요청 글에 내가 받을 줄이 있으면 "💸 ○○에게 보내기").
+
 ### 영수증 = 동네 구멍가게 (`0016_receipts.sql`, `docs/RECEIPT_PLAN.md`)
 - **국내 가벼운 하루 모임**(회식·생일) 정산. 해외는 영수증 대신 집. 동네 **로고 집 왼쪽의 작은 구멍가게**(오른쪽 전봇대와 짝, 새 집 짓기보다 작게) → 누르면 **구멍가게 안 `/shop`**(집처럼 페이지 전환: 큰 가게 앞면) → [영수증 끊기] = 계산대(이름·날짜·같이한 사람, "최근에 같이한 사람" 칩) → `/r/<id>`.
 - **DB 는 집과 같은 표**: `trips.kind = 'receipt'`(하루, `create_receipt`) → 지출·정산(`settle.ts`)·송금 기록(`category '정산'`)·이력·원상복구·헤더 RLS·`trip_snapshot` 그대로. 항목 칸만 더함: `expenses.time`(선택)·`expenses.kakao_id`(📍 카카오 가게, places 표는 안 거침 — 항목의 "무엇/어디" 칸 글자로 바로 찾기, `Plan.tsx` `searchKakao` 공용).
@@ -148,20 +154,21 @@ src/app/page.tsx            첫 화면 = 우리 동네 (새 집 짓기 공사 �
 src/app/t/[id]/page.tsx     여행방 (→ components/TripView)
 src/app/r/[id]/page.tsx     영수증 (→ components/ReceiptView)
 src/app/shop/page.tsx       구멍가게 안 (영수증 끊기·꽂이)
+src/app/me/page.tsx         내 집 (→ components/MyHome)
 src/app/demo/page.tsx       데모. Supabase/카카오 없이 메모리 상태 (House·Doors·LogRow·MemoBoard 는 실제 앱과 공유)
 src/app/lab/overseas/page.tsx  해외 집 디자인 견본(가짜 데이터, 0015 없이) · /lab/receipt 영수증 견본: 지붕 6종·작은 집·나라 고르기·구글 지도·외화 가계부. 구글 키 리퍼러 제한상 로컬은 3000 포트
                             ※ /lab/… 시험 페이지는 첫 화면 "받은 링크 붙여넣기" 칸에 `/lab/login` 처럼 붙여도 간다(홈 화면 앱엔 주소창이 없어서)
 src/app/globals.css         디자인 토큰(@theme) + 모바일 공통 규칙
 src/app/fonts/              이서윤체·Cloudsofa 공식 원본 ttf (변환 금지)
 src/app/icon.png · apple-icon.png · manifest.ts, public/icon-*.png   앱 아이콘(메인 로고와 같은 집)·홈 화면 추가 정보. `python3 scripts/make-icons.py` 로 다시 만든다(Pillow, Cloudsofa 폰트 필요)
-src/components/             Gate(현관 로그인 화면), SettleDetail(정산 세부내용 판·정산 요청 글), Shop(로고 옆 작은 가게 ShopKiosk · /shop 가게 앞면·계산대·꽂이 다발), ReceiptView·Receipt(영수증 한 장), MiniHouse(동네의 작은 집), GoogleMap(해외 지도·검색), RegionPick(여행지 고르기·바꾸기), NewsPole(로고 옆 전봇대·동네 소식 판), PasteLink(받은 링크 붙여넣기), AddMembers(집 관리: 입주민 추가), House(지붕·층·안내도·호실 문·현관문 셸), Invite(편지 초대장 버튼), TripDates(여행 기간 변경), TripView, Plan(1F), Ledger(2F), Residents(3F), Lounge(4F 메모), Wishes(4F 가고 싶은 곳 ★), KakaoMap
+src/components/             MyHome·MyRoom(내 집 방·가구), Gate(현관 로그인 화면), SettleDetail(정산 세부내용 판·정산 요청 글), Shop(로고 옆 작은 가게 ShopKiosk · /shop 가게 앞면·계산대·꽂이 다발), ReceiptView·Receipt(영수증 한 장), MiniHouse(동네의 작은 집), GoogleMap(해외 지도·검색), RegionPick(여행지 고르기·바꾸기), NewsPole(로고 옆 전봇대·동네 소식 판), PasteLink(받은 링크 붙여넣기), AddMembers(집 관리: 입주민 추가), House(지붕·층·안내도·호실 문·현관문 셸), Invite(편지 초대장 버튼), TripDates(여행 기간 변경), TripView, Plan(1F), Ledger(2F), Residents(3F), Lounge(4F 메모), Wishes(4F 가고 싶은 곳 ★), KakaoMap
 src/content/news.ts         동네 소식(릴리스 노트) 데이터 — 9. 작업 원칙 참고
 src/lib/photo.ts            사진 줄이기·올리기·주소
 src/lib/region.ts · money.ts 나라 표(모양·통화·지도 가운데) · 외화 자릿수·표시·원 환산·최신 환율 훅
 src/app/api/rates/route.ts  최신 환율(1단위당 원, 12시간 캐시)
 src/app/api/kakao/place/route.ts  카카오맵 링크 → 장소(이름·주소·좌표), 하루 캐시
 scripts/photo-cleanup.mjs   사진 용량 점검·정리(운영자, 기본 미리보기 · --go 로 삭제)
-src/lib/                    auth(카카오 로그인·세션), supabase(세션 클라이언트·헤더+토큰 클라이언트), settle(+test), who(멤버 색·호실), types
+src/lib/                    me(+test: 내 집 가계부·정산·이웃 계산), auth(카카오 로그인·세션), supabase(세션 클라이언트·헤더+토큰 클라이언트), settle(+test), who(멤버 색·호실), types
 supabase/migrations/        0001_init.sql, 0002_memos.sql, 0003_wishlist.sql(places.day ≥ 0), 0004_trip_delete.sql(방 삭제 시 연쇄 삭제는 이력 안 남김), 0005_presence.sql(visits: 지금 보는 입주민), 0006_memo_replies.sql(memos.parent_id: 메모 아래 인덱스 스티커), 0007_places_created_by.sql(places.created_by: 별표한 사람 → ★ 색), 0008_history_noise.sql, 0009_snapshot.sql(trip_snapshot: 집 데이터 한 번에), 0012_memo_photos.sql(사랑방 사진·버킷·상한·정리 함수), 0013_memo_bundles.sql(집게 묶음, trip_snapshot 에 묶음), 0015_overseas.sql(지역·통화·고정 환율·google_id, create_trip 인자 6개), 0016_receipts.sql(trips.kind·영수증 끊기·항목 시간/카카오 id), 0017_receipt_delete.sql(영수증만 찢기), 0018_login.sql(호실 seats·입주 함수·작성자 트리거·authenticated 권한)
 supabase/tests/rls.sql      로컬 Postgres 검증(이력·복원·다른 방 차단). snapshot·photos·bundles·receipts·overseas·login.sql 도 같은 방식
 fonts-src/                  폰트 원본 (git 제외, 라이선스)

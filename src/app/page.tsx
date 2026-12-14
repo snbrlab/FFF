@@ -77,6 +77,9 @@ export default function Home() {
   const [slips, setSlips] = useState<Slip[]>([]); // 구멍가게 꽂이 (이 기기에 기억된 영수증)
   const [mine, setMine] = useState<Entry[]>([]); // 내가 입주한 집 (서버, 0018) — 폰을 바꿔도 따라온다
   const { session, ready, err: loginErr } = useSession();
+  // 내 기본 이름(내 집 열쇠걸이)으로 "첫 번째 = 나" 칸 미리 채우기
+  const homeName = (session?.user.user_metadata?.home_name as string | undefined) ?? "";
+  useEffect(() => { if (homeName) setNames((n) => (n.length ? n : [homeName])); }, [homeName]);
   useEffect(() => {
     if (!session) return;
     anonClient().rpc("my_trips").then(({ data }) => { if (Array.isArray(data)) setMine((data as (Entry & { kind?: string })[]).filter((t) => t.kind !== "receipt")); });
@@ -120,7 +123,10 @@ export default function Home() {
   if (!ready) return null;
   if (!session) return <Gate err={loginErr} />; // 3F 는 카카오로 로그인해서 쓴다
   // 동네 집 = 내가 입주한 집(서버) + 이 기기에만 기억된 옛 집 (같은 집은 한 번만)
-  const town = [...mine, ...recent.filter((t) => !mine.some((m) => m.id === t.id))];
+  // 다녀온 집(끝난 날 < 오늘)은 동네에서 빼서 내 집 장식장으로 (docs/ME_PLAN.md)
+  const now = new Date(), todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const town = [...mine, ...recent.filter((t) => !mine.some((m) => m.id === t.id))].filter((t) => !t.end_date || t.end_date >= todayYmd);
+  const archived = [...mine, ...recent].filter((t, i, a) => t.end_date && t.end_date < todayYmd && a.findIndex((x) => x.id === t.id) === i).length;
   const remove = (t: Entry) => {
     save(recent.filter((x) => x.id !== t.id)); setMine(mine.filter((x) => x.id !== t.id));
     if (mine.some((x) => x.id === t.id)) anonClient().rpc("hide_trip", { p_trip: t.id }); // 서버 목록에서도 숨김 (입주는 그대로)
@@ -133,7 +139,8 @@ export default function Home() {
         <h1 className="sr-only">3F</h1>
         {/* 로고 집 오른쪽에 같은 땅을 딛고 선 전봇대(동네 소식). 아주 좁은 폰(<360px)에서는 로고를 줄여 화면 밖으로 안 나가게 */}
         <div className="relative mx-auto w-32 min-[360px]:w-40">
-          <Logo />
+          {/* 로고 집 = 내 집 (/me) */}
+          <a href="/me" aria-label="내 집으로" title="내 집" className="block transition hover:-translate-y-0.5"><Logo /></a>
           <div className="absolute bottom-0.5 left-full ml-1"><NewsPole /></div>
           {/* 왼쪽: 구멍가게 (하루 모임 영수증, 집과 따로) */}
           <div className="absolute bottom-0.5 right-full mr-1"><ShopKiosk left={slips.filter((s) => s.left).length} /></div>
@@ -202,7 +209,7 @@ export default function Home() {
       {gone > 0 && <p className="mb-3 text-center text-xs text-ink/50">없어진 집 {gone}곳은 동네에서 철거됐어요</p>}
       {loaded && town.length === 0 && <p className="py-6 text-center text-sm text-ink/45">아직 동네에 집이 없어요. 위 안내판에 적어서 첫 집을 지어 보세요.<br />초대받았다면 받은 링크를 열면 그 집이 동네에 생겨요.</p>}
       {town.length > 0 && <>
-        <p className="mb-2 text-xs text-ink/45">내가 가 본 집 · ✕는 동네 목록에서만 빼요 (집은 그대로)</p>
+        <p className="mb-2 text-xs text-ink/45">내가 가 본 집 · ✕는 동네 목록에서만 빼요 (집은 그대로){archived > 0 && <> · 다녀온 집 {archived}채는 <a href="/me" className="underline">내 집 장식장</a>에</>}</p>
         <ul className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-x-4 gap-y-6 md:grid-cols-3">
           {town.map((t) => <MiniHouse key={t.id} t={t} onRemove={() => remove(t)} />)}
         </ul>

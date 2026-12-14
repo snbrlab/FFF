@@ -5,12 +5,13 @@
 import { useEffect } from "react";
 import { Who } from "@/lib/who";
 import { won } from "@/lib/money";
+import { authClient } from "@/lib/supabase";
 import type { Transfer } from "@/lib/settle";
 
 export type Row = { id: string; title: string; amount: number; paid_by: string; split_among: string[]; isSettle: boolean; at: string }; // amount = 원
 
-type Line = { id: string; label: string; detail: string; v: number };
-function linesOf(p: string, rows: Row[]): Line[] {
+export type Line = { id: string; label: string; detail: string; v: number };
+export function linesOf(p: string, rows: Row[]): Line[] {
   const out: Line[] = [];
   for (const e of rows) {
     if (e.isSettle) {
@@ -82,9 +83,12 @@ export default function SettleDetail({ t, rows, members, cp, cpLabel, onClose }:
 }
 
 // 정산 요청 글: 남은 송금 + 링크. 폰은 공유 창, PC 는 복사. 결과("sent" | "copied" | null)
-export async function askToSettle(title: string, transfers: Transfer[], note = ""): Promise<"sent" | "copied" | null> {
+// me: 이 기기의 내 이름 — 받는 줄에 내가 있으면 내 집 저금통의 송금 링크를 "💸 ○○에게 보내기"로 붙인다
+export async function askToSettle(title: string, transfers: Transfer[], note = "", me = ""): Promise<"sent" | "copied" | null> {
   const url = location.origin + location.pathname;
-  const text = [`[${title}] 정산 부탁해요 🙏`, note, ...transfers.map((x) => `· ${x.from} → ${x.to} ${won(x.amount)}`), "보내고 나서 여기서 [보냈어요] 눌러 주세요"].filter(Boolean).join("\n");
+  const pay = me && transfers.some((x) => x.to === me) ? ((await authClient().auth.getSession()).data.session?.user.user_metadata?.pay_link as string | undefined) : undefined;
+  const text = [`[${title}] 정산 부탁해요 🙏`, note, ...transfers.map((x) => `· ${x.from} → ${x.to} ${won(x.amount)}`),
+    pay && `💸 ${me}에게 보내기: ${pay}`, "보내고 나서 여기서 [보냈어요] 눌러 주세요"].filter(Boolean).join("\n");
   const canShare = typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches;
   try {
     if (canShare) { await navigator.share({ title: `${title} 정산`, text, url }); return "sent"; }

@@ -1,0 +1,386 @@
+"use client";
+// 내 집(/me): 동네 로고 집을 누르면 오는 "내 방". 여행 집(3층 단면)과 다르게 방 하나 실내 + 가구 = 기능 (docs/ME_PLAN.md).
+//   장식장 = 다녀온 집 · 창밖 = 이웃 · 일력 = 오늘(누르면 여행 간 날이 표시된 달력) · 책상: 노트 = 가계부(기간별 내 몫), 계산기 = 영수증 목록(정산 남은·끝난) · 저금통 = 송금 링크
+//   현관: 우편함 = 청구서(내가 보낼 돈, 정산에서 저절로 — 편지는 다음 단계) · 현관문 = 동네로 · 열쇠걸이 = 내 정보(기본 이름·로그아웃)
+// 데이터: 내가 입주한 집(my_trips) + 이 기기의 구멍가게 영수증(cc:receipts, 그 영수증에서 고른 이름) → 집마다 trip_snapshot → src/lib/me.ts 로 계산. DB 변경 없음.
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { anonClient, authClient, tripClient } from "@/lib/supabase";
+import { nicknameOf, signOut, useSession } from "@/lib/auth";
+import { krwOf, won, type Live } from "@/lib/money";
+import { lookOf } from "@/lib/region";
+import { RECEIPTS } from "@/lib/receipts";
+import { SETTLE, duesOf, ledger, linesOf, neighborsOf, type Book } from "@/lib/me";
+import type { Expense, Trip } from "@/lib/types";
+import { linesOf as rowsFor } from "./SettleDetail";
+import Gate from "./Gate";
+import { ANIM, Bar, Hit, Model, Pig, Sheet, wood, woodDark } from "./MyRoom";
+
+type Snap = { trip: Trip | null; expenses: Expense[]; seats?: { slot: number; mine: boolean }[] };
+type Open = null | "shelf" | "book" | "list" | "pay" | "friends" | "mail" | "keys" | "cal";
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; // 한국 시간 그대로 (toISOString 금지)
+const TOUR = "cc:me:tour";
+const colors = ["var(--color-m0)", "var(--color-m1)", "var(--color-m2)", "var(--color-m3)", "var(--color-m4)", "var(--color-m5)"];
+
+// 불러오기: 내 집들 + 이 기기 영수증 → Book (금액은 원)
+async function loadBooks(): Promise<Book[]> {
+  const { data } = await anonClient().rpc("my_trips");
+  const houses = ((data ?? []) as { id: string; kind?: string }[]).filter((t) => t.kind !== "receipt").map((t) => ({ id: t.id, nick: "" }));
+  let receipts: { id: string; nick: string }[] = [];
+  try {
+    receipts = (JSON.parse(localStorage.getItem(RECEIPTS) ?? "[]") as { id: string }[])
+      .map((r) => ({ id: r.id, nick: localStorage.getItem(`cc:nick:${r.id}`) ?? "" })).filter((r) => r.nick);
+  } catch {}
+  const snaps = await Promise.all([...houses, ...receipts].map(async ({ id, nick }) => {
+    const { data: s } = await tripClient(id).rpc("trip_snapshot");
+    return { s: s as Snap | null, nick };
+  }));
+  const live: Live = snaps.some(({ s }) => s?.trip?.region && s.trip.region !== "kr")
+    ? await fetch("/api/rates").then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
+  return snaps.flatMap(({ s, nick }) => {
+    const t = s?.trip; if (!t) return [];
+    const slot = s!.seats?.find((x) => x.mine)?.slot, me = t.kind === "receipt" ? nick : slot != null ? t.members[slot] : "";
+    if (!me) return [];
+    return [{ id: t.id, kind: t.kind === "receipt" ? "receipt" : "house", name: t.name, start: t.start_date, end: t.end_date, region: t.region, members: t.members, me,
+      exps: s!.expenses.map((e) => ({ id: e.id, title: e.title, krw: krwOf(e, t, live), paid_by: e.paid_by, split_among: e.split_among, day: e.day, category: e.category, updated_at: e.updated_at })) } as Book];
+  });
+}
+
+const link = (b: Book) => (b.kind === "receipt" ? `/r/${b.id}` : `/t/${b.id}`);
+const icon = (b: Book) => (b.kind === "receipt" ? "🧾" : "🏠");
+const zig = (
+  <svg viewBox="0 0 100 6" preserveAspectRatio="none" className="block h-1.5 w-full" aria-hidden>
+    <polygon points={`0,0 ${Array.from({ length: 41 }, (_, i) => `${i * 2.5},${i % 2 ? 6 : 0}`).join(" ")} 100,0`} fill="#fff" />
+  </svg>);
+
+// 영수증 한 장 (영수증 목록 · 우편함 청구서): 머리 = 집·날짜·내 상태, 펼치면 내 기준 세부내역(낸 돈 − 내 몫 ± 송금)
+function ReceiptCard({ b, bill = false }: { b: Book; bill?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const dues = duesOf(b), net = dues.reduce((a, d) => a + d.amt, 0);
+  const rows = rowsFor(b.me, b.exps.map((e) => ({ id: e.id, title: e.title, amount: e.krw, paid_by: e.paid_by, split_among: e.split_among, isSettle: e.category === SETTLE, at: e.updated_at })));
+  return (
+    <li className="relative">
+      <button onClick={() => setOpen(!open)} className={`block w-full bg-white px-3 pb-2 pt-2.5 text-left text-sm shadow-sm tabular-nums ${bill ? "ring-2 ring-brick/60" : "ring-1 ring-ink/10"}`}>
+        {bill && <span className="absolute -right-1 -top-2 rotate-6 rounded border-2 border-brick bg-white px-1 text-[10px] text-brick">청구서</span>}
+        <span className="flex items-center gap-2">
+          <span>{icon(b)}</span>
+          <span className="min-w-0 flex-1"><b className="block truncate">{b.name}</b><span className="text-xs text-ink/50">{b.start.slice(2).replaceAll("-", ".")} · 나는 {b.me}</span></span>
+          <span className={net > 0 ? "text-m5" : net < 0 ? "text-brick" : "text-ink/45"}>{net > 0 ? `받을 ${won(net)}` : net < 0 ? `보낼 ${won(-net)}` : "정산 끝 ✓"}</span>
+          <span className="text-xs text-ink/35">{open ? "▴" : "▾"}</span>
+        </span>
+        {dues.length > 0 && <span className="mt-1 block text-xs text-ink/55">{dues.map((d) => d.amt > 0 ? `${d.who} → 나 ${won(d.amt)}` : `나 → ${d.who} ${won(-d.amt)}`).join(" · ")}</span>}
+        {open && <span className="mt-2 block border-t border-dashed border-ink/20 pt-2 text-xs">
+          {rows.length ? rows.map((r) => <span key={r.id} className="flex justify-between gap-2 py-0.5"><span className="min-w-0 truncate text-ink/70">{r.label} <span className="text-ink/40">{r.detail}</span></span>
+            <span className={`shrink-0 ${r.v < 0 ? "text-brick" : "text-m5"}`}>{r.v > 0 ? "+" : "−"}{won(Math.abs(r.v))}</span></span>) : <span className="block text-ink/40">나와 얽힌 지출이 없어요</span>}
+          <span className="mt-1 flex justify-between border-t border-ink/15 pt-1"><span>합계</span><b>{net ? `${net > 0 ? "받을 돈" : "보낼 돈"} ${won(Math.abs(net))}` : "주고받을 돈 없음 ✓"}</b></span>
+          <a href={link(b)} className="mt-1.5 block text-center text-ink/50 underline" onClick={(e) => e.stopPropagation()}>{b.kind === "receipt" ? "그 영수증으로 가기" : "그 집 가계부로 가기"}</a>
+        </span>}
+      </button>
+      {zig}
+    </li>
+  );
+}
+
+// 가계부 기간: 기본 이번 달, 고르기(지난달 · 최근 3개월 · 올해 · 직접)
+type Period = "month" | "last" | "3m" | "year" | "custom";
+function range(p: Period, custom: [string, string]): [string, string] {
+  const t = new Date(), y = t.getFullYear(), m = t.getMonth();
+  if (p === "month") return [ymd(new Date(y, m, 1)), ymd(new Date(y, m + 1, 0))];
+  if (p === "last") return [ymd(new Date(y, m - 1, 1)), ymd(new Date(y, m, 0))];
+  if (p === "3m") return [ymd(new Date(y, m - 2, 1)), ymd(new Date(y, m + 1, 0))];
+  if (p === "year") return [`${y}-01-01`, `${y}-12-31`];
+  return custom[0] <= custom[1] ? custom : [custom[1], custom[0]];
+}
+
+function Ledger({ books }: { books: Book[] }) {
+  const [p, setP] = useState<Period>("month");
+  const t = new Date();
+  const [custom, setCustom] = useState<[string, string]>([ymd(new Date(t.getFullYear(), t.getMonth() - 5, 1)), ymd(t)]);
+  const [from, to] = range(p, custom);
+  const lines = useMemo(() => books.flatMap(linesOf), [books]);
+  const L = useMemo(() => ledger(lines, from, to), [lines, from, to]);
+  const inRange = lines.filter((l) => l.date >= from && l.date <= to).sort((a, b) => b.date.localeCompare(a.date));
+  const chip = (k: Period, label: string) => <button key={k} onClick={() => setP(k)} className={`compact rounded-full px-3 py-1 text-sm ring-1 ${p === k ? "bg-ink text-paper ring-ink" : "ring-ink/15"}`}>{label}</button>;
+  const maxM = Math.max(1, ...L.byMonth.map((x) => x[1]));
+  return (
+    <div>
+      <div className="flex flex-wrap gap-1.5">{chip("month", "이번 달")}{chip("last", "지난달")}{chip("3m", "최근 3개월")}{chip("year", "올해")}{chip("custom", "직접")}</div>
+      {p === "custom" && <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-sm">
+        <input type="date" aria-label="시작" value={custom[0]} onChange={(e) => setCustom([e.target.value, custom[1]])} /><span>~</span>
+        <input type="date" aria-label="끝" value={custom[1]} onChange={(e) => setCustom([custom[0], e.target.value])} /></div>}
+      <p className="mt-4 text-xs text-ink/50">{from.replaceAll("-", ".")} ~ {to.replaceAll("-", ".")} · 내 몫</p>
+      <p className="text-3xl tabular-nums">{won(L.total)} <span className="text-sm text-ink/50">· 집·영수증 {L.count}곳</span></p>
+
+      {L.byMonth.length > 1 && <div className="mt-3 flex h-28 items-end gap-1.5">{L.byMonth.map(([k, v]) => (
+        <div key={k} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+          <span className="w-full rounded-t bg-m2" style={{ height: `${(v / maxM) * 88}px` }} title={won(v)} />
+          <span className="text-[10px] text-ink/55">{+k.slice(5)}월</span></div>))}</div>}
+
+      {L.byFriend.length > 0 && <>
+        <h3 className="mb-2 mt-6 font-title text-lg">친구랑 쓴 돈 <span className="text-sm text-ink/45">· 같이 있을 때 내 몫</span></h3>
+        <ul className="space-y-2">{L.byFriend.map(([n, v, k], i) => <Bar key={n} label={n} v={v} max={L.byFriend[0][1]} color={colors[i % 6]} note={`${k}곳`} />)}</ul>
+        <p className="mt-1 text-[11px] text-ink/45">셋이 같이 쓴 건 두 친구 모두에게 들어가요 (합이 총액보다 클 수 있어요)</p></>}
+
+      {L.byCat.length > 0 && <>
+        <h3 className="mb-2 mt-6 font-title text-lg">어디에 썼나</h3>
+        <ul className="space-y-2">{L.byCat.map(([c, v]) => <Bar key={c} label={c} v={v} max={L.byCat[0][1]} />)}</ul></>}
+
+      <details className="mt-6">
+        <summary className="cursor-pointer text-sm text-ink/60">항목 {inRange.length}개 보기</summary>
+        <ul className="mt-2 divide-y divide-ink/10 rounded-xl bg-white px-3 text-sm ring-1 ring-ink/10">{inRange.map((l) => (
+          <li key={l.book.id + l.id}><a href={link(l.book)} className="flex items-center gap-2 py-2">
+            <span className="w-11 shrink-0 text-xs text-ink/45">{+l.date.slice(5, 7)}.{+l.date.slice(8)}</span>
+            <span className="min-w-0 flex-1 truncate">{l.title}<span className="block truncate text-xs text-ink/45">{icon(l.book)} {l.book.name}{l.with.length ? ` · ${l.with.join("·")}` : ""}</span></span>
+            <span className="shrink-0 tabular-nums">{won(l.mine)}</span></a></li>))}
+          {!inRange.length && <li className="py-3 text-center text-ink/40">이 기간엔 쓴 돈이 없어요</li>}</ul>
+      </details>
+      <p className="mt-4 text-center text-[11px] text-ink/45">여행 집 🏠 + 이 폰의 구멍가게 영수증 🧾 · 해외는 원으로 · 송금 기록은 빼고</p>
+    </div>
+  );
+}
+
+// 달력: 여행 간 날(집 = 시작~끝, 영수증 = 그날)을 색 띠로. 달 넘기기, 아래에 그 달의 집·영수증
+function Calendar({ books }: { books: Book[] }) {
+  const t = new Date(), [ym, setYm] = useState<[number, number]>([t.getFullYear(), t.getMonth()]);
+  const [y, m] = ym, first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate(), lead = first.getDay();
+  const mFrom = ymd(first), mTo = ymd(new Date(y, m, days)), td = ymd(t);
+  const inMonth = books.filter((b) => b.start <= mTo && b.end >= mFrom).sort((a, b) => a.start.localeCompare(b.start));
+  const colorOf = (b: Book) => colors[books.indexOf(b) % 6];
+  const go = (d: number) => setYm(([yy, mm]) => (mm + d < 0 ? [yy - 1, 11] : mm + d > 11 ? [yy + 1, 0] : [yy, mm + d]));
+  return (
+    <div>
+      <div className="mb-3 flex items-center justify-between">
+        <button onClick={() => go(-1)} aria-label="지난달" className="rounded-full px-3 py-1 ring-1 ring-ink/20">‹</button>
+        <span className="font-title text-xl">{y}. {m + 1}월</span>
+        <button onClick={() => go(1)} aria-label="다음 달" className="rounded-full px-3 py-1 ring-1 ring-ink/20">›</button>
+      </div>
+      <div className="grid grid-cols-7 overflow-hidden rounded-xl bg-white text-center ring-1 ring-ink/10">
+        {"일월화수목금토".split("").map((d, i) => <span key={d} className={`py-1 text-xs ${i === 0 ? "text-brick" : "text-ink/50"}`}>{d}</span>)}
+        {Array.from({ length: lead }, (_, i) => <span key={`e${i}`} className="border-t border-ink/5" />)}
+        {Array.from({ length: days }, (_, i) => {
+          const d = ymd(new Date(y, m, i + 1)), on = inMonth.filter((b) => b.start <= d && b.end >= d), dow = (lead + i) % 7;
+          return (
+            <span key={d} className="relative min-h-14 border-t border-ink/5 px-0.5 pt-1">
+              <span className={`mx-auto flex h-6 w-6 items-center justify-center rounded-full text-xs ${d === td ? "bg-ink text-paper" : dow === 0 ? "text-brick" : ""}`}>{i + 1}</span>
+              {on.slice(0, 2).map((b) => <span key={b.id} className={`mt-0.5 block h-2 ${b.start === d ? "rounded-l-full" : ""} ${b.end === d ? "rounded-r-full" : ""}`} style={{ background: colorOf(b) }} title={b.name} />)}
+              {on.length > 2 && <span className="block text-[9px] text-ink/50">+{on.length - 2}</span>}
+            </span>);
+        })}
+      </div>
+      <ul className="mt-4 space-y-2">{inMonth.map((b) => (
+        <li key={b.id}><a href={link(b)} className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-ink/10">
+          <i className="h-3 w-3 shrink-0 rounded-full" style={{ background: colorOf(b) }} />
+          <span className="min-w-0 flex-1 truncate">{icon(b)} {b.name}</span>
+          <span className="shrink-0 text-xs text-ink/50">{+b.start.slice(5, 7)}.{+b.start.slice(8)}{b.end !== b.start && ` ~ ${+b.end.slice(5, 7)}.${+b.end.slice(8)}`}</span></a></li>))}
+        {!inMonth.length && <li className="py-4 text-center text-sm text-ink/40">이 달엔 다녀온 곳이 없어요</li>}</ul>
+    </div>
+  );
+}
+
+export default function MyHome() {
+  const { session, ready, err } = useSession();
+  const [books, setBooks] = useState<Book[] | null>(null);
+  const [open, setOpen] = useState<Open>(null);
+  const [tab, setTab] = useState<"left" | "done">("left");
+  const [tour, setTour] = useState(false);
+  const meta = (session?.user.user_metadata ?? {}) as { home_name?: string; pay_link?: string };
+  const [name, setName] = useState(""), [pay, setPay] = useState(""), [saved, setSaved] = useState("");
+  useEffect(() => { setName(meta.home_name ?? ""); setPay(meta.pay_link ?? ""); }, [meta.home_name, meta.pay_link]);
+  useEffect(() => { if (session) loadBooks().then(setBooks); }, [session]);
+  useEffect(() => { try { if (!localStorage.getItem(TOUR)) setTour(true); } catch {} }, []);
+  if (!ready) return null;
+  if (!session) return <Gate err={err} />;
+
+  const all = books ?? [];
+  const today = new Date(), td = ymd(today);
+  const past = all.filter((b) => b.kind === "house" && b.end < td).sort((a, b) => b.start.localeCompare(a.start)); // 장식장: 다녀온 집
+  const dues = all.flatMap(duesOf);
+  const get = dues.filter((d) => d.amt > 0).reduce((a, d) => a + d.amt, 0), send = dues.filter((d) => d.amt < 0).reduce((a, d) => a - d.amt, 0);
+  const leftBooks = all.filter((b) => duesOf(b).length), doneBooks = all.filter((b) => !duesOf(b).length && linesOf(b).length);
+  const billBooks = all.filter((b) => duesOf(b).some((d) => d.amt < 0));
+  const neighbors = neighborsOf(all);
+  const close = () => setOpen(null);
+  const endTour = () => { setTour(false); try { localStorage.setItem(TOUR, "1"); } catch {} };
+  const save = async (data: Record<string, string>) => {
+    const { error } = await authClient().auth.updateUser({ data });
+    setSaved(error ? error.message : "저장했어요"); setTimeout(() => setSaved(""), 2000);
+  };
+  const badge = (n: number) => n > 0 && <span className="absolute -right-1.5 -top-1.5 z-10 min-w-5 rounded-full bg-brick px-1.5 text-center text-[10px] leading-5 text-white shadow">{n}</span>;
+  const title = (meta.home_name || nicknameOf(session) || "우리") + "네";
+  const pane = (t: string, k: Open, body: ReactNode) => open === k && <Sheet title={t} onClose={close}>{body}</Sheet>;
+
+  return (
+    <main className="mx-auto min-h-dvh max-w-md bg-[#f6ece2] px-3 pb-24 pt-[calc(env(safe-area-inset-top)+12px)]">
+      <style>{ANIM}</style>
+      <nav className="mb-3 flex items-center justify-between">
+        <a href="/" className="compact rounded-full bg-ink/10 px-3 py-1.5 text-sm">← 동네로</a>
+        <span className="rotate-[-2deg] rounded-md border-2 px-4 py-1 font-title text-xl text-[#f6e8d8] shadow" style={{ background: wood, borderColor: woodDark }}>{title}</span>
+        <span className="w-16" />
+      </nav>
+
+      {/* 방 */}
+      <section className="relative aspect-[4/5] w-full overflow-hidden rounded-t-[28px] border-[10px] border-b-0" style={{ borderColor: woodDark }} aria-label="내 방">
+        <div className="absolute inset-0" style={{ background: "repeating-linear-gradient(90deg, #efe2cf 0 18px, #e9d9c2 18px 20px)" }} aria-hidden />
+        <div className="absolute inset-x-0 bottom-0 h-[22%]" style={{ background: `repeating-linear-gradient(90deg, #c89a6c 0 44px, ${wood} 44px 46px)`, borderTop: `6px solid ${woodDark}` }} aria-hidden />
+        <div className="absolute bottom-[5%] left-[30%] h-[9%] w-[42%] rounded-[50%] bg-m2/40" aria-hidden />
+
+        <Hit label={`창밖 이웃 ${neighbors.length}`} onClick={() => setOpen("friends")} className="left-[34%] top-[6%] h-[24%] w-[32%]">
+          <span className="absolute inset-0 overflow-hidden rounded-t-[40%] border-[5px] bg-[#cfe3ea]" style={{ borderColor: woodDark }}>
+            <span className="absolute inset-x-0 bottom-0 h-[22%] bg-[#b8cf9c]" />
+            {neighbors.slice(0, 4).map(([n], i) => (
+              <svg key={n} viewBox="0 0 20 18" className="absolute" style={{ width: `${30 - i * 5}%`, left: `${[6, 60, 34, 82][i]}%`, bottom: `${12 + i * 4}%` }} aria-hidden>
+                <polygon points="10,1 19,8 1,8" style={{ fill: colors[(i + 1) % 6] }} /><rect x="3" y="8" width="14" height="9" fill="#fff" stroke="var(--color-ink)" strokeWidth="1" />
+                <rect x="8.5" y="11.5" width="3" height="3" fill="#f2c96b" className={i === 0 ? "a-glint" : ""} /></svg>))}
+          </span>
+          <span className="absolute inset-y-[5px] left-1/2 w-1 -translate-x-1/2" style={{ background: woodDark }} />
+        </Hit>
+
+        {/* 일력: 오늘 → 누르면 여행 간 날이 표시된 달력 */}
+        <Hit label="달력" onClick={() => setOpen("cal")} className="right-[8%] top-[8%] w-[20%]">
+          <span className="block rotate-[2deg] rounded-sm bg-white text-center shadow ring-1 ring-ink/15" aria-label={`오늘 ${today.getMonth() + 1}월 ${today.getDate()}일`}>
+            <span className="absolute -top-2 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-ink" />
+            <span className="block rounded-t-sm bg-brick py-0.5 text-[10px] text-white">{today.getMonth() + 1}월</span>
+            <span className={`block font-title text-3xl leading-tight ${today.getDay() === 0 ? "text-brick" : ""}`}>{today.getDate()}</span>
+            <span className="block pb-1 text-[10px] text-ink/50">{"일월화수목금토"[today.getDay()]}요일</span>
+          </span>
+        </Hit>
+
+        <Hit label={`장식장 · 다녀온 집 ${past.length}`} onClick={() => setOpen("shelf")} className="bottom-[20%] left-[4%] h-[60%] w-[29%]">
+          <span className="absolute inset-x-0 bottom-[3%] top-0 rounded-t-[999px] border-[5px]" style={{ background: wood, borderColor: woodDark }} />
+          <span className="absolute inset-x-[10%] bottom-[7%] top-[9%] overflow-hidden rounded-t-[999px] bg-[#fbf4ea]" style={{ boxShadow: "inset 0 0 0 2px #fff" }}>
+            {[0, 1, 2].map((r) => <span key={r} className="absolute inset-x-0 h-[2.5%]" style={{ top: `${30 + r * 24}%`, background: woodDark }} />)}
+            {[0, 1, 2].map((r) => <span key={r} className="absolute left-1/2 h-[10%] w-[60%] -translate-x-1/2 rounded-[50%] bg-[#f2c96b]/25" style={{ top: `${10 + r * 24}%` }} />)}
+            {past.slice(0, 6).map((b, i) => (
+              <span key={b.id} className="absolute w-[40%]" style={{ left: `${8 + (i % 2) * 46}%`, top: `${13 + Math.floor(i / 2) * 24}%` }}><Model t={{ look: lookOf(b.region), color: colors[i % 6] }} className="w-full" /></span>))}
+            <span className="a-glint absolute -left-[20%] top-0 h-[140%] w-[14%] rotate-[25deg] bg-white/60" />
+          </span>
+          <span className="absolute bottom-0 left-[10%] h-[4%] w-[8%]" style={{ background: woodDark }} /><span className="absolute bottom-0 right-[10%] h-[4%] w-[8%]" style={{ background: woodDark }} />
+          {past.length > 6 && <span className="absolute bottom-[9%] right-[12%] rounded-full bg-brick px-1.5 text-[10px] text-white">+{past.length - 6}</span>}
+        </Hit>
+
+        {/* 책상 (그림) */}
+        <span className="absolute bottom-[20%] right-[4%] h-[34%] w-[56%]" aria-hidden>
+          <span className="absolute inset-x-0 top-[46%] h-[9%] rounded-sm" style={{ background: wood, border: `3px solid ${woodDark}` }} />
+          <span className="absolute right-[6%] top-[55%] h-[30%] w-[36%] rounded-b-sm" style={{ background: wood, border: `3px solid ${woodDark}`, borderTop: 0 }}><span className="absolute inset-x-[30%] top-[40%] h-1 rounded bg-m3" /></span>
+          <span className="absolute bottom-0 left-[6%] top-[55%] w-2" style={{ background: woodDark }} /><span className="absolute bottom-0 right-[6%] top-[85%] w-2" style={{ background: woodDark }} />
+          <span className="absolute -top-[6%] left-[2%] w-[44%] rotate-[-3deg] bg-[#fdf1b8] px-1 py-1 text-left shadow ring-1 ring-ink/10">
+            <span className="block text-[9px] leading-tight text-m5">받을 {won(get)}</span><span className="block text-[9px] leading-tight text-brick">보낼 {won(send)}</span>
+          </span>
+        </span>
+        {/* 노트 = 가계부 */}
+        <Hit label="가계부 노트" onClick={() => setOpen("book")} className="bottom-[38.5%] right-[38%] h-[8%] w-[20%]">
+          <span className="absolute inset-0 skew-x-[-8deg] rounded-sm border-2 border-ink bg-white" style={{ backgroundImage: "repeating-linear-gradient(transparent 0 5px, rgba(62,59,47,.12) 5px 6px)" }}><span className="absolute inset-y-0 left-1/2 w-px bg-ink/40" /></span>
+        </Hit>
+        {/* 계산기 + 영수증 꽂이 = 영수증 목록(정산) */}
+        <Hit label="계산기 · 영수증" onClick={() => setOpen("list")} className="bottom-[38.5%] right-[18%] h-[13%] w-[16%]" badge={badge(leftBooks.length)}>
+          <span className="absolute bottom-0 left-0 h-[62%] w-[50%] rounded-sm border-2 border-ink bg-m1/80">
+            <span className="absolute inset-x-[15%] top-[12%] h-[22%] bg-[#d8e6c4]" />
+            <span className="absolute inset-x-[15%] bottom-[12%] top-[42%]" style={{ backgroundImage: "radial-gradient(circle, #fff 1.2px, transparent 1.5px)", backgroundSize: "33% 33%" }} /></span>
+          <span className="absolute bottom-0 right-[18%] h-full w-[4%] bg-ink/70" />
+          <span className="a-sway absolute right-[2%] top-[18%] h-[45%] w-[38%] bg-white shadow-sm ring-1 ring-ink/15" />
+          <span className="absolute bottom-0 right-[6%] h-[5%] w-[30%] rounded bg-ink" />
+        </Hit>
+        <Hit label="저금통" onClick={() => setOpen("pay")} className="bottom-[39.5%] right-[4%] w-[12%]">
+          <Pig className="w-full" /><span className="a-glint absolute -top-1 left-[45%] h-2 w-2 rotate-45 bg-[#fff6c4]" />
+        </Hit>
+        {tour && <button onClick={endTour} aria-label="안내 닫기" className="absolute inset-0 z-30 bg-ink/50 text-left text-lg text-[#fdf1b8]">
+          <span className="absolute right-[6%] top-[30%] rotate-2 text-right">노트는 가계부, 계산기는<br />영수증·정산 ↓</span>
+          <span className="absolute bottom-[3%] left-[5%] -rotate-2">↑ 다녀온 집은 장식장에 모여요</span>
+        </button>}
+      </section>
+
+      {/* 1층 현관: 왼쪽 집 밖 마당(우편함) | 외벽선 | 실내 현관(현관문·열쇠걸이·여행 가방) */}
+      <section className="relative h-48 overflow-hidden rounded-b-[28px] border-[10px] border-t-[6px]" style={{ borderColor: woodDark }} aria-label="현관">
+        <div className="absolute inset-y-0 left-0 w-[35%] bg-[#d6e7ee]" aria-hidden />
+        <div className="absolute bottom-0 left-0 h-9 w-[35%] bg-[#b8cf9c]" aria-hidden />
+        {[0, 1, 2].map((i) => <span key={i} className="absolute h-2 w-6 rounded-full bg-[#cfc6b4]" style={{ left: `${8 + i * 9}%`, bottom: `${10 + (i % 2) * 6}px` }} aria-hidden />)}
+        <span className="absolute bottom-8 left-[24%] w-[8%]" aria-hidden><span className="block h-5 rounded-t-full bg-m5" /><span className="mx-auto block h-3 w-[70%] rounded-b bg-brick" /></span>
+        <div className="absolute inset-y-0 left-[35%] w-2" style={{ background: woodDark }} aria-hidden />
+        <div className="absolute inset-y-0 left-[calc(35%+8px)] right-0" style={{ background: "repeating-linear-gradient(90deg, #efe2cf 0 18px, #e9d9c2 18px 20px)" }} aria-hidden />
+        <div className="absolute bottom-0 left-[calc(35%+8px)] right-0 h-9" style={{ background: `repeating-linear-gradient(90deg, #c89a6c 0 44px, ${wood} 44px 46px)`, borderTop: `4px solid ${woodDark}` }} aria-hidden />
+        <Hit label="우편함" onClick={() => setOpen("mail")} className="bottom-9 left-[6%] w-[13%]" badge={badge(billBooks.length)}>
+          <svg viewBox="0 0 40 80" className="w-full" aria-hidden>
+            <rect x="17" y="30" width="6" height="50" fill={woodDark} />
+            <path d="M4 34V16a16 16 0 0 1 32 0v18z" fill="var(--color-brick)" stroke="var(--color-ink)" strokeWidth="2.5" />
+            <rect x="9" y="20" width="22" height="3" rx="1.5" fill="var(--color-ink)" opacity=".55" />
+            <g className={billBooks.length ? "a-wig" : ""} style={{ transformBox: "fill-box" }}><rect x="35" y={billBooks.length ? 2 : 16} width="2.5" height="16" fill="var(--color-ink)" />
+              <rect x="37.5" y={billBooks.length ? 2 : 16} width="2.5" height="8" fill={billBooks.length ? "var(--color-m3)" : "#bbb"} /></g>
+          </svg>
+        </Hit>
+        <a href="/" aria-label="현관문 · 동네로 나가기" className="group absolute bottom-9 left-[50%] h-[68%] w-[22%]">
+          <span className="absolute inset-0 rounded-t-[999px] border-[6px] bg-m5" style={{ borderColor: wood }} />
+          <span className="absolute inset-x-[16%] top-[7%] h-[22%] rounded-t-[999px] border-[3px] bg-[#cfe3ea]" style={{ borderColor: woodDark }} />
+          <span className="absolute inset-x-[18%] top-[38%] h-[22%] rounded-sm border-2 border-ink/25" /><span className="absolute inset-x-[18%] top-[66%] h-[22%] rounded-sm border-2 border-ink/25" />
+          <span className="absolute right-[12%] top-[58%] h-3 w-3 rounded-full bg-m3 ring-2 ring-ink/40" />
+          <span className="pointer-events-none absolute left-1/2 top-full z-10 mt-1 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] text-[#f6e8d8]" style={{ background: woodDark }}>동네로 나가기</span>
+        </a>
+        <Hit label="내 열쇠" onClick={() => setOpen("keys")} className="right-[8%] top-[6%] w-[14%]">
+          <span className="block h-2.5 rounded-sm" style={{ background: wood, border: `2px solid ${woodDark}` }} />
+          <span className="flex justify-around">{["var(--color-m3)", "var(--color-m1)"].map((c, i) => (
+            <svg key={i} viewBox="0 0 14 26" className={`w-[38%] ${i === 0 ? "a-sway" : ""}`} aria-hidden><line x1="7" y1="0" x2="7" y2="5" stroke="var(--color-ink)" strokeWidth="1.5" />
+              <circle cx="7" cy="10" r="4.5" fill="none" stroke={c} strokeWidth="2.6" /><rect x="5.7" y="14" width="2.6" height="11" fill={c} /><rect x="8" y="20" width="3.5" height="2" fill={c} /></svg>))}</span>
+        </Hit>
+        <span className="absolute bottom-9 right-[9%] h-[26%] w-[9%]" aria-hidden>
+          <span className="absolute left-1/2 top-0 h-[16%] w-[46%] -translate-x-1/2 rounded-t-md border-[3px] border-b-0 border-ink" />
+          <span className="absolute inset-x-0 bottom-0 top-[14%] rounded-md border-[3px] border-ink bg-m3" />
+        </span>
+        {tour && <button onClick={endTour} aria-label="안내 닫기" className="absolute inset-0 z-30 bg-ink/50 text-left text-lg text-[#fdf1b8]">
+          <span className="absolute left-[22%] top-[22%] -rotate-2">← 보낼 돈 청구서는 우편함으로</span>
+          <span className="absolute bottom-3 right-[8%] rounded-full bg-[#fdf1b8] px-3 py-1 text-sm text-ink">알겠어요</span>
+        </button>}
+      </section>
+      <p className="mt-2 text-center text-xs text-ink/45">{books === null ? "집들을 불러오는 중…" : `● 카카오 · ${nicknameOf(session) || "로그인됨"}`}</p>
+
+      {pane("가계부", "book", <Ledger books={all} />)}
+      {pane("달력", "cal", <Calendar books={all} />)}
+      {pane("영수증 목록", "list", <>
+        <div className="grid grid-cols-2 gap-2 text-center">
+          <div className="rounded-xl bg-white p-3 ring-1 ring-ink/10"><p className="text-xs text-ink/50">받을 돈</p><p className="text-2xl text-m5">{won(get)}</p></div>
+          <div className="rounded-xl bg-white p-3 ring-1 ring-ink/10"><p className="text-xs text-ink/50">보낼 돈</p><p className="text-2xl text-brick">{won(send)}</p></div>
+        </div>
+        <div className="mt-4 grid grid-cols-2 rounded-full bg-white p-1 ring-1 ring-ink/15">
+          {([["left", `정산 남은 ${leftBooks.length}`], ["done", `정산 끝 ${doneBooks.length}`]] as const).map(([k, l]) =>
+            <button key={k} onClick={() => setTab(k)} className={`compact rounded-full py-1.5 text-sm ${tab === k ? "bg-ink text-paper" : "text-ink/60"}`}>{l}</button>)}
+        </div>
+        <ul className="mt-4 space-y-3">{(tab === "left" ? leftBooks : doneBooks).map((b) => <ReceiptCard key={b.id} b={b} />)}</ul>
+        {!(tab === "left" ? leftBooks : doneBooks).length && <p className="py-6 text-center text-sm text-ink/40">{tab === "left" ? "정산 남은 영수증이 없어요 🎉" : "아직 정산 끝난 영수증이 없어요"}</p>}
+        <p className="mt-4 text-center text-[11px] text-ink/45">눌러서 세부내역 · 🏠 여행 집 + 이 폰의 구멍가게 영수증 🧾</p>
+      </>)}
+      {pane("우편함", "mail", <>
+        <p className="mb-2 text-sm text-ink/60">청구서 · 내가 보낼 돈 (정산에서 저절로)</p>
+        <ul className="space-y-3">{billBooks.map((b) => <ReceiptCard key={b.id} b={b} bill />)}</ul>
+        {!billBooks.length && <p className="py-4 text-center text-sm text-ink/40">보낼 돈이 없어요 ✓</p>}
+        <p className="mt-6 rounded-xl bg-white p-3 text-center text-sm text-ink/50 ring-1 ring-ink/10">✉️ 이웃끼리 편지는 곧 열려요</p>
+      </>)}
+      {pane(`장식장 · 다녀온 집 ${past.length}채`, "shelf", <>
+        <p className="mb-3 text-xs text-ink/50">다녀온 여행은 동네에서 여기로 옮겨 와요. 누르면 그 집으로 들어가요</p>
+        <ul className="grid grid-cols-3 gap-x-3 gap-y-4">{past.map((b, i) => (
+          <li key={b.id} className="text-center"><a href={link(b)}><Model t={{ look: lookOf(b.region), color: colors[i % 6] }} className="mx-auto w-full max-w-[5.5rem]" />
+            <p className="mt-1 truncate text-sm">{b.name}</p><p className="text-[11px] text-ink/45">{b.start.slice(2).replaceAll("-", ".")}</p></a></li>))}</ul>
+        {!past.length && <p className="py-6 text-center text-sm text-ink/40">아직 다녀온 집이 없어요</p>}
+      </>)}
+      {pane(`창밖 이웃 ${neighbors.length}명`, "friends", <>
+        <p className="mb-3 text-xs text-ink/50">같은 집·영수증에 있던 사람들이 저절로 이웃이 돼요. 자주 본 순 (이름 기준)</p>
+        <ul className="space-y-2">{neighbors.map(([n, k], i) => (
+          <li key={n} className="flex items-center gap-3 rounded-xl bg-white px-3 py-2 ring-1 ring-ink/10">
+            <svg viewBox="0 0 20 18" className="w-9 shrink-0" aria-hidden><polygon points="10,1 19,8 1,8" style={{ fill: colors[(i + 1) % 6] }} /><rect x="3" y="8" width="14" height="9" fill="#fff" stroke="var(--color-ink)" strokeWidth="1" /></svg>
+            <span className="min-w-0 flex-1">{n}<span className="block text-xs text-ink/50">같이 간 곳 {k}곳</span></span>
+          </li>))}</ul>
+        {!neighbors.length && <p className="py-6 text-center text-sm text-ink/40">아직 이웃이 없어요</p>}
+      </>)}
+      {pane("돼지 저금통 · 송금 정보", "pay", <>
+        <Pig className="mx-auto mb-3 w-24" />
+        <p className="mb-3 text-xs text-ink/50">적어 두면 📨 정산 요청 글에 "나에게 보내기"가 붙어요 (내가 받을 돈이 있을 때만)</p>
+        <label className="block text-sm">카카오페이 송금 링크<input className="mt-1 w-full" placeholder="https://qr.kakaopay.com/…" value={pay} onChange={(e) => setPay(e.target.value)} /></label>
+        <p className="mt-1 text-[11px] text-ink/45">카카오페이 앱 → 송금 → 송금코드(QR) → 링크 복사</p>
+        <button onClick={() => save({ pay_link: pay.trim() })} className="mt-3 w-full rounded-xl bg-ink py-3 text-paper">저장 {saved && `· ${saved}`}</button>
+      </>)}
+      {pane("열쇠걸이 · 내 정보", "keys", <>
+        <label className="block text-sm">내 기본 이름<input className="mt-1.5 w-full" placeholder={nicknameOf(session)} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <p className="mt-1 text-xs text-ink/50">새 집·영수증을 만들 때 "첫 번째 = 나" 칸에 자동으로 들어가요</p>
+        <button onClick={() => save({ home_name: name.trim() })} className="mt-3 w-full rounded-xl bg-ink py-3 text-paper">저장 {saved && `· ${saved}`}</button>
+        <p className="mt-6 text-sm text-ink/60">● 카카오 · {nicknameOf(session) || "로그인됨"}</p>
+        <button onClick={async () => { await signOut(); location.href = "/"; }} className="mt-2 w-full rounded-xl py-3 ring-1 ring-ink/20">로그아웃</button>
+      </>)}
+    </main>
+  );
+}
