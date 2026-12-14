@@ -9,10 +9,13 @@ export const ANIM = `
 @keyframes wig { 0%,100% { transform: rotate(0) } 50% { transform: rotate(-12deg) } }
 @keyframes sway { 0%,100% { transform: rotate(-4deg) } 50% { transform: rotate(3deg) } }
 @keyframes glint { 0%,70%,100% { opacity: 0 } 80% { opacity: 1 } }
+@keyframes flip { from { transform: perspective(900px) rotateY(-70deg); opacity: .4 } to { transform: none; opacity: 1 } }
 @media (prefers-reduced-motion: no-preference) {
   .a-wig { animation: wig 2.4s ease-in-out infinite; transform-origin: 0 100%; }
   .a-sway { animation: sway 3.2s ease-in-out infinite; transform-origin: 50% 0; }
   .a-glint { animation: glint 2.8s ease-in-out infinite; }
+  .a-flip { animation: flip .35s ease-out; transform-origin: 0 50%; }
+  .a-flipb { animation: flip .35s ease-out reverse; transform-origin: 0 50%; }
 }`;
 // 막대 한 줄 (가계부 판)
 export const Bar = ({ label, v, max, color = "var(--color-m2)", note }: { label: ReactNode; v: number; max: number; color?: string; note?: string }) => (

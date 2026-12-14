@@ -3,7 +3,7 @@
 //   장식장 = 다녀온 집 · 창밖 = 이웃 · 일력 = 오늘(누르면 여행 간 날이 표시된 달력) · 책상: 노트 = 가계부(기간별 내 몫), 계산기 = 영수증 목록(정산 남은·끝난) · 저금통 = 송금 링크
 //   현관: 우편함 = 청구서(내가 보낼 돈, 정산에서 저절로 — 편지는 다음 단계) · 현관문 = 로그아웃(동네로는 위 버튼) · 열쇠걸이 = 내 정보(기본 이름)
 // 데이터: 내가 입주한 집(my_trips) + 이 기기의 구멍가게 영수증(cc:receipts, 그 영수증에서 고른 이름) → 집마다 trip_snapshot → src/lib/me.ts 로 계산. DB 변경 없음.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { anonClient, authClient, tripClient } from "@/lib/supabase";
 import { nicknameOf, signOut, useSession } from "@/lib/auth";
@@ -67,42 +67,49 @@ function ClipPicker({ ops, cur, bookId }: { ops: ClipOps; cur: Clip | undefined;
   const [draft, setDraft] = useState<string | null>(null);
   const commit = () => { const n = draft?.trim(); setDraft(null); if (n) ops.addTo(bookId, n); }; // Enter·blur 둘 다 와도 draft 를 먼저 비워서 한 번만
   return (
-    <span className="mt-2 flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+    <span className="mt-2 flex flex-wrap items-center gap-1.5">
       <span className="text-ink/50">📎 클립</span>
-      {ops.clips.map((c) => <span key={c.id} role="button" tabIndex={0} onClick={() => ops.put(bookId, cur?.id === c.id ? null : c.id)}
-        className={`compact cursor-pointer rounded-full px-2.5 py-1 ring-1 ${cur?.id === c.id ? "bg-ink text-paper ring-ink" : "ring-ink/15"}`}>{c.name}</span>)}
+      {ops.clips.map((c) => <button key={c.id} aria-pressed={cur?.id === c.id} onClick={() => ops.put(bookId, cur?.id === c.id ? null : c.id)}
+        className={`compact rounded-full px-2.5 py-1 ring-1 ${cur?.id === c.id ? "bg-ink text-paper ring-ink" : "ring-ink/15"}`}>{c.name}</button>)}
       {draft === null
-        ? <span role="button" tabIndex={0} onClick={() => setDraft("")} className="compact cursor-pointer rounded-full px-2.5 py-1 text-ink/55 ring-1 ring-ink/25">＋ 새 클립</span>
+        ? <button onClick={() => setDraft("")} className="compact rounded-full px-2.5 py-1 text-ink/55 ring-1 ring-ink/25">＋ 새 클립</button>
         : <input autoFocus className="w-28 py-0.5 text-sm" placeholder="모임 이름" value={draft} onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) commit(); }} onBlur={commit} />}
     </span>);
 }
 
 // 영수증 한 장 (영수증 목록 · 우편함 청구서): 머리 = 집·날짜·내 상태, 펼치면 내 기준 세부내역(낸 돈 − 내 몫 ± 송금)
-function ReceiptCard({ b, bill = false, ops, startOpen = false }: { b: Book; bill?: boolean; ops?: ClipOps; startOpen?: boolean }) {
+function ReceiptCard({ b, bill = false, ops }: { b: Book; bill?: boolean; ops?: ClipOps }) {
   const cur = ops?.clips.find((c) => c.ids.includes(b.id));
-  const [open, setOpen] = useState(startOpen);
+  const [open, setOpen] = useState(false), [clipping, setClipping] = useState(false);
   const dues = duesOf(b), net = dues.reduce((a, d) => a + d.amt, 0);
   const rows = rowsFor(b.me, b.exps.map((e) => ({ id: e.id, title: e.title, amount: e.krw, paid_by: e.paid_by, split_among: e.split_among, isSettle: e.category === SETTLE, at: e.updated_at })));
   return (
     <li className="relative">
-      <button onClick={() => setOpen(!open)} className={`block w-full bg-white px-3 pb-2 pt-2.5 text-left text-sm shadow-sm tabular-nums ${bill ? "ring-2 ring-brick/60" : "ring-1 ring-ink/10"}`}>
+      {/* 머리(펼치기)·📎·클립 칸은 서로 다른 버튼 — 버튼 안에 입력칸을 두면 Enter 가 카드까지 펼친다 */}
+      <div className={`bg-white px-3 pb-2 pt-2.5 text-sm shadow-sm tabular-nums ${bill ? "ring-2 ring-brick/60" : "ring-1 ring-ink/10"}`}>
         {bill && <span className="absolute -right-1 -top-2 rotate-6 rounded border-2 border-brick bg-white px-1 text-[10px] text-brick">청구서</span>}
-        <span className="flex items-center gap-2">
-          <span>{icon(b)}</span>
-          <span className="min-w-0 flex-1"><b className="block truncate">{b.name}</b><span className="text-xs text-ink/50">{b.start.slice(2).replaceAll("-", ".")} · 나는 {b.me}{cur && <> · 📎 {cur.name}</>}</span></span>
-          <span className={net > 0 ? "text-m5" : net < 0 ? "text-brick" : "text-ink/45"}>{net > 0 ? `받을 ${won(net)}` : net < 0 ? `보낼 ${won(-net)}` : "정산 끝 ✓"}</span>
-          <span className="text-xs text-ink/35">{open ? "▴" : "▾"}</span>
-        </span>
-        {dues.length > 0 && <span className="mt-1 block text-xs text-ink/55">{dues.map((d) => d.amt > 0 ? `${d.who} → 나 ${won(d.amt)}` : `나 → ${d.who} ${won(-d.amt)}`).join(" · ")}</span>}
-        {open && <span className="mt-2 block border-t border-dashed border-ink/20 pt-2 text-xs">
+        <div className="flex items-start gap-1">
+          <button onClick={() => setOpen(!open)} aria-expanded={open} className="block min-w-0 flex-1 text-left">
+            <span className="flex items-center gap-2">
+              <span>{icon(b)}</span>
+              <span className="min-w-0 flex-1"><b className="block truncate">{b.name}</b><span className="text-xs text-ink/50">{b.start.slice(2).replaceAll("-", ".")} · 나는 {b.me}{cur && <> · 📎 {cur.name}</>}</span></span>
+              <span className={net > 0 ? "text-m5" : net < 0 ? "text-brick" : "text-ink/45"}>{net > 0 ? `받을 ${won(net)}` : net < 0 ? `보낼 ${won(-net)}` : "정산 끝 ✓"}</span>
+              <span className="text-xs text-ink/35">{open ? "▴" : "▾"}</span>
+            </span>
+            {dues.length > 0 && <span className="mt-1 block text-xs text-ink/55">{dues.map((d) => d.amt > 0 ? `${d.who} → 나 ${won(d.amt)}` : `나 → ${d.who} ${won(-d.amt)}`).join(" · ")}</span>}
+          </button>
+          {ops && <button onClick={() => setClipping(!clipping)} aria-label="클립에 끼우기" aria-pressed={clipping}
+            className={`compact -mr-1 rounded-full px-1.5 py-1 ${clipping || cur ? "" : "opacity-40"}`}>📎</button>}
+        </div>
+        {ops && (clipping || open) && <ClipPicker ops={ops} cur={cur} bookId={b.id} />}
+        {open && <div className="mt-2 border-t border-dashed border-ink/20 pt-2 text-xs">
           {rows.length ? rows.map((r) => <span key={r.id} className="flex justify-between gap-2 py-0.5"><span className="min-w-0 truncate text-ink/70">{r.label} <span className="text-ink/40">{r.detail}</span></span>
             <span className={`shrink-0 ${r.v < 0 ? "text-brick" : "text-m5"}`}>{r.v > 0 ? "+" : "−"}{won(Math.abs(r.v))}</span></span>) : <span className="block text-ink/40">나와 얽힌 지출이 없어요</span>}
           <span className="mt-1 flex justify-between border-t border-ink/15 pt-1"><span>합계</span><b>{net ? `${net > 0 ? "받을 돈" : "보낼 돈"} ${won(Math.abs(net))}` : "주고받을 돈 없음 ✓"}</b></span>
-          {ops && <ClipPicker ops={ops} cur={cur} bookId={b.id} />}
-          <a href={link(b)} className="mt-1.5 block text-center text-ink/50 underline" onClick={(e) => e.stopPropagation()}>{b.kind === "receipt" ? "그 영수증으로 가기" : "그 집 가계부로 가기"}</a>
-        </span>}
-      </button>
+          <a href={link(b)} className="mt-1.5 block text-center text-ink/50 underline">{b.kind === "receipt" ? "그 영수증으로 가기" : "그 집 가계부로 가기"}</a>
+        </div>}
+      </div>
       {zig}
     </li>
   );
@@ -119,71 +126,70 @@ function range(p: Period, custom: [string, string]): [string, string] {
   return custom[0] <= custom[1] ? custom : [custom[1], custom[0]];
 }
 
-// 가계부 = 영수증 판: 고른 기간에 내 몫이 있는 영수증·여행 집을 사랑방 메모판처럼 펼쳐 붙인다.
-// "전체"에선 같은 클립의 영수증이 집게로 묶인 다발 하나(누르면 그 클립만), 영수증을 누르면 그 자리에서 펼쳐 세부내역.
-// 친구랑 쓴 돈·어디에 썼나·월별은 [📊 통계]를 눌러야 열린다.
-const tilt = (id: string) => ([...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 7) - 3;
-function Paper({ b, mine, onOpen }: { b: Book; mine: number; onOpen: () => void }) {
-  const net = duesOf(b).reduce((a, d) => a + d.amt, 0);
+// 가계부 = 책: 최신 영수증·여행 집부터 한 장씩 넘긴다(버튼·옆으로 밀기). 장마다 내 몫 항목 · 합계 · 정산 상태 · 📎 클립(바로 끼우기).
+// 위 클립 칩 = 그 모임 장만. 기간별 숫자(월별·친구랑 쓴 돈·어디에 썼나)는 [📊 통계]에서 기간을 골라 본다.
+function Page({ b, ops, n, of }: { b: Book; ops: ClipOps; n: number; of: number }) {
+  const ls = linesOf(b), mine = ls.reduce((a, l) => a + l.mine, 0), net = duesOf(b).reduce((a, d) => a + d.amt, 0);
+  const cur = ops.clips.find((c) => c.ids.includes(b.id)), d = (x: string) => x.slice(2).replaceAll("-", ".");
   return (
-    <button onClick={onOpen} className="block w-full text-left drop-shadow-[0_2px_3px_rgba(62,59,47,.15)] transition hover:-translate-y-0.5" style={{ transform: `rotate(${tilt(b.id) * 0.8}deg)` }}>
-      <span className="block bg-white px-2.5 pb-2 pt-2.5 text-sm tabular-nums">
-        <span className="flex items-start gap-1"><span>{icon(b)}</span><b className="line-clamp-2 min-w-0 flex-1 leading-tight">{b.name}</b></span>
-        <span className="mt-0.5 block text-[11px] text-ink/45">{b.start.slice(2).replaceAll("-", ".")}</span>
-        <span className="mt-1.5 block border-t border-dashed border-ink/20 pt-1.5"><span className="text-[11px] text-ink/50">내 몫</span> <b>{won(mine)}</b></span>
-        <span className={`block text-[11px] ${net > 0 ? "text-m5" : net < 0 ? "text-brick" : "text-ink/40"}`}>{net > 0 ? `받을 ${won(net)}` : net < 0 ? `보낼 ${won(-net)}` : "정산 끝 ✓"}</span>
-      </span>
-      {zig}
-    </button>);
+    <div className="flex min-h-[26rem] flex-col px-4 pb-3 pt-4 text-sm tabular-nums"
+      style={{ backgroundImage: "repeating-linear-gradient(transparent 0 27px, rgba(106,127,156,.18) 27px 28px)", backgroundPosition: "0 6px" }}>
+      <p className="text-[11px] text-ink/45">{d(b.start)}{b.end !== b.start && ` ~ ${d(b.end)}`}{b.members.length > 1 && ` · ${b.members.filter((m) => m !== b.me).join(", ")}랑`}</p>
+      <h3 className="mt-0.5 font-title text-xl leading-tight">{icon(b)} {b.name}</h3>
+      <ul className="mt-3 flex-1">{ls.map((l) => (
+        <li key={l.id} className="flex h-7 items-center gap-2"><span className="w-9 shrink-0 text-[11px] text-ink/45">{+l.date.slice(5, 7)}.{+l.date.slice(8)}</span>
+          <span className="min-w-0 flex-1 truncate">{l.title}</span><span>{won(l.mine)}</span></li>))}
+        {!ls.length && <li className="h-7 text-ink/40">내 몫 지출이 없어요</li>}</ul>
+      <p className="mt-2 flex items-baseline justify-between border-t-2 border-double border-ink/30 pt-1.5"><span className="text-ink/60">내 몫</span><b className="text-lg">{won(mine)}</b></p>
+      <p className={`text-right text-xs ${net > 0 ? "text-m5" : net < 0 ? "text-brick" : "text-ink/45"}`}>{net > 0 ? `받을 ${won(net)}` : net < 0 ? `보낼 ${won(-net)}` : "정산 끝 ✓"}</p>
+      <ClipPicker ops={ops} cur={cur} bookId={b.id} />
+      <p className="mt-2 flex items-center justify-between text-[11px] text-ink/45"><a href={link(b)} className="underline">{b.kind === "receipt" ? "영수증으로" : "그 집으로"}</a><span>{n} / {of}</span></p>
+    </div>);
 }
 
 function Ledger({ books: allBooks, ops }: { books: Book[]; ops: ClipOps }) {
-  const [p, setP] = useState<Period>("month");
   const [sel, setSel] = useState<string | null>(null); // 고른 클립 (null = 전체)
+  const [i, setI] = useState(0), [dir, setDir] = useState(1);
   const [stats, setStats] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null); // 펼친 영수증
+  const [p, setP] = useState<Period>("month");
   const clip = ops.clips.find((c) => c.id === sel);
   const books = useMemo(() => (clip ? allBooks.filter((b) => clip.ids.includes(b.id)) : allBooks), [allBooks, clip]);
+  // 장 = 내 몫이 있거나 주고받을 돈이 있는 것, 최신 순
+  const pages = useMemo(() => books.filter((b) => linesOf(b).length || duesOf(b).length).sort((a, b) => b.start.localeCompare(a.start)), [books]);
+  const at = Math.min(i, Math.max(0, pages.length - 1));
+  const go = (d: number) => { const j = at + d; if (j >= 0 && j < pages.length) { setDir(d); setI(j); } };
+  const touch = useRef(0);
   const t = new Date();
   const [custom, setCustom] = useState<[string, string]>([ymd(new Date(t.getFullYear(), t.getMonth() - 5, 1)), ymd(t)]);
   const [from, to] = range(p, custom);
   const lines = useMemo(() => books.flatMap(linesOf), [books]);
   const L = useMemo(() => ledger(lines, from, to), [lines, from, to]);
   const inRange = lines.filter((l) => l.date >= from && l.date <= to).sort((a, b) => b.date.localeCompare(a.date));
-  // 판에 붙일 것: 기간 안에 내 몫이 있는 영수증·집 (최근 순)
-  const mineOf = new Map<string, number>(); for (const l of inRange) mineOf.set(l.book.id, (mineOf.get(l.book.id) ?? 0) + l.mine);
-  const onBoard = books.filter((b) => mineOf.has(b.id)).sort((a, b) => b.start.localeCompare(a.start));
-  const clipOf = (b: Book) => ops.clips.find((c) => c.ids.includes(b.id));
-  const stacks = clip ? [] : ops.clips.map((c) => ({ c, bs: onBoard.filter((b) => c.ids.includes(b.id)) })).filter((x) => x.bs.length);
-  const loose = clip ? onBoard : onBoard.filter((b) => !clipOf(b));
   const chip = (k: Period, label: string) => <button key={k} onClick={() => setP(k)} className={`compact rounded-full px-3 py-1 text-sm ring-1 ${p === k ? "bg-ink text-paper ring-ink" : "ring-ink/15"}`}>{label}</button>;
   const maxM = Math.max(1, ...L.byMonth.map((x) => x[1]));
-  const opened = onBoard.find((b) => b.id === openId);
+  const pick = (id: string | null) => { setSel(id); setI(0); };
   return (
     <div>
       {/* 클립(모임 목록)별로 보기 */}
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
-        <button onClick={() => setSel(null)} className={`compact rounded-full px-3 py-1 text-sm ring-1 ${!sel ? "bg-m2 text-ink ring-m2" : "ring-ink/15"}`}>전체</button>
-        {ops.clips.map((c) => <button key={c.id} onClick={() => setSel(c.id)} className={`compact inline-flex items-center gap-1 rounded-full py-1 pl-1.5 pr-3 text-sm ring-1 ${sel === c.id ? "bg-m2 text-ink ring-m2" : "ring-ink/15"}`}>
+        <button onClick={() => pick(null)} className={`compact rounded-full px-3 py-1 text-sm ring-1 ${!sel ? "bg-m2 text-ink ring-m2" : "ring-ink/15"}`}>전체</button>
+        {ops.clips.map((c) => <button key={c.id} onClick={() => pick(c.id)} className={`compact inline-flex items-center gap-1 rounded-full py-1 pl-1.5 pr-3 text-sm ring-1 ${sel === c.id ? "bg-m2 text-ink ring-m2" : "ring-ink/15"}`}>
           <Binder className="w-4" />{c.name}<span className="text-xs text-ink/45">{c.ids.filter((id) => allBooks.some((b) => b.id === id)).length}</span></button>)}
-      </div>
-      <div className="flex flex-wrap gap-1.5">{chip("month", "이번 달")}{chip("last", "지난달")}{chip("3m", "최근 3개월")}{chip("year", "올해")}{chip("custom", "직접")}</div>
-      {p === "custom" && <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-sm">
-        <input type="date" aria-label="시작" value={custom[0]} onChange={(e) => setCustom([e.target.value, custom[1]])} /><span>~</span>
-        <input type="date" aria-label="끝" value={custom[1]} onChange={(e) => setCustom([custom[0], e.target.value])} /></div>}
-
-      <div className="mt-4 flex items-end justify-between gap-2">
-        <span><span className="block text-xs text-ink/50">{from.replaceAll("-", ".")} ~ {to.replaceAll("-", ".")}{clip ? ` · 📎 ${clip.name}` : ""} · 내 몫</span>
-          <span className="text-3xl tabular-nums">{won(L.total)}</span></span>
-        <button onClick={() => setStats(!stats)} className={`compact shrink-0 rounded-full px-3 py-1.5 text-sm ring-1 ${stats ? "bg-ink text-paper ring-ink" : "ring-ink/20"}`}>📊 통계 {stats ? "▴" : "▾"}</button>
+        <button onClick={() => setStats(!stats)} className={`compact ml-auto rounded-full px-3 py-1 text-sm ring-1 ${stats ? "bg-ink text-paper ring-ink" : "ring-ink/20"}`}>📊 통계</button>
       </div>
 
-      {stats && <div className="mt-3 rounded-xl bg-white p-3 ring-1 ring-ink/10">
-        {L.byMonth.length > 1 && <div className="flex h-24 items-end gap-1.5">{L.byMonth.map(([k, v]) => (
+      {stats ? <div className="rounded-xl bg-white p-3 ring-1 ring-ink/10">
+        <div className="flex flex-wrap gap-1.5">{chip("month", "이번 달")}{chip("last", "지난달")}{chip("3m", "최근 3개월")}{chip("year", "올해")}{chip("custom", "직접")}</div>
+        {p === "custom" && <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-sm">
+          <input type="date" aria-label="시작" value={custom[0]} onChange={(e) => setCustom([e.target.value, custom[1]])} /><span>~</span>
+          <input type="date" aria-label="끝" value={custom[1]} onChange={(e) => setCustom([custom[0], e.target.value])} /></div>}
+        <p className="mt-3 text-xs text-ink/50">{from.replaceAll("-", ".")} ~ {to.replaceAll("-", ".")}{clip ? ` · 📎 ${clip.name}` : ""} · 내 몫</p>
+        <p className="text-3xl tabular-nums">{won(L.total)}</p>
+        {L.byMonth.length > 1 && <div className="mt-3 flex h-24 items-end gap-1.5">{L.byMonth.map(([k, v]) => (
           <div key={k} className="flex min-w-0 flex-1 flex-col items-center gap-1">
             <span className="w-full rounded-t bg-m2" style={{ height: `${(v / maxM) * 76}px` }} title={won(v)} /><span className="text-[10px] text-ink/55">{+k.slice(5)}월</span></div>))}</div>}
         <h3 className="mb-2 mt-3 font-title text-lg">친구랑 쓴 돈 <span className="text-sm text-ink/45">· 같이 있을 때 내 몫</span></h3>
-        <ul className="space-y-2">{L.byFriend.map(([n, v, k], i) => <Bar key={n} label={n} v={v} max={L.byFriend[0][1]} color={colors[i % 6]} note={`${k}곳`} />)}</ul>
+        <ul className="space-y-2">{L.byFriend.map(([n, v, k], j) => <Bar key={n} label={n} v={v} max={L.byFriend[0][1]} color={colors[j % 6]} note={`${k}곳`} />)}</ul>
         {!L.byFriend.length && <p className="text-sm text-ink/40">없어요</p>}
         <p className="mt-1 text-[11px] text-ink/45">셋이 같이 쓴 건 두 친구 모두에게 들어가요</p>
         <h3 className="mb-2 mt-5 font-title text-lg">어디에 썼나</h3>
@@ -192,25 +198,24 @@ function Ledger({ books: allBooks, ops }: { books: Book[]; ops: ClipOps }) {
           <ul className="mt-2 divide-y divide-ink/10 text-sm">{inRange.map((l) => (
             <li key={l.book.id + l.id} className="flex items-center gap-2 py-1.5"><span className="w-10 shrink-0 text-xs text-ink/45">{+l.date.slice(5, 7)}.{+l.date.slice(8)}</span>
               <span className="min-w-0 flex-1 truncate">{l.title}<span className="block truncate text-xs text-ink/45">{icon(l.book)} {l.book.name}</span></span><span className="tabular-nums">{won(l.mine)}</span></li>))}</ul></details>
-      </div>}
-
-      {/* 영수증 판 (사랑방처럼) */}
-      <div className="mt-5 rounded-2xl p-3" style={{ background: "#efe2cf", backgroundImage: "radial-gradient(rgba(90,62,40,.12) 1px, transparent 1.2px)", backgroundSize: "14px 14px" }}>
-        {opened && <div className="mb-4"><p className="mb-1 flex justify-between text-xs text-ink/55"><span>펼친 영수증</span><button onClick={() => setOpenId(null)} className="underline">접기</button></p>
-          <ul><ReceiptCard b={opened} ops={ops} startOpen /></ul></div>}
-        <div className="grid grid-cols-2 gap-x-3 gap-y-4">
-          {stacks.map(({ c, bs }) => (
-            <div key={c.id} className="relative pt-3" aria-label={`${c.name} 클립 ${bs.length}장`}>
-              {bs.slice(1, 3).map((b, i) => <span key={b.id} className="absolute inset-x-0 bottom-0 top-3 bg-white shadow-sm ring-1 ring-ink/5" style={{ transform: `translate(${(i + 1) * 4}px, ${(i + 1) * 4}px) rotate(${(i + 1) * 2}deg)` }} />)}
-              <span className="relative block"><Paper b={bs[0]} mine={bs.reduce((a, b) => a + (mineOf.get(b.id) ?? 0), 0)} onOpen={() => setSel(c.id)} /></span>
-              <Binder className="pointer-events-none absolute -top-1 right-3 w-8 rotate-6" />
-              <span className="pointer-events-none absolute -bottom-2 right-1 rounded-full bg-ink px-2 py-0.5 text-[10px] text-paper">📎 {c.name} · {bs.length}장</span>
-            </div>))}
-          {loose.map((b) => <Paper key={b.id} b={b} mine={mineOf.get(b.id) ?? 0} onOpen={() => setOpenId(openId === b.id ? null : b.id)} />)}
-        </div>
-        {!onBoard.length && <p className="py-8 text-center text-sm text-ink/45">이 기간엔 영수증이 없어요</p>}
       </div>
-      <p className="mt-3 text-center text-[11px] text-ink/45">{clip ? <button onClick={() => setSel(null)} className="underline">← 전체 영수증</button> : "영수증을 펼쳐서 📎 클립에 끼우면 모임별로 묶여요"} · 해외는 원으로 · 송금 기록은 빼고</p>
+      : pages.length ? <>
+        {/* 책: 왼쪽 가죽 등 + 겹친 종이 단면 + 한 장 */}
+        <div className="relative pr-2" onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
+          onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - touch.current; if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); }}>
+          {at < pages.length - 1 && <span aria-hidden className="absolute inset-y-1 left-3 right-0 rounded-r-md bg-[#f3ead9] shadow ring-1 ring-ink/10" />}
+          <div className="relative flex overflow-hidden rounded-r-md shadow-md ring-1 ring-ink/15">
+            <span aria-hidden className="w-3 shrink-0" style={{ background: `linear-gradient(90deg, ${woodDark}, #7a5638 60%, #d9c8ad)` }} />
+            <div key={pages[at].id} className={`min-w-0 flex-1 bg-[#fffdf7] ${dir > 0 ? "a-flip" : "a-flipb"}`}><Page b={pages[at]} ops={ops} n={at + 1} of={pages.length} /></div>
+          </div>
+        </div>
+        <div className="mt-3 flex items-center justify-between text-sm">
+          <button onClick={() => go(-1)} disabled={at === 0} className="compact rounded-full px-3 py-1.5 ring-1 ring-ink/20 disabled:opacity-30">← 최근</button>
+          <span className="text-xs text-ink/50">{at === 0 ? "가장 최근 장" : `${at}장 넘김`}</span>
+          <button onClick={() => go(1)} disabled={at >= pages.length - 1} className="compact rounded-full px-3 py-1.5 ring-1 ring-ink/20 disabled:opacity-30">지난 장 →</button>
+        </div>
+      </> : <p className="py-10 text-center text-sm text-ink/45">{clip ? "이 클립엔 아직 장이 없어요" : "아직 적힌 장이 없어요"}</p>}
+      <p className="mt-3 text-center text-[11px] text-ink/45">📎 클립에 끼우면 모임별로 모아 봐요 · 해외는 원으로 · 송금 기록은 빼고</p>
     </div>
   );
 }
