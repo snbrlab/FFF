@@ -164,8 +164,17 @@ export function Extra({ kind, value, onSave }: { kind: "time" | "memo"; value: s
   );
 }
 
+export const isKakaoLink = (q: string) => /kko\.to\/|map\.kakao\.com|^\s*\d{6,}\s*$/.test(q);
+export const LINK_HINT = "못 찾으면 카카오맵 앱에서 [공유 → 링크 복사] 한 주소를 붙여 넣어 보세요";
 // 카카오 장소 검색 (영수증 항목 📍 도 같이 쓴다)
 export async function searchKakao(q: string): Promise<Hit[]> {
+  // 카카오맵 공유 링크(또는 장소 번호)를 붙였으면 그 장소 하나 (키워드 검색에 안 나오는 가게용, /api/kakao/place)
+  if (isKakaoLink(q)) {
+    const r = await fetch(`/api/kakao/place?q=${encodeURIComponent(q)}`);
+    if (!r.ok) return [];
+    const p = await r.json();
+    return [{ key: p.id, ids: { kakao_id: p.id }, name: p.name, address: p.address, lat: +p.lat, lng: +p.lng }];
+  }
   const k = await loadKakao();
   return new Promise((ok) => new k.maps.services.Places().keywordSearch(q, (r: KakaoHit[], status: string) => ok(status === k.maps.services.Status.OK
     ? r.map((h) => ({ key: h.id, ids: { kakao_id: h.id }, name: h.place_name, address: h.road_address_name || h.address_name, lat: +h.y, lng: +h.x })) : [])));
@@ -200,7 +209,7 @@ export function Finder({ region, onPick, onClose, autoFocus, placeholder }: { re
             <li key={h.key}><button onClick={() => { onPick(h); setHits(null); setQ(""); }} className="w-full border-b border-ink/5 px-3 py-2 text-left text-sm hover:bg-brick/10">
               <b>{h.name}</b> <span className="text-ink/55">{h.address}</span></button></li>
           ))}
-          {hits.length === 0 && <li className="px-3 py-2 text-sm text-ink/40">검색 결과가 없어요</li>}
+          {hits.length === 0 && <li className="px-3 py-2 text-sm text-ink/40">검색 결과가 없어요{!isAbroad(region) && <span className="mt-0.5 block text-xs">{isKakaoLink(q) ? "링크에서 장소를 못 읽었어요. 가게 이름으로 찾아보거나 링크를 다시 복사해 주세요" : LINK_HINT}</span>}</li>}
         </ul>
       )}
     </div>

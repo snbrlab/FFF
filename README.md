@@ -111,7 +111,7 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 - **세부내용·정산 요청** (`SettleDetail.tsx`): 송금 한 줄의 금액을 누르면 아래에서 판이 올라와 **두 사람 각각** 지출별 `낸 돈 − 내 몫(금액 ÷ n, 끝수는 낸 사람)` ± 송금 기록 → 합계(= 받을/보낼 돈)를 보여 준다. 마지막 중간 정산 이전 줄은 "✓ n차 정산까지 m건" 한 줄로 접고, 정산에 영향 없는 줄(혼자 내고 혼자 쓴·쏜 항목)은 뺀다. 3명 이상이면 "송금 횟수를 줄이려고 모아서 짝짓는다" 안내. **📨 정산 요청 보내기**(`askToSettle`): 남은 송금을 글 + 링크로 공유 창(폰)/복사(PC) — 집 2F 정산 칸과 영수증 정산 아래. 로그인 뒤 우편함으로 이어질 자리.
 
 ### 지도·장소 검색
-카카오 JS SDK의 `services.Places`를 브라우저에서 직접 호출 → **REST 키/서버 라우트 불필요**. 번호 핀(`CustomOverlay`) + 경로선(`Polyline`). 길찾기는 `map.kakao.com/link/to/이름,위도,경도` 링크(폰에서 카카오맵 앱이 열림). SDK 키는 도메인 등록 필요.
+카카오 JS SDK의 `services.Places`를 브라우저에서 직접 호출 → **REST 키/서버 라우트 불필요**. 번호 핀(`CustomOverlay`) + 경로선(`Polyline`). 길찾기는 `map.kakao.com/link/to/이름,위도,경도` 링크(폰에서 카카오맵 앱이 열림). SDK 키는 도메인 등록 필요. **카카오맵 링크로 넣기**(`/api/kakao/place`): 키워드 검색에 안 나오는 가게는 카카오맵 공유 링크(`kko.to`·`place.map.kakao.com/<번호>`·`map.kakao.com/?itemId=`·장소 번호, 공유 문구째도 됨)를 검색 칸에 붙인다 → 서버가 장소 번호를 뽑아 1순위 panel3 JSON(카카오맵 웹이 쓰는 비공식 주소: 이름·주소·좌표), 2순위 장소 페이지 og 태그 + 지도 미리보기 이미지의 `m=경도,위도`(lunchlog 방식)로 이름·주소·좌표를 받는다. 바깥 요청은 kko.to·place-api·place.map.kakao.com 의 **숫자 장소 번호**뿐(입력 주소를 그대로 fetch 하지 않음). 없는 장소 번호는 카카오가 400/404 를 준다(막힌 게 아님). `searchKakao()` 한 곳에서 처리해서 1F·4F `Finder`·영수증 항목이 같이 쓴다.
 
 ### 영수증 = 동네 구멍가게 (`0016_receipts.sql`, `docs/RECEIPT_PLAN.md`)
 - **국내 가벼운 하루 모임**(회식·생일) 정산. 해외는 영수증 대신 집. 동네 **로고 집 왼쪽의 작은 구멍가게**(오른쪽 전봇대와 짝, 새 집 짓기보다 작게) → 누르면 **구멍가게 안 `/shop`**(집처럼 페이지 전환: 큰 가게 앞면) → [영수증 끊기] = 계산대(이름·날짜·같이한 사람, "최근에 같이한 사람" 칩) → `/r/<id>`.
@@ -155,6 +155,7 @@ src/content/news.ts         동네 소식(릴리스 노트) 데이터 — 9. 작
 src/lib/photo.ts            사진 줄이기·올리기·주소
 src/lib/region.ts · money.ts 나라 표(모양·통화·지도 가운데) · 외화 자릿수·표시·원 환산·최신 환율 훅
 src/app/api/rates/route.ts  최신 환율(1단위당 원, 12시간 캐시)
+src/app/api/kakao/place/route.ts  카카오맵 링크 → 장소(이름·주소·좌표), 하루 캐시
 scripts/photo-cleanup.mjs   사진 용량 점검·정리(운영자, 기본 미리보기 · --go 로 삭제)
 src/lib/                    supabase(헤더 클라이언트), settle(+test), who(멤버 색·호실), types
 supabase/migrations/        0001_init.sql, 0002_memos.sql, 0003_wishlist.sql(places.day ≥ 0), 0004_trip_delete.sql(방 삭제 시 연쇄 삭제는 이력 안 남김), 0005_presence.sql(visits: 지금 보는 입주민), 0006_memo_replies.sql(memos.parent_id: 메모 아래 인덱스 스티커), 0007_places_created_by.sql(places.created_by: 별표한 사람 → ★ 색), 0008_history_noise.sql, 0009_snapshot.sql(trip_snapshot: 집 데이터 한 번에), 0012_memo_photos.sql(사랑방 사진·버킷·상한·정리 함수), 0013_memo_bundles.sql(집게 묶음, trip_snapshot 에 묶음), 0015_overseas.sql(지역·통화·고정 환율·google_id, create_trip 인자 6개), 0016_receipts.sql(trips.kind·영수증 끊기·항목 시간/카카오 id), 0017_receipt_delete.sql(영수증만 찢기)

@@ -8,6 +8,9 @@ export type NewsKind = "신축" | "보수" | "철거";
 export type Release = { v: string; date: string; title: string; items: [NewsKind, string][] };
 
 export const NEWS: Release[] = [
+  { v: "0.12", date: "2026-12-14", title: "카카오맵 링크로 장소 넣기", items: [
+    ["신축", "검색에 안 나오는 가게는 카카오맵 앱에서 [공유 → 링크 복사] 한 주소를 검색 칸에 붙여 넣으면 그 가게가 나와요 (일정 · 가고 싶은 곳 · 영수증)"],
+  ]},
   { v: "0.11", date: "2026-12-10", title: "정산 세부내용 · 정산 요청", items: [
     ["신축", "정산의 송금 금액을 누르면 어떻게 나온 금액인지 보여요 (각자 낸 돈 · 내 몫 · 송금)"],
     ["신축", "📨 정산 요청 보내기: 남은 송금을 카톡으로 바로 보내요 (집 가계부 · 영수증)"],

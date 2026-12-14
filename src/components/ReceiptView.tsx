@@ -11,7 +11,7 @@ import { settle } from "@/lib/settle";
 import Receipt, { TREAT, subj, type Item, type Sent } from "./Receipt";
 import { fetchSnap } from "./TripView";
 import { SETTLE } from "./Ledger";
-import { searchKakao, type Hit } from "./Plan";
+import { LINK_HINT, isKakaoLink, searchKakao, type Hit } from "./Plan";
 import { describe } from "./Residents";
 import Invite from "./Invite";
 import SettleDetail, { askToSettle } from "./SettleDetail";
@@ -134,14 +134,14 @@ export default function ReceiptView({ id }: { id: string }) {
           ? <p className="mt-1 flex items-center gap-1 text-xs text-ink/55">📍 카카오 가게로 연결됨 <button type="button" className="compact underline" onClick={() => setF({ ...f, kakao_id: null })}>풀기</button></p>
           : f.title.trim().length > 0 && hits === null &&
             <button type="button" onClick={async () => { setHits("busy"); try { setHits(await searchKakao(f.title.trim())); } catch { setHits([]); setErr("카카오 검색을 못 했어요. 글자로만 적어도 돼요"); } }}
-              className="compact mt-1 text-xs text-ink/55 underline decoration-ink/25 underline-offset-2">📍 카카오에서 &apos;{f.title.trim()}&apos; 찾기</button>}
+              className="compact mt-1 text-xs text-ink/55 underline decoration-ink/25 underline-offset-2">📍 {isKakaoLink(f.title) ? "카카오맵 링크에서 가게 가져오기" : <>카카오에서 &apos;{f.title.trim()}&apos; 찾기</>}</button>}
         {hits === "busy" && <p className="mt-1 text-xs text-ink/45">찾는 중…</p>}
         {Array.isArray(hits) && (
           <ul className="mt-1.5 max-h-48 overflow-y-auto rounded-lg bg-white ring-1 ring-ink/10">
             {hits.slice(0, 8).map((h) => (
               <li key={h.key}><button type="button" onClick={() => { setF({ ...f, title: h.name, kakao_id: h.ids.kakao_id ?? null }); setHits(null); }}
                 className="w-full border-b border-ink/5 px-3 py-2 text-left hover:bg-brick/10"><b>{h.name}</b> <span className="text-xs text-ink/50">{h.address}</span></button></li>))}
-            {hits.length === 0 && <li className="px-3 py-2 text-ink/40">찾은 가게가 없어요 · 글자로만 적어도 돼요</li>}
+            {hits.length === 0 && <li className="px-3 py-2 text-ink/40">찾은 가게가 없어요 · 글자로만 적어도 돼요<span className="mt-0.5 block text-xs">{isKakaoLink(f.title) ? "링크에서 가게를 못 읽었어요" : LINK_HINT}</span></li>}
             <li><button type="button" onClick={() => setHits(null)} className="compact w-full py-1.5 text-xs text-ink/45">닫기</button></li>
           </ul>)}
       </div>
