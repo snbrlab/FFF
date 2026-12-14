@@ -146,7 +146,11 @@ export default function Home() {
           <div className="absolute bottom-0.5 right-full mr-1"><ShopKiosk left={slips.filter((s) => s.left).length} /></div>
         </div>
         <p className="mt-2 font-title text-xl">우리 동네</p>
-        <p className="mt-1 text-xs text-ink/45">● 카카오 {nicknameOf(session) || "로그인됨"} · <button onClick={() => signOut()} className="compact underline">로그아웃</button></p>
+        {/* 내 집 문패(→ /me) + 로그아웃. 문패 이름 = 열쇠걸이 기본 이름, 없으면 카카오 닉네임 */}
+        <p className="mt-2 flex items-center justify-center gap-2 text-xs text-ink/45">
+          <a href="/me" className="compact inline-flex items-center gap-1 rounded-[3px] border-2 border-[#5a3e28] bg-[#a87b50] px-2.5 py-0.5 font-title text-sm text-[#f6e8d8] shadow-[0_2px_0_#5a3e28] transition hover:-translate-y-0.5">
+            <span aria-hidden>🏠</span>{(session.user.user_metadata?.home_name as string | undefined) || nicknameOf(session) || "내"}네</a>
+          <button onClick={() => signOut()} className="compact underline">로그아웃</button></p>
       </header>
 
       {/* 골목길 위: 새 집 짓기 → 공사 안내판 */}

@@ -18,6 +18,7 @@ export type Picked = { big: Blob; thumb: Blob; preview: string };
 export type Upload = { picked: Picked; caption: string };
 export type Bundling = {
   onBundle: (ids: (string | number)[], title: string) => Promise<boolean>;
+  onAddTo: (s: Stack, ids: (string | number)[]) => Promise<boolean>; // 고른 낱장을 기존 집게에 끼우기
   onUnbundle: (s: Stack) => void; onLeave: (n: Note) => void;
   onCover: (s: Stack, n: Note) => void; onRename: (s: Stack, title: string) => void;
 };
@@ -182,6 +183,10 @@ export function MemoBoard({ notes, stacks = [], members, onPost, onPin, onRemove
     if (!bundling || sel.length < 2) return;
     if (await bundling.onBundle(sel, selTitle.trim())) { setSelecting(false); setSel([]); setSelTitle(""); }
   }
+  async function addTo(s: Stack) {
+    if (!bundling || !sel.length) return;
+    if (await bundling.onAddTo(s, sel)) { setSelecting(false); setSel([]); setSelTitle(""); }
+  }
 
   // 보드에 놓을 것: 낱장 + 집게. 고정된 것(집게는 한 장이라도 고정이면) 먼저, 그다음 최신순
   const stackOf = new Map<string | number, Stack>();
@@ -237,12 +242,14 @@ export function MemoBoard({ notes, stacks = [], members, onPost, onPin, onRemove
       {(err || pickErr) && <p className="text-sm text-m0">{err || pickErr}</p>}
 
       {/* 묶기(고르기 모드) */}
-      {bundling && singles >= 2 && (selecting ? (
+      {/* 낱장 2장 이상(새 집게) 또는 낱장 1장 + 기존 집게(끼우기)일 때 */}
+      {bundling && (singles >= 2 || (singles >= 1 && stacks.length > 0)) && (selecting ? (
         <div className="sticky top-[calc(env(safe-area-inset-top)+5.5rem)] z-10 flex flex-wrap items-center gap-2 rounded-lg bg-ink p-2 text-sm text-paper shadow-md">
           <span className="shrink-0">{sel.length}장 골랐어요</span>
           <input className="!min-h-0 min-w-0 flex-1 !py-1 text-sm text-ink" maxLength={20} placeholder="집게 이름 (선택)" aria-label="집게 이름" value={selTitle} onChange={(e) => setSelTitle(e.target.value)} />
           <button onClick={bundleSelected} disabled={sel.length < 2} className="rounded-lg bg-m3 px-3 py-1 text-ink">집게로 묶기</button>
           <button onClick={() => { setSelecting(false); setSel([]); }} className="rounded-lg px-2 py-1 underline">취소</button>
+          {stacks.length > 0 && <span className="w-full text-xs text-paper/70">{sel.length ? "기존 집게를 누르면 거기에 끼워요" : "메모를 고른 뒤 기존 집게를 누르면 거기에 끼워요"}</span>}
         </div>
       ) : (
         <button onClick={() => setSelecting(true)} className="compact rounded-full border border-dashed border-ink/30 px-3 py-1 text-xs text-ink/60 hover:text-ink">📎 메모 묶기</button>
@@ -256,8 +263,8 @@ export function MemoBoard({ notes, stacks = [], members, onPost, onPin, onRemove
               select={selecting ? { on: sel.includes(x.n.id), toggle: () => setSel((s) => (s.includes(x.n.id) ? s.filter((y) => y !== x.n.id) : [...s, x.n.id])) } : undefined} />
           </li>
         ) : (
-          <li key={x.s.id} style={{ transform: `rotate(${tilt(x.s.id)}deg)` }} className={selecting ? "opacity-40" : ""}>
-            <StackCard s={x.s} members={members} onOpen={() => !selecting && setOpenStack(x.s.id)} />
+          <li key={x.s.id} style={{ transform: `rotate(${tilt(x.s.id)}deg)` }} className={selecting ? (sel.length ? "rounded-sm ring-2 ring-m3 ring-offset-2" : "opacity-40") : ""}>
+            <StackCard s={x.s} members={members} onOpen={() => (selecting ? addTo(x.s) : setOpenStack(x.s.id))} />
           </li>
         ))}
         {notes.length === 0 && <p className="col-span-full py-6 text-center text-sm text-ink/40">비어 있어요. 첫 메모를 붙여 보세요</p>}
@@ -379,6 +386,7 @@ export default function Lounge({ db, tripId, memos, bundles = [], nick, members,
       if (!confirm(`집게${s.title ? ` '${s.title}'` : ""}를 풀까요? 메모는 낱장으로 돌아가요`)) return;
       done((await db.rpc("unbundle", { p_id: s.id, p_actor: nick })).error);
     },
+    onAddTo: async (s, ids) => done((await db.from("memos").update({ bundle_id: s.id, updated_by: nick }).in("id", ids.map(String))).error),
     onLeave: async (n) => done((await db.from("memos").update({ bundle_id: null, updated_by: nick }).eq("id", n.id)).error),
     onCover: async (s, n) => done((await db.from("memo_bundles").update({ cover_id: n.id, updated_by: nick }).eq("id", s.id)).error),
     onRename: async (s, title) => done((await db.from("memo_bundles").update({ title: title || null, updated_by: nick }).eq("id", s.id)).error),
