@@ -9,7 +9,7 @@ import { anonClient, authClient, tripClient } from "@/lib/supabase";
 import { nicknameOf, signOut, useSession } from "@/lib/auth";
 import { krwOf, won, type Live } from "@/lib/money";
 import { lookOf } from "@/lib/region";
-import { RECEIPTS } from "@/lib/receipts";
+import { syncShelf } from "@/lib/receipts";
 import { SETTLE, duesOf, ledger, linesOf, neighborsOf, type Book } from "@/lib/me";
 import type { Expense, Trip } from "@/lib/types";
 import { linesOf as rowsFor } from "./SettleDetail";
@@ -24,14 +24,12 @@ const TOUR = "cc:me:tour";
 const colors = ["var(--color-m0)", "var(--color-m1)", "var(--color-m2)", "var(--color-m3)", "var(--color-m4)", "var(--color-m5)"];
 
 // 불러오기: 내 집들 + 이 기기 영수증 → Book (금액은 원)
-async function loadBooks(): Promise<Book[]> {
+async function loadBooks(session: Session | null): Promise<Book[]> {
   const { data } = await anonClient().rpc("my_trips");
   const houses = ((data ?? []) as { id: string; kind?: string }[]).filter((t) => t.kind !== "receipt").map((t) => ({ id: t.id, nick: "" }));
-  let receipts: { id: string; nick: string }[] = [];
-  try {
-    receipts = (JSON.parse(localStorage.getItem(RECEIPTS) ?? "[]") as { id: string }[])
-      .map((r) => ({ id: r.id, nick: localStorage.getItem(`cc:nick:${r.id}`) ?? "" })).filter((r) => r.nick);
-  } catch {}
+  // 꽂이(이 기기 + 로그인했으면 계정)에서 영수증을 꺼내 그 영수증에서 고른 이름이 있는 것만
+  const receipts = syncShelf(session)
+    .map((r) => ({ id: r.id, nick: (() => { try { return localStorage.getItem(`cc:nick:${r.id}`) ?? ""; } catch { return ""; } })() })).filter((r) => r.nick);
   const snaps = await Promise.all([...houses, ...receipts].map(async ({ id, nick }) => {
     const { data: s } = await tripClient(id).rpc("trip_snapshot");
     return { s: s as Snap | null, nick };
@@ -335,7 +333,7 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
   useEffect(() => { if (meta.clips) setClips(meta.clips); }, [meta.clips]);
   const [name, setName] = useState(""), [pay, setPay] = useState(""), [saved, setSaved] = useState("");
   useEffect(() => { setName(meta.home_name ?? ""); setPay(meta.pay_link ?? ""); }, [meta.home_name, meta.pay_link]);
-  useEffect(() => { if (demo) setBooks(demo); else if (real) loadBooks().then(setBooks); }, [real, demo]);
+  useEffect(() => { if (demo) setBooks(demo); else if (real) loadBooks(real).then(setBooks); }, [real, demo]);
   useEffect(() => { try { if (!localStorage.getItem(TOUR)) setTour(true); } catch {} }, []);
   if (!ready) return null;
   if (!session) return <Gate err={err} />;

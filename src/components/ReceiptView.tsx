@@ -16,7 +16,8 @@ import { describe } from "./Residents";
 import Invite from "./Invite";
 import SettleDetail, { askToSettle } from "./SettleDetail";
 import type { Transfer } from "@/lib/settle";
-import { RECEIPTS, forgetReceipt, rememberPeople, type ReceiptEntry } from "@/lib/receipts";
+import { forgetReceipt, rememberReceipt, rememberPeople, type ReceiptEntry } from "@/lib/receipts";
+import { useSession } from "@/lib/auth";
 
 const md = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}`; };
 
@@ -34,6 +35,7 @@ export default function ReceiptView({ id }: { id: string }) {
   const [adding, setAdding] = useState<string | null>(null); // ＋ 사람 입력
   const [err, setErr] = useState("");
   const [detail, setDetail] = useState<Transfer | null>(null);
+  const { session } = useSession(); // 로그인했으면 꽂이를 계정에도 둔다
   const key = `cc:nick:${id}`;
 
   const load = useCallback(async () => {
@@ -41,17 +43,14 @@ export default function ReceiptView({ id }: { id: string }) {
     if (!s) return;
     if (s.trip && s.trip.kind !== "receipt") return location.replace(`/t/${id}`); // 집 링크를 /r 로 연 경우
     setTrip(s.trip); setExps(s.expenses); setHist(s.history);
-    if (!s.trip) return forgetReceipt(id); // 찢긴 영수증은 꽂이에서도 뺀다
-    // 꽂이(이 기기)에 기억: 동네 구멍가게에 보인다
+    if (!s.trip) return forgetReceipt(id, session); // 찢긴 영수증은 꽂이에서도 뺀다
+    // 꽂이에 기억: 동네 구멍가게에 보인다 (로그인했으면 계정에도 → 다른 기기·앱에서도)
     const spends = s.expenses.filter((e) => e.category !== SETTLE);
     const entry: ReceiptEntry = { id, name: s.trip.name, date: s.trip.start_date, total: spends.reduce((a, e) => a + e.amount, 0), people: s.trip.members.length,
       left: settle(s.expenses, s.trip.members).length };
-    try {
-      const old: ReceiptEntry[] = JSON.parse(localStorage.getItem(RECEIPTS) ?? "[]");
-      localStorage.setItem(RECEIPTS, JSON.stringify([entry, ...old.filter((x) => x.id !== id)].slice(0, 30)));
-    } catch {}
+    rememberReceipt(entry, session);
     rememberPeople(s.trip.members);
-  }, [db, id]);
+  }, [db, id, session]);
   useEffect(() => { try { setNick(localStorage.getItem(key) ?? ""); } catch {} }, [key]);
   useEffect(() => { load(); const i = setInterval(() => !document.hidden && load(), 5000); return () => clearInterval(i); }, [load]);
 
@@ -96,7 +95,7 @@ export default function ReceiptView({ id }: { id: string }) {
     if (!confirm(`'${trip!.name}' 영수증을 찢을까요?\n같이한 사람 모두에게서 사라지고, 되돌릴 수 없어요.\n(내 꽂이에서만 빼려면 구멍가게 꽂이의 ✕)`)) return;
     const { data, error } = await db.from("trips").delete().eq("id", id).select("id");
     if (error || !data?.length) return setErr(error?.message ?? "아직 찢을 수 없어요 (준비 중)");
-    forgetReceipt(id);
+    forgetReceipt(id, session);
     location.href = "/shop";
   }
   async function addPerson() {

@@ -11,7 +11,7 @@ import { RoofPicker, roofsOf, saveRoofs, type Roofs } from "@/components/RoofPai
 import { Sheet } from "@/components/MyRoom";
 import NewsPole from "@/components/NewsPole";
 import { ShopKiosk, type Slip } from "@/components/Shop";
-import { RECEIPTS } from "@/lib/receipts";
+import { syncShelf } from "@/lib/receipts";
 import Gate from "@/components/Gate";
 import { nicknameOf, signOut, useSession } from "@/lib/auth";
 
@@ -88,13 +88,14 @@ export default function Home() {
     if (!session) return;
     anonClient().rpc("my_trips").then(({ data }) => { if (Array.isArray(data)) setMine((data as (Entry & { kind?: string })[]).filter((t) => t.kind !== "receipt")); });
   }, [session]);
+  // 꽂이(영수증): 로그인하면 계정 꽂이와 이 기기 꽂이를 합쳐서 보여 준다 (로그인 전엔 이 기기 것)
+  useEffect(() => { setSlips(syncShelf(session)); }, [session]);
 
   const save = (list: Entry[]) => { setRecent(list); try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {} };
   useEffect(() => {
     let list: Entry[] = [];
     try { list = JSON.parse(localStorage.getItem(KEY) ?? "[]"); } catch {}
     setRecent(list); setLoaded(true);
-    try { setSlips(JSON.parse(localStorage.getItem(RECEIPTS) ?? "[]")); } catch {}
     // 동네 점검: 삭제돼 사라진 집은 빼고, 이름·날짜는 최신으로. 응답이 성공인데 없을 때만 뺀다 — 네트워크 오류면 그대로 둔다
     Promise.all(list.map(async (t) => {
       const { data, error } = await tripClient(t.id).from("trips").select("*").eq("id", t.id).maybeSingle(); // * : 0015(region) 적용 전에도 되게

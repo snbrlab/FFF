@@ -7,17 +7,19 @@ import { colorOf } from "@/lib/who";
 export type Lobby = { id: string; name: string; members: string[]; seats: { slot: number; mine: boolean }[] };
 
 export default function Gate({ lobby, err }: { lobby?: Lobby | null; err?: string }) {
-  // 아이폰 홈 화면 앱은 첫 이동을 가끔 조용히 무시한다(연타하면 됨, 12-14 제보) → 1.5초·3초에 그대로면 앱이 다시 보낸다.
+  // 아이폰 홈 화면 앱은 첫 이동을 가끔 조용히 무시한다(연타하면 됨, 12-14 제보) → 2초에 그대로면 앱이 한 번 더 보낸다.
   // 누르면 바로 "가는 중…", 오류면 문구, 5초 지나도 그대로면 다시 누르기 안내 + 진단 한 줄. 버튼은 잠그지 않는다(직접 연타도 됨)
+  // ★ 재시도 전에 '정말 그 자리에 그대로인지'를 visibilityState 만 아니라 포커스까지 본다: 카카오 화면/사파리가 위로 뜨거나
+  //    이동이 실제로 시작되면 홈 화면 앱은 포커스를 잃는다. 그때 kakaoStart() 를 또 부르면 인증 code 가 하나 더 생겨
+  //    카카오 /oauth/token 이 "token request rate limit exceeded" 로 막힌다(= 이번 제보). 그래서 재시도도 2초·한 번으로 줄였다.
   const [going, setGoing] = useState(false), [startErr, setStartErr] = useState(""), [stuck, setStuck] = useState(false);
   const start = () => {
     setStartErr(""); setStuck(false); setGoing(true);
     const e = kakaoStart();
     if (e) { setStartErr(e); setGoing(false); return; }
-    const still = () => document.visibilityState === "visible";
-    setTimeout(() => { if (still()) kakaoStart(); }, 1500);
-    setTimeout(() => { if (still()) kakaoStart(); }, 3000);
-    setTimeout(() => { if (still()) { setStuck(true); setGoing(false); } }, 5000);
+    const here = () => document.visibilityState === "visible" && document.hasFocus();
+    setTimeout(() => { if (here()) kakaoStart(); }, 2000);
+    setTimeout(() => { if (here()) { setStuck(true); setGoing(false); } }, 5000);
   };
   return (
     <main className="mx-auto flex min-h-[90dvh] max-w-sm flex-col justify-center p-6 text-center">
