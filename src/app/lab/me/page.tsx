@@ -1,30 +1,40 @@
 "use client";
-// 내 집(/me) 디자인 견본 3 — 동네 로고 집을 누르면 들어오는 "내 방" 실내 (가짜 데이터).
-// 여행 집(3층 단면·벽돌 지붕·층 머리)과 확실히 다르게: 방 하나를 들여다보는 그림(벽지·마루·가구), 나무색 틀.
-//   장식장 = 다녀온 여행 집 모형(누르면 전체) · 책상 위 장부 = 관리비 장부 · 저금통 = 송금 정보 · 액자 = 이웃 · 문패 = 내 이름 · 현관문 = 나가기
+// 내 집(/me) 디자인 견본 4 — 동네 로고 집을 누르면 오는 "내 방" (가짜 데이터).
+// 방: 둥근 유리장(다녀온 집 모형) · 창밖 이웃집(이웃) · 냉장고 고지서(여행 집 + 구멍가게 영수증 정산) · 책상 위 정면 돼지 저금통(송금 정보)
+// 방 밖 현관: 빨간 우편함(진짜 편지 — 이웃에게 쓰고 받기) · 문패 달린 현관문(나가기)
 import { useState, type ReactNode } from "react";
 import { won } from "@/lib/money";
 import { RoofShape } from "@/components/House";
 import type { Look } from "@/lib/region";
 
-type Trip = { name: string; look: Look; flag?: string; dates: string; color: string; total: number; mine: number; net: number };
+type Trip = { name: string; look: Look; flag?: string; dates: string; color: string };
 const trips: Trip[] = [
-  { name: "도쿄 3박", look: "jp", flag: "🇯🇵", dates: "26.1.10", color: "var(--color-m1)", total: 1184000, mine: 296000, net: -42500 },
-  { name: "강릉 1박 2일", look: "kr", dates: "25.12.20", color: "var(--color-m0)", total: 243000, mine: 81000, net: 24000 },
-  { name: "부산 당일치기", look: "kr", dates: "25.11.29", color: "var(--color-m2)", total: 96000, mine: 32000, net: 0 },
-  { name: "세부 다이빙", look: "sea", flag: "🇵🇭", dates: "25.10.3", color: "var(--color-m3)", total: 1520000, mine: 380000, net: 0 },
-  { name: "파리", look: "eu", flag: "🇫🇷", dates: "25.6.1", color: "var(--color-m4)", total: 3200000, mine: 800000, net: 0 },
-  { name: "제주", look: "kr", dates: "25.4.12", color: "var(--color-m5)", total: 410000, mine: 102500, net: 0 },
-  { name: "뉴욕", look: "us", flag: "🇺🇸", dates: "24.12.20", color: "var(--color-m1)", total: 2900000, mine: 725000, net: 0 },
-  { name: "타이베이", look: "cn", flag: "🇹🇼", dates: "24.9.5", color: "var(--color-m0)", total: 880000, mine: 220000, net: 0 },
+  { name: "도쿄 3박", look: "jp", flag: "🇯🇵", dates: "26.1.10", color: "var(--color-m1)" },
+  { name: "강릉 1박 2일", look: "kr", dates: "25.12.20", color: "var(--color-m0)" },
+  { name: "부산 당일치기", look: "kr", dates: "25.11.29", color: "var(--color-m2)" },
+  { name: "세부 다이빙", look: "sea", flag: "🇵🇭", dates: "25.10.3", color: "var(--color-m3)" },
+  { name: "파리", look: "eu", flag: "🇫🇷", dates: "25.6.1", color: "var(--color-m4)" },
+  { name: "제주", look: "kr", dates: "25.4.12", color: "var(--color-m5)" },
+  { name: "뉴욕", look: "us", flag: "🇺🇸", dates: "24.12.20", color: "var(--color-m1)" },
+];
+// 정산: 여행 집 + 구멍가게 영수증을 한데. 사람별로 묶어 "누구에게 얼마"
+type Due = { who: string; amt: number; from: string; kind: "house" | "receipt" }; // amt > 0 받을 돈, < 0 보낼 돈
+const dues: Due[] = [
+  { who: "민호", amt: 21000, from: "강릉 1박 2일", kind: "house" }, { who: "서연", amt: 3000, from: "강릉 1박 2일", kind: "house" },
+  { who: "하늘", amt: -42500, from: "도쿄 3박", kind: "house" }, { who: "도윤", amt: -14000, from: "12/7 회식", kind: "receipt" },
+  { who: "유나", amt: 8000, from: "유나 생일", kind: "receipt" },
 ];
 const neighbors = [
   { name: "민호", color: "var(--color-m1)", n: 5 }, { name: "서연", color: "var(--color-m2)", n: 3 },
   { name: "하늘", color: "var(--color-m3)", n: 2 }, { name: "유나", color: "var(--color-m4)", n: 1 },
 ];
-type Open = null | "shelf" | "book" | "pay" | "friends" | "name" | "door";
+const letters = [
+  { from: "민호", color: "var(--color-m1)", at: "12/14", where: "강릉 1박 2일", text: "강릉 너무 재밌었다! 다음엔 속초 가자 🌊", read: false },
+  { from: "서연", color: "var(--color-m2)", at: "12/2", where: "부산 당일치기", text: "사진 사랑방에 올려놨어~", read: true },
+];
+type Open = null | "shelf" | "bill" | "pay" | "friends" | "mail" | "write" | "name" | "door";
+const wood = "#a87b50", woodDark = "#5a3e28";
 
-// 집 모형 (장식장에 세워 두는 작은 집): 나라별 지붕 + 흰 몸통 + 문
 function Model({ t, className = "" }: { t: Trip; className?: string }) {
   return (
     <svg viewBox="0 0 60 56" className={className} aria-hidden>
@@ -32,16 +42,34 @@ function Model({ t, className = "" }: { t: Trip; className?: string }) {
         : <g transform="translate(2 4) scale(.56 .2)"><RoofShape look={t.look} /></g>}
       <rect x="9" y="24" width="42" height="28" rx="1.5" fill="#fff" style={{ stroke: "var(--color-ink)" }} strokeWidth="2.5" />
       <path d="M25 52V42a5 5 0 0 1 10 0v10z" style={{ fill: t.color }} />
-      <rect x="3" y="52" width="54" height="3" rx="1" style={{ fill: "var(--color-ink)", opacity: .6 }} />
     </svg>
   );
 }
 
-function Hit({ label, onClick, className, children }: { label: string; onClick: () => void; className: string; children: ReactNode }) {
+// 정면 돼지 저금통: 동그란 몸, 세모 귀, 가운데 코(콧구멍 둘), 볼터치, 머리 위 동전 구멍 + 들어가는 동전
+function Pig({ className = "" }: { className?: string }) {
+  const pink = "#f4b6c2", deep = "#e48fa1", ink = "var(--color-ink)";
+  return (
+    <svg viewBox="0 0 64 60" className={className} aria-hidden>
+      <circle cx="32" cy="4" r="4" fill="#e8c15a" stroke={ink} strokeWidth="1.5" />
+      <path d="M14 18 L12 4 L25 12 Z" fill={deep} stroke={ink} strokeWidth="2" strokeLinejoin="round" />
+      <path d="M50 18 L52 4 L39 12 Z" fill={deep} stroke={ink} strokeWidth="2" strokeLinejoin="round" />
+      <ellipse cx="32" cy="32" rx="24" ry="21" fill={pink} stroke={ink} strokeWidth="2.2" />
+      <rect x="26" y="11.5" width="12" height="2.6" rx="1.3" fill={ink} />
+      <circle cx="23" cy="27" r="2.2" fill={ink} /><circle cx="41" cy="27" r="2.2" fill={ink} />
+      <ellipse cx="17" cy="35" rx="4" ry="2.5" fill={deep} opacity=".55" /><ellipse cx="47" cy="35" rx="4" ry="2.5" fill={deep} opacity=".55" />
+      <ellipse cx="32" cy="36" rx="9" ry="6.5" fill={deep} stroke={ink} strokeWidth="2" />
+      <ellipse cx="28.5" cy="36" rx="1.6" ry="2.2" fill={ink} /><ellipse cx="35.5" cy="36" rx="1.6" ry="2.2" fill={ink} />
+      <rect x="17" y="49" width="8" height="8" rx="3" fill={deep} stroke={ink} strokeWidth="2" /><rect x="39" y="49" width="8" height="8" rx="3" fill={deep} stroke={ink} strokeWidth="2" />
+    </svg>
+  );
+}
+
+function Hit({ label, onClick, className, children, badge }: { label: string; onClick: () => void; className: string; children: ReactNode; badge?: ReactNode }) {
   return (
     <button onClick={onClick} aria-label={label} className={`group absolute ${className}`}>
-      {children}
-      <span className="pointer-events-none absolute left-1/2 top-full z-10 mt-1 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#5a3e28] px-2 py-0.5 text-[10px] text-[#f6e8d8]">{label}</span>
+      {children}{badge}
+      <span className="pointer-events-none absolute left-1/2 top-full z-10 mt-1 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] text-[#f6e8d8]" style={{ background: woodDark }}>{label}</span>
     </button>
   );
 }
@@ -60,151 +88,152 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-const status = (t: Trip) => t.net > 0 ? <span className="text-m5">받을 돈 {won(t.net)}</span> : t.net < 0 ? <span className="text-brick">보낼 돈 {won(-t.net)}</span> : <span className="text-ink/45">정산 끝 ✓</span>;
-
-function Book() {
-  const [page, setPage] = useState(0), last = trips.length + 1, t = trips[page - 1];
-  const mine = trips.reduce((a, b) => a + b.mine, 0), get = trips.reduce((a, b) => a + Math.max(0, b.net), 0), send = trips.reduce((a, b) => a + Math.max(0, -b.net), 0);
-  return (
-    <div>
-      <div className="relative mx-auto aspect-[3/4] w-full max-w-[17rem]">
-        <div className="absolute inset-0 translate-x-1.5 translate-y-1.5 rounded-r-lg bg-white/70 shadow" aria-hidden />
-        {page === 0 ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center rounded-r-lg border-l-[14px] border-[#4f5a3a] bg-m2 text-white shadow-lg">
-            <span className="text-xs tracking-[0.4em] opacity-80">MY HOME</span><span className="mt-2 font-title text-3xl">관리비 장부</span>
-            <span className="mt-1 text-sm opacity-90">지수네 · 집 {trips.length}곳</span>
-          </div>
-        ) : (
-          <div className="absolute inset-0 rounded-r-lg border-l-[14px] border-[#d9c3a3] bg-white p-4 shadow-lg tabular-nums"
-            style={{ backgroundImage: "repeating-linear-gradient(transparent 0 27px, rgba(62,59,47,.08) 27px 28px)" }}>
-            {t ? <>
-              <Model t={t} className="mx-auto w-16" />
-              <p className="mt-1 text-center text-lg">{t.flag && `${t.flag} `}{t.name}</p><p className="text-center text-xs text-ink/50">{t.dates}</p>
-              <div className="absolute inset-x-4 bottom-4 space-y-1 border-t-2 border-ink pt-2 text-sm">
-                <p className="flex justify-between"><span>총 지출</span><span>{won(t.total)}</span></p>
-                <p className="flex justify-between"><span>내 몫</span><b>{won(t.mine)}</b></p>
-                <p className="flex justify-between"><span>정산</span>{status(t)}</p>
-              </div>
-            </> : <>
-              <p className="text-lg">합계</p><p className="text-xs text-ink/50">집 {trips.length}곳</p>
-              <div className="mt-6 space-y-2 text-sm">
-                <p className="flex justify-between"><span>내 몫 합계</span><b>{won(mine)}</b></p>
-                <p className="flex justify-between text-m5"><span>받을 돈</span><span>{won(get)}</span></p>
-                <p className="flex justify-between text-brick"><span>보낼 돈</span><span>{won(send)}</span></p>
-              </div>
-            </>}
-          </div>)}
-      </div>
-      <div className="mt-4 flex items-center justify-between">
-        <button disabled={page === 0} onClick={() => setPage(page - 1)} className="rounded-full px-4 py-2 ring-1 ring-ink/20">‹ 앞장</button>
-        <span className="text-sm text-ink/50">{page === 0 ? "표지" : page === last ? "합계" : `${page} / ${trips.length}`}</span>
-        <button disabled={page === last} onClick={() => setPage(page + 1)} className="rounded-full px-4 py-2 ring-1 ring-ink/20">넘기기 ›</button>
-      </div>
-    </div>
-  );
-}
-
 export default function MeLab() {
   const [open, setOpen] = useState<Open>(null);
   const [name, setName] = useState("지수");
   const [pay, setPay] = useState("https://qr.kakaopay.com/FXXXXXXXX");
+  const [to, setTo] = useState("민호");
   const close = () => setOpen(null);
-  const owe = trips.filter((t) => t.net !== 0).length;
-  const wood = "#a87b50", woodDark = "#5a3e28";
+  const get = dues.filter((d) => d.amt > 0).reduce((a, d) => a + d.amt, 0), send = dues.filter((d) => d.amt < 0).reduce((a, d) => a - d.amt, 0);
+  const unread = letters.filter((l) => !l.read).length;
   return (
     <main className="mx-auto min-h-dvh max-w-md bg-[#f6ece2] px-3 pb-24 pt-[calc(env(safe-area-inset-top)+12px)]">
       <p className="mb-4 rounded bg-ink px-3 py-2 text-sm text-paper">견본 · 동네 로고 집을 누르면 오는 "내 집" (가짜 데이터)</p>
       <nav className="mb-3 flex items-center justify-between">
         <span className="compact rounded-full bg-ink/10 px-3 py-1.5 text-sm">← 동네로</span>
-        {/* 내 집은 문패가 제목: 여행 집의 벽돌 지붕 대신 나무 문패 */}
         <span className="rotate-[-2deg] rounded-md border-2 px-4 py-1 font-title text-xl text-[#f6e8d8] shadow" style={{ background: wood, borderColor: woodDark }}>{name}네</span>
         <span className="w-16" />
       </nav>
 
-      {/* 방 하나: 나무 틀 + 벽지 + 마루 */}
-      <section className="relative aspect-[4/5] w-full overflow-hidden rounded-[28px] border-[10px] shadow-inner" style={{ borderColor: woodDark }} aria-label="내 방">
+      {/* 방 */}
+      <section className="relative aspect-[4/5] w-full overflow-hidden rounded-t-[28px] border-[10px] border-b-0" style={{ borderColor: woodDark }} aria-label="내 방">
         <div className="absolute inset-0" style={{ background: "repeating-linear-gradient(90deg, #efe2cf 0 18px, #e9d9c2 18px 20px)" }} aria-hidden />
-        <div className="absolute inset-x-0 bottom-0 h-[24%]" style={{ background: `repeating-linear-gradient(90deg, #c89a6c 0 44px, ${wood} 44px 46px)`, borderTop: `6px solid ${woodDark}` }} aria-hidden />
-        <div className="absolute bottom-[5%] left-[34%] h-[10%] w-[44%] rounded-[50%] bg-m2/40" aria-hidden />
-        {/* 창문 */}
-        <div className="absolute left-[38%] top-[8%] h-[20%] w-[26%] rounded-sm border-[5px] bg-[#cfe3ea]" style={{ borderColor: woodDark }} aria-hidden>
-          <div className="absolute inset-y-0 left-1/2 w-1 -translate-x-1/2" style={{ background: woodDark }} />
-        </div>
-        {/* 천장 등 */}
-        <div className="absolute left-[50%] top-0 h-[6%] w-px bg-ink/60" aria-hidden /><div className="absolute left-[46.5%] top-[6%] h-[3%] w-[7%] rounded-t-full bg-m3" aria-hidden />
+        <div className="absolute inset-x-0 bottom-0 h-[22%]" style={{ background: `repeating-linear-gradient(90deg, #c89a6c 0 44px, ${wood} 44px 46px)`, borderTop: `6px solid ${woodDark}` }} aria-hidden />
+        <div className="absolute bottom-[5%] left-[30%] h-[9%] w-[42%] rounded-[50%] bg-m2/40" aria-hidden />
 
-        {/* 장식장: 유리문 진열장, 3단 × 3칸 = 최근 9채. 더 있으면 +n */}
-        <Hit label={`장식장 · 다녀온 집 ${trips.length}`} onClick={() => setOpen("shelf")} className="bottom-[20%] left-[4%] h-[58%] w-[30%]">
-          <span className="absolute inset-0 rounded-t-md border-[5px]" style={{ background: wood, borderColor: woodDark }} />
-          <span className="absolute inset-[7%] rounded-sm bg-[#f3e9dc]/90 ring-2 ring-white/60" />
-          {[0, 1, 2].map((r) => <span key={r} className="absolute inset-x-[7%] h-[3%]" style={{ top: `${7 + (r + 1) * 28.5}%`, background: woodDark }} />)}
-          {trips.slice(0, 9).map((t, i) => (
-            <span key={t.name} className="absolute w-[26%]" style={{ left: `${9 + (i % 3) * 28}%`, top: `${12 + Math.floor(i / 3) * 28.5}%` }}><Model t={t} className="w-full" /></span>))}
-          {trips.length > 9 && <span className="absolute bottom-[3%] right-[8%] rounded-full bg-brick px-1.5 text-[10px] text-white">+{trips.length - 9}</span>}
+        {/* 창문 = 창밖 이웃집 (자주 본 이웃일수록 가깝게 = 크게) */}
+        <Hit label={`창밖 이웃 ${neighbors.length}`} onClick={() => setOpen("friends")} className="left-[33%] top-[6%] h-[25%] w-[36%]">
+          <span className="absolute inset-0 overflow-hidden rounded-t-[40%] border-[5px] bg-[#cfe3ea]" style={{ borderColor: woodDark }}>
+            <span className="absolute inset-x-0 bottom-0 h-[22%] bg-[#b8cf9c]" />
+            {neighbors.map((n, i) => {
+              const s = 30 - i * 5;
+              return <svg key={n.name} viewBox="0 0 20 18" className="absolute" style={{ width: `${s}%`, left: `${[6, 60, 34, 82][i]}%`, bottom: `${12 + i * 4}%` }} aria-hidden>
+                <polygon points="10,1 19,8 1,8" style={{ fill: n.color }} /><rect x="3" y="8" width="14" height="9" fill="#fff" stroke="var(--color-ink)" strokeWidth="1" />
+                <rect x="8.5" y="11.5" width="3" height="3" fill="#f2c96b" /></svg>;
+            })}
+          </span>
+          <span className="absolute inset-y-[5px] left-1/2 w-1 -translate-x-1/2" style={{ background: woodDark }} />
         </Hit>
 
-        {/* 액자 = 이웃 */}
-        <Hit label={`이웃 ${neighbors.length}명`} onClick={() => setOpen("friends")} className="right-[5%] top-[9%] h-[18%] w-[26%]">
-          {neighbors.slice(0, 3).map((n, i) => (
-            <span key={n.name} className="absolute block rounded-sm border-[3px] bg-white p-0.5" style={{ borderColor: woodDark, width: "46%", left: `${[0, 52, 26][i]}%`, top: `${[0, 6, 52][i]}%`, transform: `rotate(${[-4, 3, -1][i]}deg)` }}>
-              <span className="flex aspect-square items-center justify-center font-title text-[11px] text-white" style={{ background: n.color }}>{n.name.slice(0, 1)}</span>
-            </span>))}
+        {/* 둥근 나무 유리장: 다리·윗장식·칸 조명·유리 반사, 모형 아래 이름표 */}
+        <Hit label={`장식장 · 다녀온 집 ${trips.length}`} onClick={() => setOpen("shelf")} className="bottom-[20%] left-[4%] h-[60%] w-[30%]">
+          <span className="absolute inset-x-0 bottom-[3%] top-0 rounded-t-[999px] border-[5px]" style={{ background: wood, borderColor: woodDark }} />
+          <span className="absolute inset-x-[10%] bottom-[7%] top-[9%] overflow-hidden rounded-t-[999px] bg-[#fbf4ea]" style={{ boxShadow: "inset 0 0 0 2px #fff" }}>
+            {[0, 1, 2].map((r) => <span key={r} className="absolute inset-x-0 h-[2.5%]" style={{ top: `${30 + r * 24}%`, background: woodDark }} />)}
+            {[0, 1, 2].map((r) => <span key={r} className="absolute left-1/2 h-[10%] w-[60%] -translate-x-1/2 rounded-[50%] bg-[#f2c96b]/25" style={{ top: `${10 + r * 24}%` }} />)}
+            {trips.slice(0, 6).map((t, i) => (
+              <span key={t.name} className="absolute w-[40%]" style={{ left: `${8 + (i % 2) * 46}%`, top: `${13 + Math.floor(i / 2) * 24}%` }}><Model t={t} className="w-full" /></span>))}
+            <span className="absolute -left-[20%] top-0 h-[140%] w-[14%] rotate-[25deg] bg-white/50" />
+          </span>
+          <span className="absolute -bottom-0 left-[10%] h-[4%] w-[8%]" style={{ background: woodDark }} /><span className="absolute -bottom-0 right-[10%] h-[4%] w-[8%]" style={{ background: woodDark }} />
+          {trips.length > 6 && <span className="absolute bottom-[9%] right-[12%] rounded-full bg-brick px-1.5 text-[10px] text-white">+{trips.length - 6}</span>}
         </Hit>
 
-        {/* 책상 + 장부 + 저금통 */}
-        <span className="absolute bottom-[24%] right-[5%] h-[14%] w-[40%]" aria-hidden>
+        {/* 냉장고 + 자석으로 붙은 고지서 (받을 돈·보낼 돈이 바로 보임) */}
+        <Hit label="냉장고 고지서" onClick={() => setOpen("bill")} className="bottom-[20%] right-[4%] h-[54%] w-[27%]">
+          <span className="absolute inset-0 rounded-xl border-[3px] border-ink bg-[#f4f1ea]" />
+          <span className="absolute inset-x-0 top-[34%] h-[3px] bg-ink" />
+          <span className="absolute right-[10%] top-[14%] h-[12%] w-[5%] rounded bg-ink/60" /><span className="absolute right-[10%] top-[44%] h-[16%] w-[5%] rounded bg-ink/60" />
+          <span className="absolute left-[10%] top-[40%] w-[66%] rotate-[-3deg] bg-white px-1 py-1 text-left shadow ring-1 ring-ink/15">
+            <i className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rounded-full bg-brick" />
+            <span className="block text-center text-[8px] tracking-widest text-ink/50">고지서</span>
+            <span className="block text-[9px] leading-tight text-m5">받을 {Math.round(get / 1000)}천</span>
+            <span className="block text-[9px] leading-tight text-brick">보낼 {Math.round(send / 1000)}천</span>
+          </span>
+          <span className="absolute bottom-0 left-[12%] h-[3%] w-[12%] bg-ink" /><span className="absolute bottom-0 right-[12%] h-[3%] w-[12%] bg-ink" />
+        </Hit>
+
+        {/* 작은 탁자 + 정면 돼지 저금통 */}
+        <span className="absolute bottom-[21.5%] left-[40%] h-[11%] w-[22%]" aria-hidden>
           <span className="absolute inset-x-0 top-0 h-[22%] rounded-sm" style={{ background: wood, border: `3px solid ${woodDark}` }} />
-          <span className="absolute bottom-0 left-[8%] top-[20%] w-2" style={{ background: woodDark }} /><span className="absolute bottom-0 right-[8%] top-[20%] w-2" style={{ background: woodDark }} />
+          <span className="absolute bottom-0 left-[12%] top-[20%] w-1.5" style={{ background: woodDark }} /><span className="absolute bottom-0 right-[12%] top-[20%] w-1.5" style={{ background: woodDark }} />
         </span>
-        <Hit label="관리비 장부" onClick={() => setOpen("book")} className="bottom-[37.5%] right-[29%] h-[9%] w-[11%]">
-          <span className="absolute inset-0 rounded-sm border-2 border-ink bg-m2" /><span className="absolute inset-y-0 left-0 w-1.5 bg-[#4f5a3a]" />
-          {owe > 0 && <span className="absolute -top-2 right-1 h-3 w-1.5 bg-brick" />}
-        </Hit>
-        <Hit label="저금통 · 송금" onClick={() => setOpen("pay")} className="bottom-[37.5%] right-[9%] w-[16%]">
-          <svg viewBox="0 0 40 28" className="w-full" aria-hidden>
-            <ellipse cx="20" cy="16" rx="15" ry="10" fill="#f2b8c6" stroke="var(--color-ink)" strokeWidth="2" /><rect x="17" y="5" width="7" height="2" rx="1" fill="var(--color-ink)" />
-            <circle cx="30" cy="13" r="1.5" fill="var(--color-ink)" /><ellipse cx="35" cy="17" rx="3" ry="2.5" fill="#f2b8c6" stroke="var(--color-ink)" strokeWidth="1.5" />
-            <rect x="10" y="24" width="3" height="4" fill="var(--color-ink)" /><rect x="26" y="24" width="3" height="4" fill="var(--color-ink)" />
-          </svg>
-        </Hit>
-
-        {/* 화분 (장식) */}
-        <span className="absolute bottom-[22%] left-[37%] w-[9%]" aria-hidden>
-          <span className="mx-auto block h-6 w-full rounded-t-full bg-m5" /><span className="mx-auto block h-4 w-[70%] rounded-b bg-brick" />
-        </span>
+        <Hit label="저금통 · 송금" onClick={() => setOpen("pay")} className="bottom-[31.5%] left-[43%] w-[16%]"><Pig className="w-full" /></Hit>
       </section>
 
-      {/* 방 아래: 현관 줄 (문패 고치기 · 나가기) */}
-      <div className="mt-4 flex items-center justify-center gap-3 text-sm">
-        <button onClick={() => setOpen("name")} className="rounded-full px-3 py-1.5 ring-1 ring-ink/20">🪵 문패 고치기</button>
-        <button onClick={() => setOpen("door")} className="rounded-full px-3 py-1.5 ring-1 ring-ink/20">🚪 나가기</button>
-      </div>
+      {/* 방 밖 현관: 우편함 · 문패 달린 현관문 */}
+      <section className="relative h-28 rounded-b-[28px] border-[10px] border-t-[6px] bg-[#d9cdb8]" style={{ borderColor: woodDark }} aria-label="현관">
+        <div className="absolute inset-x-0 bottom-0 h-5 bg-m2/50" aria-hidden />
+        <button onClick={() => setOpen("mail")} aria-label={`우편함 · 편지 ${letters.length}${unread ? `, 새 편지 ${unread}` : ""}`} className="absolute bottom-3 left-[14%] w-16">
+          <svg viewBox="0 0 60 70" className="w-full" aria-hidden>
+            <rect x="28" y="34" width="5" height="34" fill={woodDark} />
+            <path d="M8 34V20a14 14 0 0 1 28 0v14z" fill="var(--color-brick)" stroke="var(--color-ink)" strokeWidth="2.5" />
+            <rect x="12" y="24" width="20" height="3" rx="1.5" fill="var(--color-ink)" opacity=".6" />
+            <rect x="38" y={unread ? 6 : 20} width="3" height="14" fill="var(--color-ink)" />
+            <rect x="41" y={unread ? 6 : 20} width="12" height="8" fill={unread ? "var(--color-m3)" : "#bbb"} stroke="var(--color-ink)" strokeWidth="1.5" />
+          </svg>
+          {unread > 0 && <span className="absolute -right-1 top-0 rounded-full bg-brick px-1.5 text-[10px] text-white">{unread}</span>}
+          <span className="block text-center text-[10px] text-ink/70">우편함</span>
+        </button>
+        <button onClick={() => setOpen("door")} aria-label="현관문 · 나가기" className="absolute bottom-3 right-[16%] h-[78%] w-16 rounded-t-xl border-[3px] border-ink bg-m5/80">
+          <span className="absolute left-1/2 top-2 -translate-x-1/2 whitespace-nowrap rounded-sm border px-1 text-[9px] text-[#f6e8d8]" style={{ background: wood, borderColor: woodDark }}>{name}</span>
+          <span className="absolute right-1.5 top-1/2 h-2 w-2 rounded-full bg-ink" />
+        </button>
+        <button onClick={() => setOpen("name")} className="absolute bottom-3 left-1/2 -translate-x-1/2 text-[11px] text-ink/60 underline">문패 고치기</button>
+      </section>
       <p className="mt-2 text-center text-xs text-ink/45">● 카카오 · 지수짱</p>
 
+      {open === "bill" && <Sheet title="냉장고 고지서" onClose={close}>
+        <div className="grid grid-cols-2 gap-2 text-center">
+          <div className="rounded-xl bg-white p-3 ring-1 ring-ink/10"><p className="text-xs text-ink/50">받을 돈</p><p className="text-2xl text-m5">{won(get)}</p></div>
+          <div className="rounded-xl bg-white p-3 ring-1 ring-ink/10"><p className="text-xs text-ink/50">보낼 돈</p><p className="text-2xl text-brick">{won(send)}</p></div>
+        </div>
+        <p className="mb-2 mt-5 text-sm text-ink/60">사람별 · 여행 집 🏠 + 구멍가게 영수증 🧾</p>
+        <ul className="space-y-2">{dues.map((d) => (
+          <li key={d.who + d.from} className="flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 text-sm ring-1 ring-ink/10">
+            <span>{d.kind === "house" ? "🏠" : "🧾"}</span>
+            <span className="min-w-0 flex-1"><b>{d.amt > 0 ? `${d.who} → 나` : `나 → ${d.who}`}</b><span className="block truncate text-xs text-ink/50">{d.from}</span></span>
+            <span className={d.amt > 0 ? "text-m5" : "text-brick"}>{won(Math.abs(d.amt))}</span>
+          </li>))}</ul>
+        <p className="mt-3 text-center text-xs text-ink/45">누르면 그 집·영수증의 정산으로 가요</p>
+      </Sheet>}
+      {open === "mail" && <Sheet title={`우편함 · 편지 ${letters.length}통`} onClose={close}>
+        <ul className="space-y-3">{letters.map((l) => (
+          <li key={l.from + l.at} className="relative rounded-sm bg-white p-3 text-sm shadow ring-1 ring-ink/10" style={{ backgroundImage: "repeating-linear-gradient(transparent 0 23px, rgba(62,59,47,.07) 23px 24px)" }}>
+            {!l.read && <span className="absolute -right-1.5 -top-1.5 rounded-full bg-brick px-1.5 text-[10px] text-white">새 편지</span>}
+            <p className="flex justify-between text-xs text-ink/50"><span><i className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: l.color }} />{l.from}이 · {l.where}</span><span>{l.at}</span></p>
+            <p className="mt-1.5 leading-6">{l.text}</p>
+          </li>))}</ul>
+        <button onClick={() => setOpen("write")} className="mt-4 w-full rounded-xl bg-ink py-3 text-paper">✉️ 편지 쓰기</button>
+        <p className="mt-2 text-center text-[11px] text-ink/45">같은 집에서 지낸 이웃(로그인한 사람)에게만 보낼 수 있어요</p>
+      </Sheet>}
+      {open === "write" && <Sheet title="편지 쓰기" onClose={close}>
+        <p className="mb-1.5 text-sm">받는 이웃</p>
+        <div className="mb-3 flex flex-wrap gap-1.5">{neighbors.map((n) => (
+          <button key={n.name} onClick={() => setTo(n.name)} className={`compact rounded-full px-3 py-1 text-sm ring-1 ${to === n.name ? "bg-ink text-paper ring-ink" : "ring-ink/15"}`}>{n.name}</button>))}</div>
+        <textarea rows={5} className="w-full rounded-sm bg-white p-3 leading-6" placeholder={`${to}에게…`}
+          style={{ backgroundImage: "repeating-linear-gradient(transparent 0 23px, rgba(62,59,47,.07) 23px 24px)" }} />
+        <button className="mt-3 w-full rounded-xl bg-brick py-3 text-white">우체통에 넣기</button>
+      </Sheet>}
+      {open === "friends" && <Sheet title={`창밖 이웃 ${neighbors.length}명`} onClose={close}>
+        <p className="mb-3 text-xs text-ink/50">같은 집에서 지낸 사람들이 저절로 이웃이 돼요. 자주 본 순</p>
+        <ul className="space-y-2">{neighbors.map((n) => (
+          <li key={n.name} className="flex items-center gap-3 rounded-xl bg-white px-3 py-2 ring-1 ring-ink/10">
+            <svg viewBox="0 0 20 18" className="w-9 shrink-0" aria-hidden><polygon points="10,1 19,8 1,8" style={{ fill: n.color }} /><rect x="3" y="8" width="14" height="9" fill="#fff" stroke="var(--color-ink)" strokeWidth="1" /></svg>
+            <span className="min-w-0 flex-1">{n.name}<span className="block text-xs text-ink/50">같이 간 집 {n.n}곳</span></span>
+            <button onClick={() => { setTo(n.name); setOpen("write"); }} className="compact rounded-full px-3 py-1 text-sm ring-1 ring-ink/15">✉️ 편지</button>
+          </li>))}</ul>
+      </Sheet>}
       {open === "shelf" && <Sheet title={`장식장 · 다녀온 집 ${trips.length}채`} onClose={close}>
         <p className="mb-3 text-xs text-ink/50">다녀온 여행은 동네에서 여기로 옮겨 와요. 누르면 그 집으로 들어가요</p>
-        <ul className="grid grid-cols-3 gap-x-3 gap-y-4">
-          {trips.map((t) => (
-            <li key={t.name} className="text-center">
-              <Model t={t} className="mx-auto w-full max-w-[5.5rem]" />
-              <p className="mt-1 truncate text-sm">{t.flag && `${t.flag} `}{t.name}</p>
-              <p className="text-[11px] text-ink/45">{t.dates}</p><p className="text-[11px]">{status(t)}</p>
-            </li>))}
-        </ul>
+        <ul className="grid grid-cols-3 gap-x-3 gap-y-4">{trips.map((t) => (
+          <li key={t.name} className="text-center"><Model t={t} className="mx-auto w-full max-w-[5.5rem]" />
+            <p className="mt-1 truncate text-sm">{t.flag && `${t.flag} `}{t.name}</p><p className="text-[11px] text-ink/45">{t.dates}</p></li>))}</ul>
       </Sheet>}
-      {open === "book" && <Sheet title="관리비 장부" onClose={close}><Book /></Sheet>}
-      {open === "pay" && <Sheet title="저금통 · 송금 정보" onClose={close}>
+      {open === "pay" && <Sheet title="돼지 저금통 · 송금 정보" onClose={close}>
+        <Pig className="mx-auto mb-3 w-24" />
         <p className="mb-3 text-xs text-ink/50">적어 두면 📨 정산 요청 글에 "나에게 보내기"가 붙어요 (내가 받을 돈이 있을 때만)</p>
         <label className="block text-sm">카카오페이 송금 링크<input className="mt-1 w-full" placeholder="https://qr.kakaopay.com/…" value={pay} onChange={(e) => setPay(e.target.value)} /></label>
-        <p className="mt-1 text-[11px] text-ink/45">카카오페이 앱 → 송금 → 송금코드(QR) → 링크 복사</p>
-      </Sheet>}
-      {open === "friends" && <Sheet title={`이웃 ${neighbors.length}명`} onClose={close}>
-        <p className="mb-3 text-xs text-ink/50">같은 집에서 지낸 사람들이 저절로 걸려요. 자주 본 순</p>
-        <div className="grid grid-cols-2 gap-4">{neighbors.map((n, i) => (
-          <div key={n.name} className="rounded-sm border-4 bg-white p-2 text-center" style={{ borderColor: woodDark, transform: `rotate(${[-2, 2, 1.5, -1.5][i % 4]}deg)` }}>
-            <div className="flex aspect-[4/3] items-center justify-center font-title text-3xl text-white" style={{ background: n.color }}>{n.name.slice(0, 1)}</div>
-            <p className="mt-2">{n.name}</p><p className="text-[11px] text-ink/50">같이 간 집 {n.n}곳</p>
-          </div>))}</div>
       </Sheet>}
       {open === "name" && <Sheet title="문패" onClose={close}>
         <label className="block text-sm">내 기본 이름<input autoFocus className="mt-1.5 w-full" value={name} onChange={(e) => setName(e.target.value)} /></label>
