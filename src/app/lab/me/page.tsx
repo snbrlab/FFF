@@ -1,6 +1,6 @@
 "use client";
 // 내 집(/me) 디자인 견본 6 — 동네 로고 집을 누르면 오는 "내 방" (가짜 데이터). 다른 AI 의견 반영(12-14).
-// 방: 둥근 유리장(다녀온 집 모형) · 창밖 이웃집(이웃) · 벽걸이 달력(이번 달 쓴 돈 → 월별) · 빈티지 책상 = 가계부(장부·계산기·영수증 꽂이, 메모에 받을/보낼) · 정면 돼지 저금통(송금)
+// 방: 둥근 유리장(다녀온 집 모형) · 창밖 이웃집(이웃) · 벽걸이 일력(오늘 날짜, 장식) · 빈티지 책상 = 가계부(장부·계산기·영수증 꽂이, 메모에 받을/보낼) · 정면 돼지 저금통(송금)
 // 1층 현관: 왼쪽 35% 집 밖 마당(우편함: 편지 + 자동 청구서) | 갈색 외벽선 | 오른쪽 실내 현관(아치 현관문 = 동네로 · 열쇠걸이 = 내 정보 · 여행 가방)
 // 누를 수 있는 가구만 살짝 움직인다(움직임 줄이기면 멈춤) + 숫자 딱지 + 첫 방문 손글씨 안내(가구 3개)
 import { useState, type ReactNode } from "react";
@@ -150,6 +150,7 @@ export default function MeLab() {
   const get = dues.filter((d) => d.amt > 0).reduce((a, d) => a + d.amt, 0), send = dues.filter((d) => d.amt < 0).reduce((a, d) => a - d.amt, 0);
   const bills = dues.filter((d) => d.amt < 0).length, unread = letters.filter((l) => !l.read).length;
   const thisMonth = months.at(-1)![1], lastMonth = months.at(-2)![1];
+  const today = new Date(); // 한국 시간: 브라우저 날짜 그대로 (toISOString 안 씀)
   const badge = (n: number) => n > 0 && <span className="absolute -right-1.5 -top-1.5 z-10 min-w-5 rounded-full bg-brick px-1.5 text-center text-[10px] leading-5 text-white shadow">{n}</span>;
   return (
     <main className="mx-auto min-h-dvh max-w-md bg-[#f6ece2] px-3 pb-24 pt-[calc(env(safe-area-inset-top)+12px)]">
@@ -179,14 +180,14 @@ export default function MeLab() {
           <span className="absolute inset-y-[5px] left-1/2 w-1 -translate-x-1/2" style={{ background: woodDark }} />
         </Hit>
 
-        {/* 벽걸이 달력: 이번 달 쓴 돈 → 가계부(월별) */}
-        <Hit label="이번 달" onClick={() => setOpen("book")} className="right-[7%] top-[8%] w-[22%]">
-          <span className="a-sway block rounded-sm bg-white shadow ring-1 ring-ink/15">
-            <span className="block rounded-t-sm bg-brick py-0.5 text-center text-[10px] text-white">12월</span>
-            <span className="block px-1 py-1.5 text-center"><span className="block text-[9px] text-ink/50">쓴 돈</span><span className="block text-xs tabular-nums">{Math.round(thisMonth / 10000 * 10) / 10}만</span></span>
-          </span>
+        {/* 벽걸이 일력: 오늘 날짜 (장식 — 가계부는 아래 책상에서) */}
+        <span className="absolute right-[8%] top-[8%] w-[20%] rotate-[2deg] rounded-sm bg-white text-center shadow ring-1 ring-ink/15" aria-label={`오늘 ${today.getMonth() + 1}월 ${today.getDate()}일`}>
           <span className="absolute -top-2 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-ink" />
-        </Hit>
+          <span className="block rounded-t-sm bg-brick py-0.5 text-[10px] text-white">{today.getMonth() + 1}월</span>
+          <span className={`block font-title text-3xl leading-tight ${today.getDay() === 0 ? "text-brick" : ""}`}>{today.getDate()}</span>
+          <span className="block pb-1 text-[10px] text-ink/50">{"일월화수목금토"[today.getDay()]}요일</span>
+          <span className="block h-1 border-t border-dashed border-ink/20" />
+        </span>
 
         {/* 둥근 나무 유리장 */}
         <Hit label={`장식장 · 다녀온 집 ${trips.length}`} onClick={() => setOpen("shelf")} className="bottom-[20%] left-[4%] h-[60%] w-[29%]">
@@ -230,6 +231,11 @@ export default function MeLab() {
         <Hit label="저금통" onClick={() => setOpen("pay")} className="bottom-[39.5%] right-[7%] w-[13%]">
           <Pig className="w-full" /><span className="a-glint absolute -top-1 left-[45%] h-2 w-2 rotate-45 bg-[#fff6c4]" />
         </Hit>
+        {/* 첫 방문 안내 (방): 그림 위에 바로 — 화살표가 장식장·책상을 가리킨다 */}
+        {tour && <button onClick={() => setTour(false)} aria-label="안내 닫기" className="absolute inset-0 z-30 bg-ink/50 text-left text-lg text-[#fdf1b8]">
+          <span className="absolute bottom-[3%] left-[5%] -rotate-2">↑ 다녀온 집은 장식장에 모여요</span>
+          <span className="absolute right-[6%] top-[27%] rotate-2 text-right">쓴 돈·정산은<br />가계부 책상 ↓</span>
+        </button>}
       </section>
 
       {/* 1층 현관: 왼쪽 35% = 집 밖 마당(하늘·잔디·돌길·우편함·화분), 갈색 외벽선, 오른쪽 65% = 실내 현관(현관문·열쇠걸이·여행 가방) */}
@@ -277,18 +283,13 @@ export default function MeLab() {
           <span className="absolute inset-x-0 bottom-0 top-[14%] rounded-md border-[3px] border-ink bg-m3" />
           <span className="absolute inset-y-[24%] left-[30%] w-1 bg-ink/40" /><span className="absolute inset-y-[24%] right-[30%] w-1 bg-ink/40" />
         </span>
+        {/* 첫 방문 안내 (현관): 우편함 */}
+        {tour && <button onClick={() => setTour(false)} aria-label="안내 닫기" className="absolute inset-0 z-30 bg-ink/50 text-left text-lg text-[#fdf1b8]">
+          <span className="absolute left-[22%] top-[22%] -rotate-2">← 편지·청구서는 우편함으로</span>
+          <span className="absolute bottom-3 right-[8%] rounded-full bg-[#fdf1b8] px-3 py-1 text-sm text-ink">알겠어요</span>
+        </button>}
       </section>
       <p className="mt-2 text-center text-xs text-ink/45">● 카카오 · 지수짱</p>
-
-      {/* 첫 방문 손글씨 안내: 가구 3개 */}
-      {tour && <div className="fixed inset-0 z-40 bg-ink/45" onClick={() => setTour(false)} role="dialog" aria-label="집들이 안내">
-        <div className="mx-auto mt-28 max-w-md space-y-10 px-6 text-xl text-[#fdf1b8]">
-          <p className="-rotate-3">↙ 다녀온 집은 장식장에 모여요</p>
-          <p className="rotate-2 text-right">쓴 돈·정산은 가계부 책상 ↘</p>
-          <p className="-rotate-2">↙ 편지·청구서는 우편함으로</p>
-          <p className="pt-6 text-center text-base text-white underline">알겠어요</p>
-        </div>
-      </div>}
 
       {open === "book" && <Sheet title="가계부" onClose={close}>
         <div className="grid grid-cols-2 gap-2 text-center">
