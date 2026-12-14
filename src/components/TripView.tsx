@@ -115,9 +115,15 @@ export default function TripView({ id }: { id: string }) {
     const i = trip.members.indexOf(legacyNick);
     if (i >= 0 && !seats.some((x) => x.slot === i)) db.rpc("claim_seat", { p_trip: id, p_slot: i }).then(() => load());
   }, [session, trip, seats, mySlot, legacyNick, db, id, load]);
-  async function claim(slot: number) {
+  // 로그인이 끝나기 전에 받은 스냅샷은 "내 호실"을 모른다(내 문도 잠김으로 보임) → 로그인한 계정이 정해지면 다시 받는다
+  const uid = session?.user.id;
+  useEffect(() => { if (uid) load(); }, [uid, load]);
+  // 문 누르기 = 입주. 잠긴 문도 먼저 시도한다: 내 호실이면 서버가 그대로 들여보내고(같은 계정), 남의 호실일 때만 안내
+  async function claim(slot: number, locked = false) {
     const { error } = await db.rpc("claim_seat", { p_trip: id, p_slot: slot });
-    setDoorMsg(error ? (error.code === "23505" ? "방금 다른 친구가 들어갔어요" : error.message) : "");
+    setDoorMsg(!error ? "" : error.code !== "23505" ? error.message : locked
+      ? `${301 + slot}호는 다른 친구가 들어갔어요. 내 호실인데 잠겼으면, 집에 들어간 친구에게 "집 관리 → 호실 비워 주기"를 부탁하세요`
+      : "방금 다른 친구가 들어갔어요");
     load();
   }
   async function joinNew() {
@@ -170,7 +176,7 @@ export default function TripView({ id }: { id: string }) {
           <p className="mb-4 text-center text-xs text-ink/55">내 호실 문을 눌러 들어오세요. 한 번 들어가면 그 호실은 내 카카오 계정 것이에요</p>
           <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3">
             {members.map((m, i) => takenBy(i)
-              ? <Door key={m} name={m} members={members} onClick={() => setDoorMsg(`${301 + i}호는 다른 친구가 들어갔어요. 내 호실인데 잠겼으면, 집에 들어간 친구에게 "집 관리 → 호실 비워 주기"를 부탁하세요`)}>
+              ? <Door key={m} name={m} members={members} onClick={() => claim(i, true)}>
                   <span className="mt-1 block text-xs text-ink/50">🔒 입주 완료</span></Door>
               : <Door key={m} name={m} members={members} onClick={() => pick(m)} />)}
           </div>
