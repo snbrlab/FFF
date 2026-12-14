@@ -26,15 +26,28 @@ export function useSession() {
   return { session, ready, err };
 }
 
-// 카카오 로그인 시작: 돌아올 곳 = 지금 페이지(주소·?to= 그대로)
-export function kakaoStart() {
+// 아이폰 홈 화면 앱(또는 설치한 앱 창)인지
+export const isStandalone = () =>
+  typeof window !== "undefined" && (matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true);
+
+// 무작위 값: randomUUID 는 iOS 15.4+ 라서 옛 폰에서 던지면 버튼이 "아무 일 없음"이 된다 → getRandomValues 로
+const rand = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+
+// 카카오 로그인 시작: 돌아올 곳 = 지금 페이지(주소·?to= 그대로). 실패하면 이유를 돌려준다(조용히 멈추지 않게)
+// 홈 화면 앱에서는 prompt=login: 카카오톡 앱 자동 로그인으로 넘어가면 사파리로 돌아가 버리거나(저장소가 달라 로그인 안 됨) 넘어가다 막혀서,
+// 앱 안에서 카카오계정 로그인 화면을 바로 띄운다
+export function kakaoStart(): string {
   const rest = process.env.NEXT_PUBLIC_KAKAO_REST_KEY;
-  if (!rest) return alert("카카오 로그인 설정이 없어요 (NEXT_PUBLIC_KAKAO_REST_KEY)");
-  const st = crypto.randomUUID();
-  try { localStorage.setItem(NONCE, st); } catch {}
-  const q = new URLSearchParams({ client_id: rest, redirect_uri: `${location.origin}/api/kakao/callback`, response_type: "code",
-    scope: "openid profile_nickname profile_image", state: `${location.pathname}${location.search}|${st}` });
-  location.href = `https://kauth.kakao.com/oauth/authorize?${q}`;
+  if (!rest) return "카카오 로그인 설정이 없어요 (NEXT_PUBLIC_KAKAO_REST_KEY)";
+  try {
+    const st = rand();
+    try { localStorage.setItem(NONCE, st); } catch { return "이 브라우저가 저장소를 막고 있어요 (개인정보 보호 모드?)"; }
+    const q = new URLSearchParams({ client_id: rest, redirect_uri: `${location.origin}/api/kakao/callback`, response_type: "code",
+      scope: "openid profile_nickname profile_image", state: `${location.pathname}${location.search}|${st}` });
+    if (isStandalone()) q.set("prompt", "login");
+    location.assign(`https://kauth.kakao.com/oauth/authorize?${q}`);
+    return "";
+  } catch (e) { return `카카오로 못 넘어갔어요: ${(e as Error).message}`; }
 }
 
 // 카카오에서 돌아왔으면(# 뒤 kakao_id_token / kakao_error) 로그인하고 주소에서 토큰을 지운다. 오류면 문구를 돌려준다

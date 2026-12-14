@@ -1,11 +1,20 @@
 "use client";
 // 현관 로그인 화면: 로그인 안 했으면 동네·집 대신 이걸 그린다. 집 링크로 왔으면 어느 집에 초대받았는지(현관 = trip_lobby)를 보여 준다.
-import { kakaoStart } from "@/lib/auth";
+import { useState } from "react";
+import { isStandalone, kakaoStart } from "@/lib/auth";
 import { colorOf } from "@/lib/who";
 
 export type Lobby = { id: string; name: string; members: string[]; seats: { slot: number; mine: boolean }[] };
 
 export default function Gate({ lobby, err }: { lobby?: Lobby | null; err?: string }) {
+  // 누르면 바로 "가는 중…", 오류면 문구, 4초 지나도 이 화면에 그대로면(카카오로 안 넘어감) 다시 누르기 안내 + 진단 한 줄
+  const [going, setGoing] = useState(false), [startErr, setStartErr] = useState(""), [stuck, setStuck] = useState(false);
+  const start = () => {
+    setStartErr(""); setStuck(false); setGoing(true);
+    const e = kakaoStart();
+    if (e) { setStartErr(e); setGoing(false); return; }
+    setTimeout(() => { if (document.visibilityState === "visible") { setStuck(true); setGoing(false); } }, 4000);
+  };
   return (
     <main className="mx-auto flex min-h-[90dvh] max-w-sm flex-col justify-center p-6 text-center">
       <svg viewBox="0 0 120 100" className="mx-auto w-28" aria-hidden>
@@ -30,11 +39,13 @@ export default function Gate({ lobby, err }: { lobby?: Lobby | null; err?: strin
         <p className="mt-3 text-xs text-ink/50">로그인하고 내 호실 문을 고르면 들어가요</p>
       </div> : <p className="mt-6 text-ink/70">친구들과 같이 짜고, 같이 쓰고, 같이 보는 여행 집</p>}
 
-      <button onClick={kakaoStart} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#FEE500] py-3.5 text-[#191919] shadow-sm">
+      <button onClick={start} disabled={going} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#FEE500] py-3.5 text-[#191919] shadow-sm">
         <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden><path fill="#191919" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.9 5.3 4.7 6.7l-1 3.6c-.1.3.3.6.6.4l4.2-2.8c.5.1 1 .1 1.5.1 5.5 0 10-3.6 10-8S17.5 3 12 3z" /></svg>
-        카카오로 시작하기
+        {going ? "카카오로 가는 중…" : "카카오로 시작하기"}
       </button>
-      {err && <p className="mt-3 text-sm text-m0">{err}</p>}
+      {(startErr || err) && <p className="mt-3 text-sm text-m0">{startErr || err}</p>}
+      {stuck && <p className="mt-3 text-xs leading-relaxed text-ink/60">카카오 화면이 안 뜨나요? 한 번 더 눌러 주세요.<br />그래도 안 되면 이 줄을 알려 주세요:
+        <span className="mt-1 block break-all font-mono text-[10px] text-ink/45">{isStandalone() ? "홈화면앱" : "브라우저"} · {navigator.userAgent.match(/OS [\d_]+|Android [\d.]+/)?.[0] ?? "?"} · {navigator.userAgent.match(/(CriOS|FxiOS|KAKAOTALK|Version)\/[\d.]+/)?.[0] ?? ""}</span></p>}
       <p className="mt-4 text-xs leading-relaxed text-ink/45">카카오 닉네임만 받아요 (이메일·전화번호 X).<br />폰을 바꿔도 로그인하면 내 집들이 그대로 보여요.</p>
     </main>
   );
