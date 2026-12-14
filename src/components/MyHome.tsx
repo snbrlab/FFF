@@ -1,7 +1,7 @@
 "use client";
 // 내 집(/me): 동네 로고 집을 누르면 오는 "내 방". 여행 집(3층 단면)과 다르게 방 하나 실내 + 가구 = 기능 (docs/ME_PLAN.md).
 //   장식장 = 다녀온 집 · 창밖 = 이웃 · 일력 = 오늘(누르면 여행 간 날이 표시된 달력) · 책상: 노트 = 가계부(기간별 내 몫), 계산기 = 영수증 목록(정산 남은·끝난) · 저금통 = 송금 링크
-//   현관: 우편함 = 청구서(내가 보낼 돈, 정산에서 저절로 — 편지는 다음 단계) · 현관문 = 동네로 · 열쇠걸이 = 내 정보(기본 이름·로그아웃)
+//   현관: 우편함 = 청구서(내가 보낼 돈, 정산에서 저절로 — 편지는 다음 단계) · 현관문 = 로그아웃(동네로는 위 버튼) · 열쇠걸이 = 내 정보(기본 이름)
 // 데이터: 내가 입주한 집(my_trips) + 이 기기의 구멍가게 영수증(cc:receipts, 그 영수증에서 고른 이름) → 집마다 trip_snapshot → src/lib/me.ts 로 계산. DB 변경 없음.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
@@ -212,6 +212,12 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
     const { error } = await authClient().auth.updateUser({ data });
     setSaved(error ? error.message : "저장했어요"); setTimeout(() => setSaved(""), 2000);
   };
+  // 현관문 = 로그아웃 (동네로는 위 "← 동네로")
+  const logout = async () => {
+    if (!confirm("이 기기에서 로그아웃할까요? 다시 카카오로 들어오면 내 집들이 그대로 있어요")) return;
+    if (demo) return;
+    await signOut(); location.href = "/";
+  };
   const badge = (n: number) => n > 0 && <span className="absolute -right-1.5 -top-1.5 z-10 min-w-5 rounded-full bg-brick px-1.5 text-center text-[10px] leading-5 text-white shadow">{n}</span>;
   const title = (meta.home_name || nicknameOf(session) || "우리") + "네";
   const pane = (t: string, k: Open, body: ReactNode) => open === k && <Sheet title={t} onClose={close}>{body}</Sheet>;
@@ -319,13 +325,13 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
               <rect x="37.5" y={billBooks.length ? 2 : 16} width="2.5" height="8" fill={billBooks.length ? "var(--color-m3)" : "#bbb"} /></g>
           </svg>
         </Hit>
-        <a href="/" aria-label="현관문 · 동네로 나가기" className="group absolute bottom-9 left-[50%] h-[68%] w-[22%]">
+        <button onClick={logout} aria-label="현관문 · 로그아웃" className="group absolute bottom-9 left-[50%] h-[68%] w-[22%]">
           <span className="absolute inset-0 rounded-t-[999px] border-[6px] bg-m5" style={{ borderColor: wood }} />
           <span className="absolute inset-x-[16%] top-[7%] h-[22%] rounded-t-[999px] border-[3px] bg-[#cfe3ea]" style={{ borderColor: woodDark }} />
           <span className="absolute inset-x-[18%] top-[38%] h-[22%] rounded-sm border-2 border-ink/25" /><span className="absolute inset-x-[18%] top-[66%] h-[22%] rounded-sm border-2 border-ink/25" />
           <span className="absolute right-[12%] top-[58%] h-3 w-3 rounded-full bg-m3 ring-2 ring-ink/40" />
-          <span className={`absolute left-1/2 top-full mt-1 -translate-x-1/2 ${TAG}`}>동네로 나가기</span>
-        </a>
+          <span className={`absolute left-1/2 top-full mt-1 -translate-x-1/2 ${TAG}`}>로그아웃</span>
+        </button>
         <Hit label="내 열쇠" onClick={() => setOpen("keys")} className="right-[8%] top-[6%] w-[14%]">
           <span className="block h-2.5 rounded-sm" style={{ background: wood, border: `2px solid ${woodDark}` }} />
           <span className="flex justify-around">{["var(--color-m3)", "var(--color-m1)"].map((c, i) => (
@@ -398,7 +404,7 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
         <p className="mt-1 text-xs text-ink/50">새 집·영수증을 만들 때 "첫 번째 = 나" 칸에 자동으로 들어가요</p>
         <button onClick={() => save({ home_name: name.trim() })} className="mt-3 w-full rounded-xl bg-ink py-3 text-paper">저장 {saved && `· ${saved}`}</button>
         <p className="mt-6 text-sm text-ink/60">● 카카오 · {nicknameOf(session) || "로그인됨"}</p>
-        <button onClick={async () => { await signOut(); location.href = "/"; }} className="mt-2 w-full rounded-xl py-3 ring-1 ring-ink/20">로그아웃</button>
+        <p className="mt-1 text-xs text-ink/45">로그아웃은 현관문을 눌러요</p>
       </>)}
     </main>
   );
