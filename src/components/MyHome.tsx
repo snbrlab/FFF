@@ -454,8 +454,10 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
           <span className="a-sway absolute right-[2%] top-[18%] h-[45%] w-[38%] bg-white shadow-sm ring-1 ring-ink/15" />
           <span className="absolute bottom-0 right-[6%] h-[5%] w-[30%] rounded bg-ink" />
         </Hit>
-        <Hit label="저금통" onClick={() => setOpen("pay")} className="bottom-[39.5%] right-[4%] w-[12%]">
-          <Pig className="w-full" /><span className="a-glint absolute -top-1 left-[45%] h-2 w-2 rotate-45 bg-[#fff6c4]" />
+        <Hit label="저금통" onClick={() => setOpen("pay")} className="bottom-[37.8%] right-[5%] w-[12%]">
+          {/* 책상 위에 앉은 그림자 (svg 아래 여백만큼 내려 발이 상판에 닿게) */}
+          <span aria-hidden className="absolute -bottom-[2px] left-[12%] h-[10%] w-[76%] rounded-[50%] bg-ink/25" />
+          <Pig className="relative w-full" /><span className="a-glint absolute -top-1 left-[45%] h-2 w-2 rotate-45 bg-[#fff6c4]" />
         </Hit>
         {tour && <button onClick={endTour} aria-label="안내 닫기" className="absolute inset-0 z-30 bg-ink/50 text-left text-lg text-[#fdf1b8]">
           <span className="absolute right-[6%] top-[30%] rotate-2 text-right">노트는 가계부, 계산기는<br />영수증·정산 ↓</span>
