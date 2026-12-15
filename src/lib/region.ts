@@ -2,7 +2,7 @@
 export type Look = "kr" | "jp" | "cn" | "eu" | "us" | "sea";
 
 // 집 짓기 칩에 먼저 보이는 나라 (나머지는 "다른 나라" 목록)
-export const FREQUENT = ["jp", "tw", "vn", "th", "ph", "sg", "hk", "cn", "us", "gu", "fr", "it", "es", "gb"];
+export const FREQUENT = ["jp", "tw", "vn", "th", "ph", "my", "id", "sg", "hk", "cn", "us", "gu", "fr", "it", "es", "gb"];
 
 const EURO = "at be hr cy ee fi fr de gr ie it lv lt lu mt nl pt sk si es".split(" ");
 const EUROPE = [...EURO, ..."gb ch cz hu pl dk se no is ro bg rs ba me al mk tr ad mc sm va li".split(" ")];
