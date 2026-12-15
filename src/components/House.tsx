@@ -35,11 +35,11 @@ export type FloorKey = "4F" | "3F" | "2F" | "1F";
 export type FloorDef = { k: FloorKey; name: string; summary: string; body: ReactNode };
 
 // here: 입주민이 지금 집에 있는지 (3F 문 열기·안내판 불빛). mat: 현관 매트 글자 (D-day)
-export default function House({ title, subtitle, floors, members, me, top, here, mat, footer, look, flag }: {
-  title: string; subtitle: string; floors: FloorDef[]; members: string[]; me: string; top?: ReactNode;
+export default function House({ title, subtitle, floors, members, me, top, here, mat, footer, look, flag, first = ["4F"] }: {
+  title: string; subtitle: string; floors: FloorDef[]; members: string[]; me: string; top?: ReactNode; first?: FloorKey[];
   here?: (m: string) => Here; mat?: string; footer?: ReactNode; look?: Look; flag?: string;
 }) {
-  const [openF, setOpenF] = useState<FloorKey[]>(["4F"]); // 처음엔 4F 사랑방만 (들어오면 메모·가고 싶은 곳부터)
+  const [openF, setOpenF] = useState<FloorKey[]>(first); // 처음엔 4F 사랑방만 (들어오면 메모·가고 싶은 곳부터). 집들이는 보여 주는 맨 위층
   const toggle = (k: FloorKey) => setOpenF((o) => (o.includes(k) ? o.filter((x) => x !== k) : [...o, k]));
   const go = (k: FloorKey) => { // 안내도에서 누르면 펴고 그 층으로 스크롤
     setOpenF((o) => (o.includes(k) ? o : [...o, k]));

@@ -44,8 +44,8 @@ export function Linkify({ text }: { text: string }) {
   })}</>;
 }
 
-type Acts = {
-  onPin: (n: Note) => void; onRemove: (n: Note) => void; onPhoto: (base: string) => void;
+type Acts = { // onPin·onRemove 가 없으면 구경 모드(집들이): 고정 표시만, 철거 없음
+  onPin?: (n: Note) => void; onRemove?: (n: Note) => void; onPhoto: (base: string) => void;
   onReply?: (n: Note, text: string) => Promise<boolean> | boolean; onRemoveReply?: (t: Tab) => void;
 };
 
@@ -57,7 +57,8 @@ function Postit({ n, members, acts, select }: { n: Note; members: string[]; acts
       style={{ background: paper(n.by, members) }}>
       {select
         ? <span className={`absolute -top-2 left-1/2 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full border-2 border-ink text-xs ${select.on ? "bg-brick text-white" : "bg-white"}`} aria-hidden>{select.on ? "✓" : ""}</span>
-        : <button onClick={() => acts.onPin(n)} aria-label={n.pinned ? "고정 해제" : "맨 위에 고정"} aria-pressed={n.pinned}
+        : !acts.onPin ? (n.pinned && <span className="absolute -top-2 left-1/2 -translate-x-1/2 text-lg" aria-label="고정">📌</span>)
+        : <button onClick={() => acts.onPin!(n)} aria-label={n.pinned ? "고정 해제" : "맨 위에 고정"} aria-pressed={n.pinned}
             className={`absolute -top-2 left-1/2 -translate-x-1/2 text-lg ${n.pinned ? "" : "opacity-30 hover:opacity-80"}`}>📌</button>}
       {n.photo && <Polaroid base={n.photo} onOpen={() => acts.onPhoto(n.photo!)} tilt={-tilt(n.id) * 1.5} />}
       {n.text && <p className={`flex-1 whitespace-pre-wrap break-words ${isLong(n.text) && !wide ? "line-clamp-6" : ""}`}><Linkify text={n.text} /></p>}
@@ -65,7 +66,7 @@ function Postit({ n, members, acts, select }: { n: Note; members: string[]; acts
       {!!n.replies?.length && <Flags tabs={n.replies} members={members} onRemove={select ? undefined : acts.onRemoveReply} />}
       <div className="mt-2 flex items-end justify-between gap-1 text-xs text-ink/60">
         <span className="min-w-0"><Who name={n.by} members={members} /><br />{n.at}</span>
-        {!select && <button onClick={() => acts.onRemove(n)} className="shrink-0 text-m0 underline">철거</button>}</div>
+        {!select && acts.onRemove && <button onClick={() => acts.onRemove!(n)} className="shrink-0 text-m0 underline">철거</button>}</div>
     </div>
   );
   if (select) return (
@@ -103,7 +104,7 @@ function StackCard({ s, members, onOpen }: { s: Stack; members: string[]; onOpen
 }
 
 // 펼친 집게: 아래에서 올라오는 판, 옆으로 넘겨 보기. 표지 바꾸기 · 한 장 빼기 · 이름 · 집게 풀기
-function StackSheet({ s, members, acts, bundling, onClose }: { s: Stack; members: string[]; acts: Acts; bundling: Bundling; onClose: () => void }) {
+function StackSheet({ s, members, acts, bundling, onClose }: { s: Stack; members: string[]; acts: Acts; bundling?: Bundling; onClose: () => void }) { // bundling 없음 = 구경
   const [title, setTitle] = useState(s.title ?? "");
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -117,20 +118,21 @@ function StackSheet({ s, members, acts, bundling, onClose }: { s: Stack; members
       <div className="sheet-up absolute inset-x-0 bottom-0 mx-auto max-h-[88dvh] max-w-2xl overflow-y-auto rounded-t-2xl bg-paper px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-2 shadow-2xl">
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-ink/20" aria-hidden />
         <div className="mb-2 flex items-center gap-2">
-          <input className="min-w-0 flex-1" maxLength={20} placeholder="집게 이름 (선택)" aria-label="집게 이름" value={title} onChange={(e) => setTitle(e.target.value)} />
-          {title.trim() !== (s.title ?? "") && <button onClick={() => bundling.onRename(s, title.trim())} className="shrink-0 rounded-lg bg-ink px-3 text-xs text-paper">이름 저장</button>}
+          {bundling ? <input className="min-w-0 flex-1" maxLength={20} placeholder="집게 이름 (선택)" aria-label="집게 이름" value={title} onChange={(e) => setTitle(e.target.value)} />
+            : <b className="min-w-0 flex-1">{s.title ?? "집게"}</b>}
+          {bundling && title.trim() !== (s.title ?? "") && <button onClick={() => bundling.onRename(s, title.trim())} className="shrink-0 rounded-lg bg-ink px-3 text-xs text-paper">이름 저장</button>}
           <button onClick={onClose} aria-label="닫기" className="compact flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink/50 hover:bg-ink/10">✕</button>
         </div>
         <p className="mb-3 flex text-xs text-ink/50"><span className="flex-1">{s.notes.length}장 · 옆으로 넘겨 보세요</span>
-          <button onClick={() => bundling.onUnbundle(s)} className="underline">집게 풀기</button></p>
+          {bundling && <button onClick={() => bundling.onUnbundle(s)} className="underline">집게 풀기</button>}</p>
         <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-3 pt-3">
           {s.notes.map((n, i) => (
             <li key={n.id} className="w-[78%] max-w-xs shrink-0 snap-center">
               <Postit n={n} members={members} acts={acts} />
-              <div className="mt-2 flex gap-3 text-xs text-ink/60">
+              {bundling && <div className="mt-2 flex gap-3 text-xs text-ink/60">
                 {i === 0 ? <span>표지</span> : <button onClick={() => bundling.onCover(s, n)} className="underline">맨 앞으로</button>}
                 <button onClick={() => bundling.onLeave(n)} className="underline">묶음에서 빼기</button>
-              </div>
+              </div>}
             </li>))}
         </ul>
       </div>
@@ -140,8 +142,8 @@ function StackSheet({ s, members, acts, bundling, onClose }: { s: Stack; members
 
 export function MemoBoard({ notes, stacks = [], members, onPost, onPin, onRemove, onReply, onRemoveReply, err, photos = false, bundling }: {
   notes: Note[]; stacks?: Stack[]; members: string[]; photos?: boolean; bundling?: Bundling; err?: string;
-  onPost: (text: string, uploads?: Upload[], bundle?: { title: string } | null) => Promise<boolean> | boolean;
-  onPin: (n: Note) => void; onRemove: (n: Note) => void;
+  onPost?: (text: string, uploads?: Upload[], bundle?: { title: string } | null) => Promise<boolean> | boolean; // 없으면 구경 모드: 붙이기 칸 없음
+  onPin?: (n: Note) => void; onRemove?: (n: Note) => void;
   onReply?: (n: Note, text: string) => Promise<boolean> | boolean; onRemoveReply?: (t: Tab) => void;
 }) {
   const [text, setText] = useState("");
@@ -174,7 +176,7 @@ export function MemoBoard({ notes, stacks = [], members, onPost, onPin, onRemove
   async function post() {
     const t = text.trim(); if ((!t && !uploads.length) || busy) return;
     setBusy(true);
-    if (await onPost(t, uploads, uploads.length > 1 && together ? { title: newTitle.trim() } : null)) {
+    if (await onPost!(t, uploads, uploads.length > 1 && together ? { title: newTitle.trim() } : null)) {
       setText(""); setNewTitle(""); uploads.forEach((u) => URL.revokeObjectURL(u.picked.preview)); setUploads([]);
     }
     setBusy(false);
@@ -205,7 +207,7 @@ export function MemoBoard({ notes, stacks = [], members, onPost, onPin, onRemove
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-2">
+      {onPost && <div className="flex gap-2">
         <textarea className="min-w-0 flex-1 resize-none" rows={2} maxLength={1000}
           placeholder={uploads.length > 1 ? "첫 장에 쓸 글 (선택)" : "다 같이 볼 메모를 붙여요 (공지, 준비물, 먹고 싶은 것…)"}
           value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.metaKey || e.ctrlKey) && post()} />
@@ -213,7 +215,7 @@ export function MemoBoard({ notes, stacks = [], members, onPost, onPin, onRemove
           <label className="flex w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-blush text-lg hover:bg-blush/70" title="사진 붙이기 (메모당 1장, 여러 장 고르면 한 장씩)" aria-label="사진 붙이기">
             <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { pick(e.target.files); e.target.value = ""; }} />📷</label>)}
         <button onClick={post} disabled={busy || shrinking > 0 || (!text.trim() && !uploads.length)} className="rounded-lg bg-ink px-4 text-white">
-          {busy ? (uploads.length ? "올리는 중…" : "붙이는 중…") : "붙이기"}</button></div>
+          {busy ? (uploads.length ? "올리는 중…" : "붙이는 중…") : "붙이기"}</button></div>}
 
       {/* 붙일 사진 미리보기: 사진마다 메모 한 장. 둘째 장부터는 한 줄 설명을 따로 달 수 있다 */}
       {(shrinking > 0 || uploads.length > 0) && (
@@ -269,7 +271,7 @@ export function MemoBoard({ notes, stacks = [], members, onPost, onPin, onRemove
         ))}
         {notes.length === 0 && <p className="col-span-full py-6 text-center text-sm text-ink/40">비어 있어요. 첫 메모를 붙여 보세요</p>}
       </ul>
-      {open && bundling && <StackSheet s={open} members={members} acts={acts} bundling={bundling} onClose={() => setOpenStack(null)} />}
+      {open && <StackSheet s={open} members={members} acts={acts} bundling={bundling} onClose={() => setOpenStack(null)} />}
       {view && <PhotoView base={view} onClose={() => setView(null)} />}
     </div>
   );

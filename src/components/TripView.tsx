@@ -224,7 +224,7 @@ export default function TripView({ id }: { id: string }) {
               <path d="M5 17V4.5A1.5 1.5 0 0 1 6.5 3h7A1.5 1.5 0 0 1 15 4.5V17M3 17h14" /><circle cx="12" cy="10.5" r=".8" fill="currentColor" /></svg>
             동네로 나가기</a>
           <div className="ml-auto flex items-center gap-2">
-            <Invite title={trip.name} />
+            <Invite title={trip.name} warm={async (fl) => { const { data, error } = await db.rpc("open_house", { p_trip: id, p_floors: fl }); return error ? null : (data as string); }} />
             <button title={seats === undefined ? "내 이름 바꾸기" : "내 호실에서 나가기"} aria-label="내 호실" onClick={() => {
               if (seats === undefined) { try { localStorage.removeItem(key); } catch {} setLegacyNick(""); } else if (mySlot != null) release(mySlot, true); }}
               className="compact rounded bg-ink px-2.5 py-1.5 text-sm text-brick">{unitOf(nick, members)}호 {nick}</button>
@@ -237,6 +237,12 @@ export default function TripView({ id }: { id: string }) {
           <summary className="cursor-pointer select-none py-2 text-center">집 관리</summary>
           <div className="mt-1 space-y-3 text-left">
             <AddMembers db={db} trip={trip} reload={load} />
+            {/* 집들이(0021): 보낸 구경 링크를 모두 막는다 */}
+            <button onClick={async () => {
+              if (!confirm("보낸 집들이 링크를 모두 닫을까요? 받은 사람은 더 구경할 수 없어요")) return;
+              const { data, error } = await db.rpc("close_open_houses", { p_trip: id });
+              alert(error ? error.message : data ? `집들이 링크 ${data}개를 닫았어요` : "열린 집들이 링크가 없어요");
+            }} className="w-full rounded-xl bg-white p-3 text-left text-sm text-ink shadow-sm ring-1 ring-ink/10">🎉 집들이 링크 모두 닫기</button>
             <TripRegion db={db} trip={trip} places={places} hasSpends={exps.length > 0} reload={load} />
             <TripDates db={db} trip={trip} places={places} exps={exps} reload={load} />
             {/* 호실 비워 주기: 폰·카카오 계정을 바꿔 자기 호실에 못 들어오는 친구 구제 (입주민 모두가 공동 집주인) */}

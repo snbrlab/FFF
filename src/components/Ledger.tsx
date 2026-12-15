@@ -13,7 +13,7 @@ import { digits, fmt, fromMinor, krwOf, rateOf, toMinor, won, type Live } from "
 import { isAbroad } from "@/lib/region";
 const CATS = ["식비", "교통", "숙소", "입장/체험", "쇼핑", "면세", "기타"];
 // 낸 사람 표시: 공금 · 한 명 = 색 이름 · 여럿 = 모두/이름·이름 (똑같이 나눠 냄)
-const payerLabel = (e: Expense, members: string[]) => {
+export const payerLabel = (e: Expense, members: string[]) => {
   const ps = payersOf(e);
   if (ps[0] === POT) return "💰 공금";
   if (ps.length === 1) return <Who name={ps[0]} members={members} />;
