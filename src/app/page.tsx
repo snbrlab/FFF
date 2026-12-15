@@ -69,6 +69,10 @@ export default function Home() {
   const [loaded, setLoaded] = useState(false);
   const [gone, setGone] = useState(0);
   const [building, setBuilding] = useState(false); // 공사 안내판이 펼쳐져 있는지
+  // 첫 방문 손글씨 안내(내 집 cc:me:tour 와 같은 방식): 한 번 보면(누르면) 다시 안 나온다
+  const [tour, setTour] = useState(false);
+  useEffect(() => { try { if (!localStorage.getItem("cc:town:tour")) setTour(true); } catch {} }, []);
+  const endTour = () => { setTour(false); try { localStorage.setItem("cc:town:tour", "1"); } catch {} };
   const [painting, setPainting] = useState<Entry | null>(null); // 지붕 꾸미기 판
   const [roofs, setRoofs] = useState<Roofs | null>(null); // 저장 전에도 바로 보이게 (null = 계정 정보 그대로)
   const [name, setName] = useState("");
@@ -216,13 +220,15 @@ export default function Home() {
           {/* 로고 집 = 내 집 (/me) */}
           <a href="/me" aria-label="내 집으로" title="내 집" className="block transition hover:-translate-y-0.5"><Logo /></a>
           <div className="absolute bottom-0.5 left-full ml-1"><NewsPole /></div>
+          {tour && <span className="pointer-events-none absolute left-full top-full z-40 ml-2 mt-1 w-24 rotate-2 text-lg leading-tight text-[#fdf1b8]">↑ 업데이트<br />소식</span>}
+          {tour && <span className="pointer-events-none absolute right-full top-full z-40 mr-2 mt-1 w-28 -rotate-2 text-right text-lg leading-tight text-[#fdf1b8]">↑ 모임 영수증<br />정산은 여기서</span>}
           {/* 왼쪽: 구멍가게 (하루 모임 영수증, 집과 따로) */}
           <div className="absolute bottom-0.5 right-full mr-1"><ShopKiosk left={slips.filter((s) => s.left).length} /></div>
         </div>
         <p className="mt-2 font-title text-xl">우리 동네</p>
         {/* 내 집 문패(→ /me) + 로그아웃. 문패 이름 = 열쇠걸이 기본 이름, 없으면 카카오 닉네임 */}
         {/* 내 집 입구: 아치 문(내 이름 문패) + "○○네 집" + 안에 뭐가 있는지 → 눌러 보고 싶게. 로그아웃은 작게 따로 */}
-        <a href="/me" className="group mx-auto mt-3 flex w-fit items-center gap-3 rounded-2xl bg-white py-2 pl-2 pr-4 text-left shadow-md ring-1 ring-ink/10 transition hover:-translate-y-0.5">
+        <a href="/me" className="group relative mx-auto mt-3 flex w-fit items-center gap-3 rounded-2xl bg-white py-2 pl-2 pr-4 text-left shadow-md ring-1 ring-ink/10 transition hover:-translate-y-0.5">
           <svg viewBox="0 0 40 48" className="h-12 w-10 shrink-0 transition group-hover:rotate-[-2deg]" aria-hidden>
             <path d="M4 46V20a16 16 0 0 1 32 0v26z" fill="#a87b50" stroke="#5a3e28" strokeWidth="2.5" />
             <path d="M9 46V22a11 11 0 0 1 22 0v24" fill="none" stroke="#5a3e28" strokeWidth="1.2" opacity=".5" />
@@ -231,9 +237,14 @@ export default function Home() {
           </svg>
           <span><span className="block font-title text-lg leading-tight">{(session.user.user_metadata?.home_name as string | undefined) || nicknameOf(session) || "내"}네 집 <span aria-hidden className="text-sm text-ink/40 transition group-hover:translate-x-0.5">→</span></span>
             <span className="block text-xs text-ink/50">가계부 · 영수증 · 달력 · 장식장</span></span>
+          {tour && <span className="pointer-events-none absolute right-0 top-full z-40 mt-1 translate-x-1/3 rotate-3 whitespace-nowrap text-lg text-[#fdf1b8]">↑ 마이페이지</span>}
         </a>
         <button onClick={() => signOut()} className="compact mt-2 text-xs text-ink/40 underline">로그아웃</button>
       </header>
+      {tour && <>
+        <button onClick={endTour} aria-label="안내 닫기" className="fixed inset-0 z-30 bg-ink/50" />
+        <p className="pointer-events-none relative z-40 -mt-2 mb-3 text-center text-lg text-[#fdf1b8]">{hasTown ? "새 여행은 맨 아래 '새 집 짓기'에서 기록해요 ↓" : "↓ 새 여행을 기록해요"}</p>
+      </>}
 
       {!hasTown && builder}
 

@@ -8,6 +8,9 @@ export type NewsKind = "신축" | "보수" | "철거";
 export type Release = { v: string; date: string; title: string; items: [NewsKind, string][] };
 
 export const NEWS: Release[] = [
+  { v: "0.19", date: "2026-12-15", title: "동네 안내", items: [
+    ["신축", "동네에 처음 오면 손글씨 안내가 한 번 떠요 (구멍가게 · 소식 · 마이페이지 · 새 집 짓기)"],
+  ]},
   { v: "0.18", date: "2026-12-15", title: "놀러 간 집", items: [
     ["신축", "로그인하고 집들이에 다녀오면 동네에 '놀러 간 집'이 생겨요 (문 앞에 선물, 누르면 다시 구경 · ✕로 빼기 · 닫힌 집들이는 저절로 빠져요)"],
     ["보수", "받은 링크 붙여넣기 칸에 집들이 링크도 돼요 (홈 화면 앱에서 집들이 가기)"],
