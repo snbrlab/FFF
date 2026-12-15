@@ -22,9 +22,10 @@ export const payerLabel = (e: Expense, members: string[]) => {
 export const SETTLE = "정산";
 
 // 공금 지갑: 걷기(1인 얼마 × 낸 사람 = 한 줄, 낸 사람 여럿) · 남은 돈 = 걷은 돈 − 💰공금으로 낸 지출. 정산은 settle.ts 가 남은 돈을 걷은 비율대로 돌려받은 걸로 친다
-function PotWallet({ db, trip, nick, reload, rows, pot, krw, onDel }: { db: SupabaseClient; trip: Trip; nick: string; reload: () => void; rows: Expense[];
+function PotWallet({ db, trip, nick, reload, rows, pot, krw, onDel, curs }: { db: SupabaseClient; trip: Trip; nick: string; reload: () => void; rows: Expense[]; curs: string[];
   pot: ReturnType<typeof potOf>; krw: (e: Expense) => number; onDel: (e: Expense) => void }) {
-  const cur = isAbroad(trip.region) ? trip.currency ?? "USD" : "KRW"; // ponytail: 걷기는 현지 통화(해외) 하나. 원으로 걷는 집이 많으면 통화 칩
+  // 걷는 통화: 해외 집은 지출과 같은 통화 칩(현지·쓴 통화·원·달러), 처음은 현지 통화. 남은 돈·합계는 원으로 환산
+  const [cur, setCur] = useState(isAbroad(trip.region) ? trip.currency ?? "USD" : "KRW");
   const [open, setOpen] = useState(false), [per, setPer] = useState(""), [who, setWho] = useState(trip.members), [err, setErr] = useState("");
   async function collect() {
     const one = toMinor(per, cur);
@@ -46,6 +47,8 @@ function PotWallet({ db, trip, nick, reload, rows, pot, krw, onDel }: { db: Supa
         <li key={e.id} className="flex gap-2"><span className="min-w-0 flex-1">{payersOf(e).length === trip.members.length ? "모두" : payersOf(e).join("·")} {fmt(Math.floor(e.amount / payersOf(e).length), e.currency)}씩 걷음{(e.currency ?? "KRW") !== "KRW" && ` ≈ ${won(krw(e))}`}</span>
           <button onClick={() => onDel(e)} className="shrink-0 text-m0 underline">철거</button></li>))}</ul>}
       {open ? <div className="mt-3 space-y-2 border-t border-dashed border-ink/15 pt-3">
+        {curs.length > 0 && <div className="flex flex-wrap gap-1.5">{curs.map((c) => <button key={c} onClick={() => { setCur(c); if (!digits(c)) setPer(per.split(".")[0]); }} aria-pressed={cur === c}
+          className={`rounded-full px-3 py-1 text-sm ring-1 ${cur === c ? "bg-ink text-paper ring-ink" : "bg-white text-ink/60 ring-ink/15"}`}>{curName(c)}</button>)}</div>}
         <div className="relative"><input className="w-full pr-12 text-right" inputMode={digits(cur) ? "decimal" : "numeric"} placeholder="1인 얼마" aria-label={`1인 금액(${cur})`}
           value={!per ? "" : digits(cur) ? per : Number(per).toLocaleString("ko-KR")} onChange={(e) => setPer(digits(cur) ? e.target.value.replace(/[^\d.]/g, "") : e.target.value.replace(/\D/g, ""))} />
           <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink/45">{cur === "KRW" ? "원" : cur}</span></div>
@@ -160,7 +163,7 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
         </div>
 
         <PotWallet db={db} trip={trip} nick={nick} reload={reload} rows={exps.filter((e) => e.category === POT_IN)}
-          pot={potOf(exps.map((e) => ({ ...e, amount: krw(e) })))} krw={krw} onDel={del} />
+          pot={potOf(exps.map((e) => ({ ...e, amount: krw(e) })))} krw={krw} onDel={del} curs={curs} />
 
         {abroad && <Rates db={db} trip={trip} live={live} nick={nick} reload={reload}
           used={[...new Set([trip.currency ?? "USD", ...spends.map((e) => e.currency ?? "KRW")])].filter((c) => c !== "KRW")} />}
