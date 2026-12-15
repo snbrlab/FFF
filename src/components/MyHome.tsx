@@ -2,7 +2,7 @@
 // 내 집(/me): 동네 로고 집을 누르면 오는 "내 방". 여행 집(3층 단면)과 다르게 방 하나 실내 + 가구 = 기능 (docs/ME_PLAN.md).
 //   장식장 = 다녀온 집 · 창밖 = 이웃 · 일력 = 오늘(누르면 여행 간 날이 표시된 달력) · 책상: 노트 = 가계부(기간별 내 몫), 계산기 = 영수증 목록(정산 남은·끝난) · 저금통 = 송금 링크
 //   현관: 우편함 = 청구서(내가 보낼 돈, 정산에서 저절로 — 편지는 다음 단계) · 현관문 = 로그아웃(동네로는 위 버튼) · 열쇠걸이 = 내 정보(기본 이름)
-// 데이터: 내가 입주한 집(my_trips) + 이 기기의 구멍가게 영수증(cc:receipts, 그 영수증에서 고른 이름) → 집마다 trip_snapshot → src/lib/me.ts 로 계산. DB 변경 없음.
+// 데이터: 내가 입주한 집·영수증(my_trips) + 아직 입주 안 한 옛 영수증(꽂이, 그 기기에서 고른 이름) → 집마다 trip_snapshot → src/lib/me.ts 로 계산. DB 변경 없음.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { anonClient, authClient, tripClient } from "@/lib/supabase";
@@ -29,9 +29,10 @@ const colors = ["var(--color-m0)", "var(--color-m1)", "var(--color-m2)", "var(--
 // 불러오기: 내 집들 + 이 기기 영수증 → Book (금액은 원)
 async function loadBooks(session: Session | null): Promise<Book[]> {
   const { data } = await anonClient().rpc("my_trips");
-  const houses = ((data ?? []) as { id: string; kind?: string }[]).filter((t) => t.kind !== "receipt").map((t) => ({ id: t.id, nick: "" }));
-  // 꽂이(이 기기 + 로그인했으면 계정)에서 영수증을 꺼내 그 영수증에서 고른 이름이 있는 것만
-  const receipts = syncShelf(session)
+  // 입주한 집·영수증(영수증도 이름을 고르면 입주) + 아직 입주 안 한 옛 영수증은 꽂이에서 이 기기에서 고른 이름으로
+  const houses = ((data ?? []) as { id: string }[]).map((t) => ({ id: t.id, nick: "" }));
+  const seen = new Set(houses.map((h) => h.id));
+  const receipts = syncShelf(session).filter((r) => !seen.has(r.id))
     .map((r) => ({ id: r.id, nick: (() => { try { return localStorage.getItem(`cc:nick:${r.id}`) ?? ""; } catch { return ""; } })() })).filter((r) => r.nick);
   const snaps = await Promise.all([...houses, ...receipts].map(async ({ id, nick }) => {
     const { data: s } = await tripClient(id).rpc("trip_snapshot");
@@ -41,7 +42,7 @@ async function loadBooks(session: Session | null): Promise<Book[]> {
     ? await fetch("/api/rates").then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
   return snaps.flatMap(({ s, nick }) => {
     const t = s?.trip; if (!t) return [];
-    const slot = s!.seats?.find((x) => x.mine)?.slot, me = t.kind === "receipt" ? nick : slot != null ? t.members[slot] : "";
+    const slot = s!.seats?.find((x) => x.mine)?.slot, me = slot != null ? t.members[slot] : t.kind === "receipt" ? nick : "";
     if (!me) return [];
     return [{ id: t.id, kind: t.kind === "receipt" ? "receipt" : "house", name: t.name, start: t.start_date, end: t.end_date, region: t.region, members: t.members, me,
       exps: s!.expenses.map((e) => ({ id: e.id, title: e.title, krw: krwOf(e, t, live), paid_by: e.paid_by, split_among: e.split_among, day: e.day, category: e.category, updated_at: e.updated_at, kakao_id: e.kakao_id })),

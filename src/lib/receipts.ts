@@ -44,5 +44,5 @@ export function rememberPeople(names: string[]) {
 export function forgetReceipt(id: string, session?: Session | null) {
   const list = readLocal().filter((x) => x.id !== id);
   writeLocal(list);
-  if (session) pushAccount(list);
+  if (session) { pushAccount(list); authClient().rpc("hide_trip", { p_trip: id }).then(() => {}, () => {}); } // 입주한 영수증이면 내 집 가계부에서도 빠지게 (다시 이름을 고르면 돌아옴)
 }

@@ -1,7 +1,7 @@
 "use client";
 // 영수증 화면 /r/<id>: 하루 모임 정산. 데이터는 집과 같은 표·같은 불러오기(fetchSnap), 그림은 Receipt(종이 한 장).
 // 보기는 이름 없이 바로. 고치거나 [보냈어요]를 누를 때 처음 한 번 "누구세요?"(참석자 칩) → 이 기기에 기억(cc:nick:<id>, 집과 같은 열쇠).
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { tripClient } from "@/lib/supabase";
 import type { Expense, Hist, Trip } from "@/lib/types";
 import { won } from "@/lib/money";
@@ -29,20 +29,21 @@ export default function ReceiptView({ id }: { id: string }) {
   const [exps, setExps] = useState<Expense[]>([]);
   const [hist, setHist] = useState<Hist[]>([]);
   const [nick, setNick] = useState("");
-  const [asking, setAsking] = useState<(() => void) | null>(null); // 이름을 고르면 이어서 할 일
+  const [asking, setAsking] = useState<((who: string) => void) | null>(null); // 이름을 고르면 이어서 할 일
   const [f, setF] = useState<Form | null>(null);
   const [hits, setHits] = useState<Hit[] | "busy" | null>(null); // 📍 카카오 가게 찾기 결과 ("무엇/어디" 칸 글자로 찾는다)
   const [adding, setAdding] = useState<string | null>(null); // ＋ 사람 입력
   const [err, setErr] = useState("");
   const [detail, setDetail] = useState<Transfer | null>(null);
   const { session } = useSession(); // 로그인했으면 꽂이를 계정에도 둔다
+  const [seats, setSeats] = useState<{ slot: number; mine: boolean }[] | undefined>(undefined); // 호실(0018). 로그인했으면 이름 고르기 = 그 이름 칸에 입주 → 친구·다른 기기
   const key = `cc:nick:${id}`;
 
   const load = useCallback(async () => {
     const s = await fetchSnap(db);
     if (!s) return;
     if (s.trip && s.trip.kind !== "receipt") return location.replace(`/t/${id}`); // 집 링크를 /r 로 연 경우
-    setTrip(s.trip); setExps(s.expenses); setHist(s.history);
+    setTrip(s.trip); setExps(s.expenses); setHist(s.history); setSeats(s.seats);
     if (!s.trip) return forgetReceipt(id, session); // 찢긴 영수증은 꽂이에서도 뺀다
     // 꽂이에 기억: 동네 구멍가게에 보인다 (로그인했으면 계정에도 → 다른 기기·앱에서도)
     const spends = s.expenses.filter((e) => e.category !== SETTLE);
@@ -53,15 +54,41 @@ export default function ReceiptView({ id }: { id: string }) {
   }, [db, id, session]);
   useEffect(() => { try { setNick(localStorage.getItem(key) ?? ""); } catch {} }, [key]);
   useEffect(() => { load(); const i = setInterval(() => !document.hidden && load(), 5000); return () => clearInterval(i); }, [load]);
+  // 로그인 + 이 기기에서 예전에 고른 이름이 비어 있으면 조용히 입주 (옛 영수증도 계정으로 이어지게). 집의 옛 이름 옮기기와 같은 방식.
+  // 이미 입주했으면 같은 칸을 한 번 더 → 꽂이 ✕ 로 숨겼던 것(hide_trip)이 다시 열면 돌아온다 (꽂이에 다시 꽂히는 것과 같이)
+  const tried = useRef(false);
+  useEffect(() => {
+    if (!session || !trip || !seats || tried.current) return;
+    tried.current = true;
+    const mine = seats.find((x) => x.mine)?.slot;
+    if (mine != null) { db.rpc("claim_seat", { p_trip: id, p_slot: mine }).then(() => {}); return; }
+    const i = trip.members.indexOf(nick);
+    if (i >= 0 && !seats.some((x) => x.slot === i)) db.rpc("claim_seat", { p_trip: id, p_slot: i }).then(() => load());
+  }, [session, trip, seats, nick, db, id, load]);
 
   if (trip === undefined) return <p className="p-10 text-center text-ink/50">영수증 꺼내는 중…</p>;
   if (trip === null) return <main className="p-10 text-center"><p className="text-ink/60">없는 영수증이에요. 링크를 다시 확인해 주세요.</p><a href="/" className="mt-4 inline-block underline">동네로</a></main>;
 
   const members = trip.members;
-  const me = members.includes(nick) ? nick : "";
+  // 내 이름: 입주했으면 그 호실(어느 기기든), 아니면 이 기기에 기억한 이름. 그 이름 칸에 다른 계정이 들어갔으면 다시 묻는다
+  const seated = session && seats !== undefined; // 로그인 + 0018 → 이름 고르기 = 입주
+  const mySlot = seats?.find((x) => x.mine)?.slot;
+  const takenByOther = (i: number) => !!seats?.some((x) => x.slot === i && !x.mine);
+  const me = seated && mySlot != null ? members[mySlot] ?? "" : members.includes(nick) && !(seated && takenByOther(members.indexOf(nick))) ? nick : "";
   // 고치는 일은 이름을 먼저: 없으면 "누구세요?"를 띄우고, 고르면 이어서 한다
-  const act = (fn: (who: string) => void) => (me ? fn(me) : setAsking(() => () => fn(localStorage.getItem(key) ?? "")));
-  const pick = (m: string) => { try { localStorage.setItem(key, m); } catch {} setNick(m); const next = asking; setAsking(null); next?.(); };
+  const act = (fn: (who: string) => void) => (me ? fn(me) : setAsking(() => fn));
+  const pick = async (m: string) => {
+    if (seated) {
+      const { error } = await db.rpc("claim_seat", { p_trip: id, p_slot: members.indexOf(m) });
+      if (error) return setErr(error.code === "23505" ? `'${m}'은(는) 다른 친구가 고른 이름이에요` : error.message);
+      load();
+    }
+    try { localStorage.setItem(key, m); } catch {} setNick(m); setErr(""); const next = asking; setAsking(null); next?.(m);
+  };
+  const unpick = async () => {
+    if (seated && mySlot != null) await db.rpc("release_seat", { p_trip: id, p_slot: mySlot });
+    try { localStorage.removeItem(key); } catch {} setNick(""); load();
+  };
 
   const items: Item[] = exps.filter((e) => e.category !== SETTLE).map((e) => ({ ...e, treat: e.category === TREAT }));
   const sent: Sent[] = exps.filter((e) => e.category === SETTLE).map((e) => ({ id: e.id, from: e.paid_by, to: e.split_among[0], amount: e.amount, at: md(e.updated_at) }));
@@ -176,8 +203,10 @@ export default function ReceiptView({ id }: { id: string }) {
       {err && <p className="mb-3 rounded bg-m0/15 px-3 py-2 text-sm text-m0">{err}</p>}
       {asking && (
         <div className="mb-4 rounded-xl border-2 border-ink bg-white p-3 text-center">
-          <p className="mb-2">누구세요? <span className="text-xs text-ink/50">(이 기기에서 한 번만)</span></p>
-          <div className="flex flex-wrap justify-center gap-1.5">{members.map((m) => chip(false, m, () => pick(m)))}</div>
+          <p className="mb-2">누구세요? <span className="text-xs text-ink/50">({seated ? "한 번 고르면 내 계정에 기억해요" : "이 기기에서 한 번만"})</span></p>
+          <div className="flex flex-wrap justify-center gap-1.5">{members.map((m, i) => seated && takenByOther(i)
+            ? <span key={m} className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-sm text-ink/35 ring-1 ring-ink/10" title="다른 친구가 고른 이름">🔒 {m}</span>
+            : chip(false, m, () => pick(m)))}</div>
           <button onClick={() => setAsking(null)} className="compact mt-2 text-xs text-ink/50 underline">그냥 볼게요</button>
         </div>)}
       <Receipt id={id} name={trip.name} date={trip.start_date} members={members} items={items} sent={sent} log={log}
@@ -196,7 +225,7 @@ export default function ReceiptView({ id }: { id: string }) {
         <button onClick={tear} className="compact text-xs text-m0/80 underline decoration-m0/30 underline-offset-2">영수증 찢기</button></p>
       {detail && <SettleDetail t={detail} members={members} cp={null} cpLabel="" onClose={() => setDetail(null)}
         rows={exps.map((e) => ({ id: e.id, title: e.title, amount: e.amount, paid_by: e.paid_by, split_among: e.split_among, isSettle: e.category === SETTLE, at: e.updated_at }))} />}
-      {me && <p className="mt-4 text-center text-xs text-ink/45">이 기기에서는 <b>{me}</b>(으)로 적어요 · <button className="underline" onClick={() => { try { localStorage.removeItem(key); } catch {} setNick(""); }}>바꾸기</button></p>}
+      {me && <p className="mt-4 text-center text-xs text-ink/45">{seated ? "나는" : "이 기기에서는"} <b>{me}</b>(으)로 적어요 · <button className="underline" onClick={unpick}>바꾸기</button></p>}
     </main>
   );
 }
