@@ -63,7 +63,15 @@ export default function OpenHouse({ code }: { code: string }) {
     <House title={trip.name} subtitle={sub} look={lookOf(trip.region)} flag={isAbroad(trip.region) ? flagOf(trip.region!) : undefined}
       floors={floors} members={members} me="" mat={matText(trip)} first={[floors[0].k]}
       side={<GuestCover count={guests.filter((g) => !g.memo_id).length} onOpen={() => setGbOpen(!gbOpen)} />}
-      top={<p className="mb-3 rounded-full bg-blush px-4 py-2 text-center text-sm">🎉 집들이에 왔어요 · 구경만 할 수 있어요</p>}
+      top={
+        // 동네로 나가기(집 화면과 같은 버튼). 로그인 안 한 손님은 동네 대신 로그인 화면이 나온다
+        <div className="mb-3 flex items-center gap-2">
+          <a href="/" title="우리 동네로 나가기" className="flex shrink-0 items-center gap-1.5 rounded-full bg-blush px-3 py-1.5 text-sm text-ink transition hover:bg-blush/70">
+            <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M5 17V4.5A1.5 1.5 0 0 1 6.5 3h7A1.5 1.5 0 0 1 15 4.5V17M3 17h14" /><circle cx="12" cy="10.5" r=".8" fill="currentColor" /></svg>
+            동네로 나가기</a>
+          <p className="ml-auto text-right text-xs text-ink/55">집들이 구경 중<br />고칠 수는 없어요</p>
+        </div>}
       footer={<><div className="mt-4"><GuestBook open={gbOpen} onClose={() => setGbOpen(false)} entries={guests.filter((g) => !g.memo_id)} onSign={(n, t) => sign(n, t)} /></div>
         {!gbOpen && <p className="mt-3 text-center text-sm"><button onClick={() => setGbOpen(true)} className="underline decoration-ink/30 underline-offset-4">현관 옆 방명록에 한마디 남기기</button></p>}
         <p className="mt-5 text-center text-xs text-ink/45"><a href="/" className="underline">3F</a> — 친구들과 같이 짜고, 같이 쓰고, 같이 보는 여행 집</p></>} />
