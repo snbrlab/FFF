@@ -11,7 +11,7 @@ import SettleDetail, { askToSettle } from "./SettleDetail";
 import { dayDate, tripDays, todayDay } from "@/lib/when";
 import { digits, fmt, fromMinor, krwOf, rateOf, toMinor, won, type Live } from "@/lib/money";
 import { isAbroad } from "@/lib/region";
-const CATS = ["식비", "교통", "숙소", "입장/체험", "쇼핑", "면세", "기타"];
+const CATS = ["식비", "교통", "숙소", "입장/체험", "쇼핑", "면세", "기타"]; // 면세는 해외 집에서만 (국내 집은 이미 면세로 적은 걸 고칠 때만 보임)
 // 낸 사람 표시: 공금 · 한 명 = 색 이름 · 여럿 = 모두/이름·이름 (똑같이 나눠 냄)
 export const payerLabel = (e: Expense, members: string[]) => {
   const ps = payersOf(e);
@@ -204,7 +204,7 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
               onClick={() => setF({ ...f, split: f.split.includes(m) ? f.split.filter((x) => x !== m) : [...f.split, m] })} />)}
           </Field>
           <Field label="분류">
-            {CATS.map((c) => <button key={c} onClick={() => setF({ ...f, category: c })} aria-pressed={f.category === c}
+            {CATS.filter((c) => c !== "면세" || abroad || f.category === c).map((c) => <button key={c} onClick={() => setF({ ...f, category: c })} aria-pressed={f.category === c}
               className={`rounded-full px-3 py-1.5 text-sm ring-1 ${f.category === c ? "bg-ink text-paper ring-ink" : "bg-white text-ink/60 ring-ink/15"}`}>{c}</button>)}
           </Field>
           {places.length > 0 && <label className="block text-xs text-ink/55">어디서 썼나요? (선택)

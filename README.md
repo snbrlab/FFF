@@ -86,7 +86,7 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 |---|---|
 | `trips` | name, start_date, end_date, `members text[]` |
 | `places` | trip_id, day(**0 = 4F 가고 싶은 곳 ★**, 1~ = n일차), pos(1024 간격), name, address, lat, lng, kakao_id, time, memo, updated_by |
-| `expenses` | trip_id, title, `amount int`(원), paid_by, `paid_among text[]`(낸 사람 여럿 = 똑같이 나눠 냄, null = paid_by 혼자, 여럿이면 paid_by = 첫 사람 — `0020`), `split_among text[]`, category(면세 포함), place_id, updated_by |
+| `expenses` | trip_id, title, `amount int`(원), paid_by, `paid_among text[]`(낸 사람 여럿 = 똑같이 나눠 냄, null = paid_by 혼자, 여럿이면 paid_by = 첫 사람 — `0020`), `split_among text[]`, category(면세는 해외 집에서만), place_id, updated_by |
 | `memos` | trip_id, text(사진만 있으면 비어도 됨), pinned, created_by(포스트잇 색), updated_by, parent_id(있으면 그 메모 아래 인덱스 스티커 = 댓글. 외래키 없음: 원래 메모를 철거하면 숨고 복구하면 다시 보임), **photo**(사진 경로 `<trip>/<uuid>`, 메모당 1장), **bundle_id**(집게 묶음, 외래키 없음) (`0002`, `0006`, `0012`, `0013`) |
 | `memo_bundles` | trip_id, title(선택, 20자), cover_id(표지), created_by, updated_by. 남은 메모가 2장 이상일 때만 집게로 보임 (`0013`) |
 | `visits` | (trip_id, member) PK, seen_at(서버 시각). 방을 보는 동안 1분마다 upsert → 3F 호실 문의 호수 옆 작은 불이 2분 안 환하게·10분 안 희미하게 켜짐. 이력 안 남김 (`0005_presence.sql`, `src/lib/presence.ts`) |
