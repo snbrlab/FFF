@@ -1,5 +1,6 @@
 "use client";
 // 1F 일정: 날짜별 장소 목록 + 카카오맵. 폰에서는 지도가 위, 장소 이름을 누르면 지도 핀 강조.
+import { dayDate, dayWeek } from "@/lib/when";
 import { Who } from "@/lib/who";
 import { Fragment, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -89,7 +90,8 @@ export default function Plan({ db, trip, places, nick, reload, days }: {
         <div className="flex flex-wrap gap-1.5">
           {Array.from({ length: days }, (_, i) => i + 1).map((d) => (
             <button key={d} onClick={() => { setDay(d); setSel(null); setPending(null); }}
-              className={`whitespace-nowrap rounded-full px-4 py-1.5 text-sm ${d === day ? "bg-ink text-paper" : "bg-ink/10"}`}>{d}일차</button>
+              className={`whitespace-nowrap rounded-2xl px-3.5 py-1 text-sm leading-tight ${d === day ? "bg-ink text-paper" : "bg-ink/10"}`}>
+              {d}일차<span className="block text-[11px] opacity-60">{dayDate(trip, d)} ({dayWeek(trip, d)})</span></button>
           ))}
         </div>
         {pending ? (
@@ -132,7 +134,7 @@ export default function Plan({ db, trip, places, nick, reload, days }: {
             </li>
           </Fragment>))}
           {pending && list.length > 0 && <Gap onClick={() => add(pending, list.length)} />}
-          {list.length === 0 && <p className="py-6 text-center text-sm text-ink/40">{day}일차에 갈 곳을 검색해서 추가하세요</p>}
+          {list.length === 0 && <p className="py-6 text-center text-sm text-ink/40">{day}일차({dayDate(trip, day)} {dayWeek(trip, day)}요일)에 갈 곳을 검색해서 추가하세요</p>}
         </ol>
       </div>
       <div className="order-first md:order-none"><TripMap trip={trip} places={list} sel={sel} /></div>

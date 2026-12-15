@@ -13,6 +13,7 @@ const utc = (ymd: string) => { const [y, m, d] = ymd.split("-").map(Number); ret
 export const tripDays = (t: { start_date: string; end_date: string }) => Math.max(1, Math.round((utc(t.end_date) - utc(t.start_date)) / 864e5) + 1);
 // d일차의 날짜 "12.6"
 export const dayDate = (t: { start_date: string }, d: number) => { const x = new Date(utc(t.start_date) + (d - 1) * 864e5); return `${x.getUTCMonth() + 1}.${x.getUTCDate()}`; };
+export const dayWeek = (t: { start_date: string }, d: number) => "일월화수목금토"[new Date(utc(t.start_date) + (d - 1) * 864e5).getUTCDay()]; // 그 일차 요일
 // 오늘이 여행 중이면 그 일차, 출발 전이면 0(여행 준비), 끝난 뒤면 마지막 날
 export function todayDay(t: { start_date: string; end_date: string }) {
   const n = new Date(), today = Date.UTC(n.getFullYear(), n.getMonth(), n.getDate());
