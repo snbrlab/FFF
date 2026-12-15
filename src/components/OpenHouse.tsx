@@ -16,6 +16,8 @@ import { flagOf, isAbroad, lookOf } from "@/lib/region";
 import { matText } from "@/lib/presence";
 import { Who } from "@/lib/who";
 import GuestBook, { GuestCover, guestTabs, type Entry } from "./GuestBook";
+import { useSession } from "@/lib/auth";
+import { forgetVisit, rememberVisit } from "@/lib/visits";
 
 type Visit = { floors: FloorKey[]; trip: Omit<Trip, "id">; places: Place[]; expenses: Expense[]; memos: (Memo & { has_photo?: boolean })[]; bundles: Bundle[]; history: Hist[] };
 
@@ -36,6 +38,12 @@ export default function OpenHouse({ code }: { code: string }) {
     loadGuests(); return null;
   };
   const live = useLiveRates(!!v && isAbroad(v.trip.region));
+  // 놀러 간 집: 열 때마다 동네 "놀러 간 집" 줄 맨 앞으로(로그인했으면 계정에도), 닫힌 집들이면 뺀다
+  const { session } = useSession();
+  useEffect(() => {
+    if (v) rememberVisit({ code, name: v.trip.name, start_date: v.trip.start_date, end_date: v.trip.end_date, region: v.trip.region }, session);
+    else if (v === null) forgetVisit(code, session);
+  }, [v, code, session]);
 
   if (v === undefined) return <p className="p-10 text-center text-ink/50">집들이 가는 중…</p>;
   if (v === null) return (

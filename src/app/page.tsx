@@ -12,6 +12,7 @@ import { Sheet } from "@/components/MyRoom";
 import NewsPole from "@/components/NewsPole";
 import { ShopKiosk, type Slip } from "@/components/Shop";
 import { syncShelf } from "@/lib/receipts";
+import { forgetVisit, syncVisits, type Visit } from "@/lib/visits";
 import Gate from "@/components/Gate";
 import { nicknameOf, signOut, useSession } from "@/lib/auth";
 
@@ -90,6 +91,8 @@ export default function Home() {
   }, [session]);
   // 꽂이(영수증): 로그인하면 계정 꽂이와 이 기기 꽂이를 합쳐서 보여 준다 (로그인 전엔 이 기기 것)
   useEffect(() => { setSlips(syncShelf(session)); }, [session]);
+  const [visits, setVisits] = useState<Visit[]>([]); // 놀러 간 집 (집들이)
+  useEffect(() => { setVisits(syncVisits(session)); }, [session]);
 
   const save = (list: Entry[]) => { setRecent(list); try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {} };
   useEffect(() => {
@@ -139,6 +142,14 @@ export default function Home() {
 
   // 새 집 짓기(공사 안내판) + 받은 링크 붙여넣기: 집이 없으면 골목길 위(첫 화면), 있으면 집들 아래로
   const hasTown = town.length > 0;
+  // 놀러 간 집: 집들이로 구경 간 남의 집 (작게, 문 앞에 선물). 내 집 집들이를 열어 본 건 빼고 (이름·날짜가 같은 내 집)
+  const guests = visits.filter((g) => !town.some((t) => t.name === g.name && t.start_date === g.start_date && t.end_date === g.end_date));
+  const guestHouses = guests.length > 0 && <section className="mt-8">
+    <p className="mb-2 font-title text-lg">놀러 간 집</p>
+    <ul className="grid grid-cols-[repeat(4,minmax(0,1fr))] gap-x-3 gap-y-4 md:grid-cols-6">
+      {guests.map((g) => <MiniHouse key={g.code} gift href={`/w/${g.code}`} t={{ id: g.code, name: g.name, start_date: g.start_date, end_date: g.end_date, region: g.region ?? undefined }}
+        onRemove={() => { forgetVisit(g.code, session); setVisits(visits.filter((x) => x.code !== g.code)); }} />)}
+    </ul></section>;
   const myRoofs = roofs ?? roofsOf(session);
   const builder = (<>
       <section aria-label="새 집 짓기">
@@ -240,8 +251,10 @@ export default function Home() {
           {town.map((t) => <MiniHouse key={t.id} t={t} onRemove={() => remove(t)} paint={myRoofs[t.id]} onPaint={() => setPainting(t)} />)}
         </ul>
         <div className="mt-2 h-1.5 rounded-sm bg-m2/50" aria-hidden />
+        {guestHouses}
         <div className="mt-8">{builder}</div>
       </>}
+      {town.length === 0 && guestHouses}
       {painting && <Sheet title={`${painting.name} 지붕 꾸미기`} onClose={() => setPainting(null)}>
         <RoofPicker paint={myRoofs[painting.id] ?? { c: "#C05F58", p: "dots" }}
           onChange={(pt) => { const next = { ...myRoofs, [painting.id]: pt }; setRoofs(next); saveRoofs(next); }} />

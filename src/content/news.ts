@@ -8,6 +8,9 @@ export type NewsKind = "신축" | "보수" | "철거";
 export type Release = { v: string; date: string; title: string; items: [NewsKind, string][] };
 
 export const NEWS: Release[] = [
+  { v: "0.18", date: "2026-12-15", title: "놀러 간 집", items: [
+    ["신축", "로그인하고 집들이에 다녀오면 동네에 '놀러 간 집'이 생겨요 (문 앞에 선물, 누르면 다시 구경 · ✕로 빼기 · 닫힌 집들이는 저절로 빠져요)"],
+  ]},
   { v: "0.17", date: "2026-12-15", title: "공금 통화", items: [
     ["보수", "해외 집 공금도 통화를 골라 걷어요 (원으로 걷어도, 현지 돈으로 걷어도)"],
     ["보수", "사랑방 손님 인덱스는 방명록 노트에 따로 안 남아요 (방명록엔 직접 쓴 글만)"],
