@@ -10,6 +10,7 @@ export type Release = { v: string; date: string; title: string; items: [NewsKind
 export const NEWS: Release[] = [
   { v: "0.18", date: "2026-12-15", title: "놀러 간 집", items: [
     ["신축", "로그인하고 집들이에 다녀오면 동네에 '놀러 간 집'이 생겨요 (문 앞에 선물, 누르면 다시 구경 · ✕로 빼기 · 닫힌 집들이는 저절로 빠져요)"],
+    ["보수", "받은 링크 붙여넣기 칸에 집들이 링크도 돼요 (홈 화면 앱에서 집들이 가기)"],
   ]},
   { v: "0.17", date: "2026-12-15", title: "공금 통화", items: [
     ["보수", "해외 집 공금도 통화를 골라 걷어요 (원으로 걷어도, 현지 돈으로 걷어도)"],
