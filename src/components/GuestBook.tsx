@@ -1,5 +1,5 @@
 "use client";
-// 방명록: 집들이 손님이 남긴 글을 한 권에 모은다 (메모에 붙인 손님 인덱스도 "○○ 메모에"로 같이). 이모지 없이 선 그림.
+// 방명록: 집들이 손님이 방명록에 직접 남긴 글만 (사랑방 손님 인덱스는 같은 표지만 메모에만 보인다 — 호출하는 쪽이 memo_id 없는 것만 넘김). 이모지 없이 선 그림.
 // 닫힘 = GuestCover(현관 매트 옆 받침대 위 노트), 펼침 = GuestBook(줄 노트 한 쪽에 PER 줄, 옆으로 넘김). onSign 이 있으면 손님 쓰기 칸, onRemove 가 있으면 입주민 지우기.
 import { useState } from "react";
 import { when } from "@/lib/when";
@@ -58,7 +58,6 @@ export default function GuestBook({ entries, onSign, onRemove, open = true, onCl
         {entries.length === 0 && <p className="py-6 pl-7 text-sm text-ink/45">아직 아무도 안 남겼어요{onSign ? ". 첫 줄을 남겨 주세요" : ""}</p>}
         <ul className="pl-7">{cur.map((e) => (
           <li key={e.id} className="border-b border-transparent py-1.5 text-[15px] leading-7">
-            {e.memo && <span className="block text-[11px] leading-4 text-ink/45">&lsquo;{e.memo}&rsquo; 메모에</span>}
             <span className="whitespace-pre-wrap break-words">{e.text}</span>
             <span className="flex items-center justify-end gap-2 text-sm text-ink/60">— {e.name} <span className="text-[11px] text-ink/40">{when(e.at)}</span>
               {onRemove && <button onClick={() => onRemove(e)} className="compact text-[11px] text-m0/70 underline">지우기</button>}</span>

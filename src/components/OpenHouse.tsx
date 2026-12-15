@@ -54,9 +54,9 @@ export default function OpenHouse({ code }: { code: string }) {
   return (
     <House title={trip.name} subtitle={sub} look={lookOf(trip.region)} flag={isAbroad(trip.region) ? flagOf(trip.region!) : undefined}
       floors={floors} members={members} me="" mat={matText(trip)} first={[floors[0].k]}
-      side={<GuestCover count={guests.length} onOpen={() => setGbOpen(!gbOpen)} />}
+      side={<GuestCover count={guests.filter((g) => !g.memo_id).length} onOpen={() => setGbOpen(!gbOpen)} />}
       top={<p className="mb-3 rounded-full bg-blush px-4 py-2 text-center text-sm">🎉 집들이에 왔어요 · 구경만 할 수 있어요</p>}
-      footer={<><div className="mt-4"><GuestBook open={gbOpen} onClose={() => setGbOpen(false)} entries={guests} onSign={(n, t) => sign(n, t)} /></div>
+      footer={<><div className="mt-4"><GuestBook open={gbOpen} onClose={() => setGbOpen(false)} entries={guests.filter((g) => !g.memo_id)} onSign={(n, t) => sign(n, t)} /></div>
         {!gbOpen && <p className="mt-3 text-center text-sm"><button onClick={() => setGbOpen(true)} className="underline decoration-ink/30 underline-offset-4">현관 옆 방명록에 한마디 남기기</button></p>}
         <p className="mt-5 text-center text-xs text-ink/45"><a href="/" className="underline">3F</a> — 친구들과 같이 짜고, 같이 쓰고, 같이 보는 여행 집</p></>} />
   );

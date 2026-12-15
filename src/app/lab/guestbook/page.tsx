@@ -8,7 +8,6 @@ import { Ground } from "@/components/House";
 const M = ["지수", "민호", "서연"];
 const E0: Entry[] = [
   { id: "1", name: "엄마", text: "재밌게 놀다 와~ 회 많이 먹고!", at: "2026-12-15T09:10:00Z" },
-  { id: "2", name: "하늘", text: "사진 많이 찍어줘", at: "2026-12-15T08:00:00Z", memo: "준비물: 수영복" },
   { id: "3", name: "아빠", text: "운전 조심하고 도착하면 연락해라", at: "2026-12-14T22:00:00Z" },
 ];
 const notes: Note[] = [

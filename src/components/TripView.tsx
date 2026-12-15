@@ -123,6 +123,7 @@ export default function TripView({ id }: { id: string }) {
   // 방명록: 입주민만 읽는다(guestbook_of). 손님 글은 느긋하게 30초마다 (0022 전이면 오류 → 빈 채로)
   const loadGuests = useCallback(() => { if (uid) db.rpc("guestbook_of", { p_trip: id }).then(({ data, error }) => { if (!error && Array.isArray(data)) setGuests(data as Entry[]); }); }, [db, id, uid]);
   useEffect(() => { loadGuests(); const i = setInterval(() => !document.hidden && loadGuests(), 30000); return () => clearInterval(i); }, [loadGuests]);
+  const book = guests.filter((g) => !g.memo_id); // 방명록 노트 = 직접 쓴 글만 (손님 인덱스는 사랑방에만)
   const removeGuest = async (gid: string) => { const { error } = await db.rpc("remove_guestbook", { p_id: gid }); if (error) alert(error.message); else loadGuests(); };
   // 문 누르기 = 입주. 잠긴 문도 먼저 시도한다: 내 호실이면 서버가 그대로 들여보내고(같은 계정), 남의 호실일 때만 안내
   async function claim(slot: number, locked = false) {
@@ -237,9 +238,9 @@ export default function TripView({ id }: { id: string }) {
           </div>
         </div>
       }
-      side={<GuestCover count={guests.length} onOpen={() => setGbOpen(!gbOpen)} />}
+      side={<GuestCover count={book.length} onOpen={() => setGbOpen(!gbOpen)} />}
       footer={<>
-        <div className="mt-4"><GuestBook open={gbOpen} onClose={() => setGbOpen(false)} entries={guests}
+        <div className="mt-4"><GuestBook open={gbOpen} onClose={() => setGbOpen(false)} entries={book}
           onRemove={(e) => { if (confirm(`손님 ${e.name}의 글을 지울까요? (되돌릴 수 없어요)`)) removeGuest(e.id); }} /></div>
         {/* 여행 기간은 일정 전체를 바꾸는 일이라 눈에 잘 안 띄는 맨 아래에 두고, 한 번 더 확인받는다 */}
         <details className="mt-5 text-xs text-ink/45">
