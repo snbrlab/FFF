@@ -1,5 +1,6 @@
 "use client";
 // 여행방 = 3층 집. 1F 일정 · 2F 가계부 · 3F 입주민(공사 일지) · 4F 사랑방
+import GuestBook, { GuestCover, type Entry } from "./GuestBook";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { tripClient } from "@/lib/supabase";
 import type { Bundle, Expense, Hist, Memo, Place, Trip } from "@/lib/types";
@@ -57,6 +58,7 @@ export default function TripView({ id }: { id: string }) {
   const [memos, setMemos] = useState<Memo[]>([]);
   const [bundles, setBundles] = useState<Bundle[]>([]);
   const [hist, setHist] = useState<Hist[]>([]);
+  const [guests, setGuests] = useState<Entry[]>([]), [gbOpen, setGbOpen] = useState(false); // 방명록(0022): 집들이 손님 글 · 사랑방 손님 인덱스
   const [visits, setVisits] = useState<Visit[]>([]);
   const [offset, setOffset] = useState(0); // 서버 시계 - 내 시계 (문 열림 판단을 서버 시각 기준으로)
   const [seats, setSeats] = useState<Seat[] | undefined>(undefined); // 호실 상태 (0018). undefined = 0018 전 → 예전처럼 이름 고르기
@@ -118,6 +120,10 @@ export default function TripView({ id }: { id: string }) {
   // 로그인이 끝나기 전에 받은 스냅샷은 "내 호실"을 모른다(내 문도 잠김으로 보임) → 로그인한 계정이 정해지면 다시 받는다
   const uid = session?.user.id;
   useEffect(() => { if (uid) load(); }, [uid, load]);
+  // 방명록: 입주민만 읽는다(guestbook_of). 손님 글은 느긋하게 30초마다 (0022 전이면 오류 → 빈 채로)
+  const loadGuests = useCallback(() => { if (uid) db.rpc("guestbook_of", { p_trip: id }).then(({ data, error }) => { if (!error && Array.isArray(data)) setGuests(data as Entry[]); }); }, [db, id, uid]);
+  useEffect(() => { loadGuests(); const i = setInterval(() => !document.hidden && loadGuests(), 30000); return () => clearInterval(i); }, [loadGuests]);
+  const removeGuest = async (gid: string) => { const { error } = await db.rpc("remove_guestbook", { p_id: gid }); if (error) alert(error.message); else loadGuests(); };
   // 문 누르기 = 입주. 잠긴 문도 먼저 시도한다: 내 호실이면 서버가 그대로 들여보내고(같은 계정), 남의 호실일 때만 안내
   async function claim(slot: number, locked = false) {
     const { error } = await db.rpc("claim_seat", { p_trip: id, p_slot: slot });
@@ -203,7 +209,7 @@ export default function TripView({ id }: { id: string }) {
   const floors: FloorDef[] = [
     { k: "4F", name: "사랑방", summary: `메모 ${memos.filter((m) => !m.parent_id).length}장 · ★ ${places.filter((p) => p.day === 0).length}곳`,
       body: <div className="space-y-8">
-        <Lounge db={db} tripId={trip.id} memos={memos} bundles={bundles} nick={nick} members={members} reload={load} />
+        <Lounge db={db} tripId={trip.id} memos={memos} bundles={bundles} nick={nick} members={members} reload={load} guests={guests} onRemoveGuest={removeGuest} />
         <Wishes db={db} trip={trip} places={places} nick={nick} reload={load} days={days} />
       </div> },
     { k: "3F", name: "입주민", summary: `입주민 ${members.length}명 · 기록 ${hist.filter((h) => describe(h) !== "").length}${hist.length >= 200 ? "+" : ""}건`,
@@ -231,8 +237,11 @@ export default function TripView({ id }: { id: string }) {
           </div>
         </div>
       }
-      footer={
-        // 여행 기간은 일정 전체를 바꾸는 일이라 눈에 잘 안 띄는 맨 아래에 두고, 한 번 더 확인받는다
+      side={<GuestCover count={guests.length} onOpen={() => setGbOpen(!gbOpen)} />}
+      footer={<>
+        <div className="mt-4"><GuestBook open={gbOpen} onClose={() => setGbOpen(false)} entries={guests}
+          onRemove={(e) => { if (confirm(`손님 ${e.name}의 글을 지울까요? (되돌릴 수 없어요)`)) removeGuest(e.id); }} /></div>
+        {/* 여행 기간은 일정 전체를 바꾸는 일이라 눈에 잘 안 띄는 맨 아래에 두고, 한 번 더 확인받는다 */}
         <details className="mt-5 text-xs text-ink/45">
           <summary className="cursor-pointer select-none py-2 text-center">집 관리</summary>
           <div className="mt-1 space-y-3 text-left">
@@ -253,6 +262,6 @@ export default function TripView({ id }: { id: string }) {
             </div>}
           </div>
         </details>
-      } />
+      </>} />
   );
 }

@@ -3,6 +3,7 @@
 // 사진: 메모당 1장(0012). 고르면 폰에서 바로 줄여 미리 보여 주고, 붙일 때 올린다. 포스트잇엔 썸네일, 누르면 큰 사진.
 // 집게 묶음(0013): 묶을지는 사용자가 정한다 — ① "메모 묶기"로 골라 묶기 ② 사진 여러 장을 한 번에 붙일 때 "한 집게로 묶기".
 //   보드에는 표지 한 장 + 뒤에 겹친 장 + 집게(이름·장수)만 보이고, 누르면 아래에서 판이 올라와 옆으로 넘겨 본다.
+import { guestTabs, type Entry } from "./GuestBook";
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Bundle, Memo } from "@/lib/types";
@@ -11,7 +12,7 @@ import { when } from "@/lib/when";
 import { photoUrl, shrink, uploadPhoto } from "@/lib/photo";
 
 // replies: 메모 아래에 붙인 인덱스 스티커(댓글). 같은 memos 테이블에 parent_id 로 저장 (0006)
-export type Tab = { id: string | number; text: string; by: string; at: string };
+export type Tab = { id: string | number; text: string; by: string; at: string; guest?: boolean }; // guest = 집들이 손님 인덱스(방명록 표, 색 없이 점선)
 export type Note = { id: string | number; text: string; by: string; pinned: boolean; at: string; replies?: Tab[]; photo?: string | null };
 export type Stack = { id: string; title: string | null; notes: Note[] }; // notes[0] = 표지
 export type Picked = { big: Blob; thumb: Blob; preview: string };
@@ -311,13 +312,14 @@ function Flags({ tabs, members, onRemove }: { tabs: Tab[]; members: string[]; on
   return (
     <div className="-mr-5 mt-2 flex flex-col items-end gap-1">
       {tabs.map((t, i) => {
-        const c = colorOf(t.by, members);
+        // 손님 인덱스는 입주민 색을 안 쓴다(이름이 같아도 사칭 안 되게): 흰 바탕 + 점선 + 줄무늬 끝 + "손님"
+        const c = t.guest ? "repeating-linear-gradient(45deg, #b9b2a6 0 3px, #fff 3px 6px)" : colorOf(t.by, members);
         return (
-          <div key={t.id} title={`${t.by} · ${t.at}`} className="flex max-w-[94%] items-stretch text-[11px] leading-snug text-ink"
+          <div key={t.id} title={`${t.guest ? "손님 " : ""}${t.by} · ${t.at}`} className="flex max-w-[94%] items-stretch text-[11px] leading-snug text-ink"
             style={{ marginRight: i % 2 ? 2 : 0 }}>
-            <span className="flex min-w-0 items-start gap-1 rounded-l-[2px] py-0.5 pl-1.5 pr-1"
-              style={{ background: `color-mix(in srgb, ${c} 32%, transparent)` }}>
-              <span className="min-w-0 break-words"><span className="mr-1 text-[10px] text-ink/50">{t.by}</span><Linkify text={t.text} /></span>
+            <span className={`flex min-w-0 items-start gap-1 rounded-l-[2px] py-0.5 pl-1.5 pr-1 ${t.guest ? "border border-r-0 border-dashed border-ink/30" : ""}`}
+              style={{ background: t.guest ? "rgb(255 255 255 / .8)" : `color-mix(in srgb, ${c} 32%, transparent)` }}>
+              <span className="min-w-0 break-words"><span className="mr-1 text-[10px] text-ink/50">{t.guest && "손님 "}{t.by}</span><Linkify text={t.text} /></span>
               {onRemove && <button onClick={() => onRemove(t)} aria-label="인덱스 떼기" className="compact -my-0.5 h-5 w-4 shrink-0 text-ink/35 hover:text-m0">×</button>}
             </span>
             <i className="w-2.5 shrink-0 rounded-r-[2px] shadow-[1px_1px_1px_rgb(0_0_0/0.15)]" style={{ background: c }} aria-hidden />
@@ -351,8 +353,9 @@ function Tabs({ note, onReply }: { note: Note; onReply: (n: Note, text: string) 
   );
 }
 
-export default function Lounge({ db, tripId, memos, bundles = [], nick, members, reload }: {
+export default function Lounge({ db, tripId, memos, bundles = [], nick, members, reload, guests = [], onRemoveGuest }: {
   db: SupabaseClient; tripId: string; memos: Memo[]; bundles?: Bundle[]; nick: string; members: string[]; reload: () => void;
+  guests?: Entry[]; onRemoveGuest?: (id: string) => void; // 집들이 손님 인덱스(방명록 0022)
 }) {
   const [err, setErr] = useState("");
   const done = (error: { message: string } | null) => { setErr(error?.message ?? ""); if (!error) reload(); return !error; };
@@ -361,7 +364,7 @@ export default function Lounge({ db, tripId, memos, bundles = [], nick, members,
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .map((m) => ({ id: m.id, text: m.text, by: m.created_by, at: when(m.created_at) }));
   const top = memos.filter((m) => !m.parent_id);
-  const notes: Note[] = top.map((m) => ({ id: m.id, text: m.text, by: m.created_by, pinned: m.pinned, at: when(m.created_at), replies: tabsOf(m.id), photo: m.photo }));
+  const notes: Note[] = top.map((m) => ({ id: m.id, text: m.text, by: m.created_by, pinned: m.pinned, at: when(m.created_at), replies: [...tabsOf(m.id), ...guestTabs(guests, m.id)], photo: m.photo }));
   // 집게: 묶음마다 남은 메모가 두 장 이상일 때만 집게로 보인다(한 장만 남으면 낱장). 표지 먼저, 나머지는 붙인 순서
   const stacks: Stack[] = bundles.flatMap((b) => {
     const ms = top.filter((m) => m.bundle_id === b.id)
@@ -397,6 +400,7 @@ export default function Lounge({ db, tripId, memos, bundles = [], nick, members,
     <MemoBoard notes={notes} stacks={stacks} members={members} err={err} photos bundling={bundling} onPost={post}
       onReply={async (n, text) => done((await db.from("memos").insert({ trip_id: tripId, text, created_by: nick, updated_by: nick, parent_id: n.id })).error)}
       onRemoveReply={async (t) => {
+        if (t.guest) { if (confirm(`손님 ${t.by}의 '${t.text}' 인덱스를 뗄까요? (방명록에서도 지워져요)`)) onRemoveGuest?.(String(t.id)); return; }
         if (!confirm(`'${t.text}' 인덱스를 뗄까요? (공사 일지에서 원상복구할 수 있어요)`)) return;
         done((await db.rpc("remove_row", { p_tbl: "memos", p_id: t.id, p_actor: nick })).error);
       }}

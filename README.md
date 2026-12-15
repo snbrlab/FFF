@@ -79,6 +79,7 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 - **옛 길(링크 헤더 `x-trip-id` + anon)은 아직 열려 있다** → 배포 순서 무관. 로그인한 요청은 `authenticated` 역할이라 0018 이 anon 과 같은 권한을 준다. 닫는 건 `0019`(입주민만 읽기·쓰기, 영수증만 링크 읽기) — 다들 로그인해 들어오는 걸 본 뒤.
 - 0018 전이면(스냅샷에 `seats` 없음) 집 화면은 예전처럼 이름 고르기로 동작한다.
 - **집들이**(`0021_open_house.sql`, `OpenHouse.tsx`): 로그인 없이 **구경만** 하는 링크 `/w/<코드>`. [초대장]을 누르면 입주 초대장 / 🎉 집들이 초대장(보여 줄 층 4F·3F·2F·1F 고르기, 기본 = 네 층 다) — `open_house(집, 층들)`(입주민만, 코드 16자, 집 id 와 따로) · 집 관리 "집들이 링크 모두 닫기" `close_open_houses`. 구경 `visit_house(코드)`(anon 가능)는 고른 층 데이터만 주고 **집 id 를 모두 뺀다**(행의 trip_id·공사 일지 old/new·사진 경로 — 그래서 사진은 "📷 사진" 자리만). 화면은 같은 집 셸에 읽기 전용 층(메모판은 `onPost` 등이 없으면 구경 모드).
+- **방명록**(`0022_guestbook.sql`, `GuestBook.tsx`): 집들이 손님 글을 **한 권에 모은다**. 닫힌 노트(`GuestCover`)는 **현관 매트 바로 옆 땅 위 받침대**(House `side` → Ground), 누르면 집 아래에 줄 노트(한 쪽 5줄, 넘기기, 이모지 없음). 손님은 이름(기기에 `cc:guest-name`)+한마디(`sign_guestbook(코드,…)`), 4F 를 보여 준 집들이면 사랑방 포스트잇에 **손님 인덱스**(`p_memo`) — 입주민 색 없이 흰 바탕·점선·줄무늬 끝·"손님 ○○"(이름 같아도 사칭 X), 방명록에도 "'○○' 메모에"로 같이 모임. 메모 표와 따로라 손님은 메모를 못 고치고 공사 일지에 안 남는다. 입주민은 집 현관에서 보고 지움(`guestbook_of`·`remove_guestbook`, 사랑방 손님 인덱스 ×도 같은 것). 링크를 닫으면 새 글만 막히고 쓴 글은 남음. 집마다 300장. 견본 `/lab/guestbook`.
 - (예전) 방 id 는 추측 불가능한 `uuid` = 링크가 열쇠. 클라이언트가 헤더 `x-trip-id` 를 붙이고 RLS 가 `trip_id = cur_trip()` 인 행만 허용(`0001_init.sql`). 방 생성만 RPC `create_trip()`.
 
 ### 데이터 모델 (`supabase/migrations/0001_init.sql`)
@@ -176,7 +177,7 @@ src/app/api/rates/route.ts  최신 환율(1단위당 원, 12시간 캐시)
 src/app/api/kakao/place/route.ts  카카오맵 링크 → 장소(이름·주소·좌표), 하루 캐시
 scripts/photo-cleanup.mjs   사진 용량 점검·정리(운영자, 기본 미리보기 · --go 로 삭제)
 src/lib/                    me(+test: 내 집 가계부·정산·이웃 계산), auth(카카오 로그인·세션), supabase(세션 클라이언트·헤더+토큰 클라이언트), settle(+test), who(멤버 색·호실), types
-supabase/migrations/        0001_init.sql, 0002_memos.sql, 0003_wishlist.sql(places.day ≥ 0), 0004_trip_delete.sql(방 삭제 시 연쇄 삭제는 이력 안 남김), 0005_presence.sql(visits: 지금 보는 입주민), 0006_memo_replies.sql(memos.parent_id: 메모 아래 인덱스 스티커), 0007_places_created_by.sql(places.created_by: 별표한 사람 → ★ 색), 0008_history_noise.sql, 0009_snapshot.sql(trip_snapshot: 집 데이터 한 번에), 0012_memo_photos.sql(사랑방 사진·버킷·상한·정리 함수), 0013_memo_bundles.sql(집게 묶음, trip_snapshot 에 묶음), 0015_overseas.sql(지역·통화·고정 환율·google_id, create_trip 인자 6개), 0016_receipts.sql(trips.kind·영수증 끊기·항목 시간/카카오 id), 0017_receipt_delete.sql(영수증만 찢기), 0018_login.sql(호실 seats·입주 함수·작성자 트리거·authenticated 권한), 0020_payers.sql(expenses.paid_among·원상복구가 새 칸까지), 0021_open_house.sql(집들이 구경 링크)
+supabase/migrations/        0001_init.sql, 0002_memos.sql, 0003_wishlist.sql(places.day ≥ 0), 0004_trip_delete.sql(방 삭제 시 연쇄 삭제는 이력 안 남김), 0005_presence.sql(visits: 지금 보는 입주민), 0006_memo_replies.sql(memos.parent_id: 메모 아래 인덱스 스티커), 0007_places_created_by.sql(places.created_by: 별표한 사람 → ★ 색), 0008_history_noise.sql, 0009_snapshot.sql(trip_snapshot: 집 데이터 한 번에), 0012_memo_photos.sql(사랑방 사진·버킷·상한·정리 함수), 0013_memo_bundles.sql(집게 묶음, trip_snapshot 에 묶음), 0015_overseas.sql(지역·통화·고정 환율·google_id, create_trip 인자 6개), 0016_receipts.sql(trips.kind·영수증 끊기·항목 시간/카카오 id), 0017_receipt_delete.sql(영수증만 찢기), 0018_login.sql(호실 seats·입주 함수·작성자 트리거·authenticated 권한), 0020_payers.sql(expenses.paid_among·원상복구가 새 칸까지), 0021_open_house.sql(집들이 구경 링크), 0022_guestbook.sql(방명록·손님 인덱스)
 supabase/tests/rls.sql      로컬 Postgres 검증(이력·복원·다른 방 차단). snapshot·photos·bundles·receipts·overseas·login.sql 도 같은 방식
 fonts-src/                  폰트 원본 (git 제외, 라이선스)
 ```
@@ -198,7 +199,7 @@ cp .env.example .env.local
 #  NEXT_PUBLIC_KAKAO_JS_KEY  (developers.kakao.com → 플랫폼 > Web 에 localhost:3000 + 배포 도메인)
 #  NEXT_PUBLIC_GOOGLE_MAPS_KEY / NEXT_PUBLIC_GOOGLE_MAP_ID  (해외 집. Vercel 에도 같은 이름)
 #  ※ service_role / secret 키는 쓰지 않는다. 브라우저에 노출되는 값만 NEXT_PUBLIC_ 에.
-# Supabase SQL Editor 에 supabase/migrations/ 의 파일을 번호 순서로 통째로 실행 (main: 0001~0009, 0012, 0013, 0015, 0016, 0017, 0018, 0020, 0021 / 0010·0011 은 feat/complex-login 브랜치)
+# Supabase SQL Editor 에 supabase/migrations/ 의 파일을 번호 순서로 통째로 실행 (main: 0001~0009, 0012, 0013, 0015, 0016, 0017, 0018, 0020, 0021, 0022 / 0010·0011 은 feat/complex-login 브랜치)
 npm run dev          # http://localhost:3000  (/demo 에서 새 디자인)
 npm test             # 정산 로직
 ```

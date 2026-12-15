@@ -35,8 +35,8 @@ export type FloorKey = "4F" | "3F" | "2F" | "1F";
 export type FloorDef = { k: FloorKey; name: string; summary: string; body: ReactNode };
 
 // here: 입주민이 지금 집에 있는지 (3F 문 열기·안내판 불빛). mat: 현관 매트 글자 (D-day)
-export default function House({ title, subtitle, floors, members, me, top, here, mat, footer, look, flag, first = ["4F"] }: {
-  title: string; subtitle: string; floors: FloorDef[]; members: string[]; me: string; top?: ReactNode; first?: FloorKey[];
+export default function House({ title, subtitle, floors, members, me, top, here, mat, footer, look, flag, first = ["4F"], side }: {
+  title: string; subtitle: string; floors: FloorDef[]; members: string[]; me: string; top?: ReactNode; first?: FloorKey[]; side?: ReactNode; /* 현관 매트 옆 (방명록) */
   here?: (m: string) => Here; mat?: string; footer?: ReactNode; look?: Look; flag?: string;
 }) {
   const [openF, setOpenF] = useState<FloorKey[]>(first); // 처음엔 4F 사랑방만 (들어오면 메모·가고 싶은 곳부터). 집들이는 보여 주는 맨 위층
@@ -96,7 +96,7 @@ export default function House({ title, subtitle, floors, members, me, top, here,
                 </section>);
             })}
           </div>
-          <Ground mat={mat} />
+          <Ground mat={mat} side={side} />
           {footer}
           <Credits />
         </div>
@@ -148,9 +148,11 @@ export function Credits() {
 
 // 지면 + 현관
 // mat: 현관 앞 매트 글자 (여행방에서 D-day). 술 달린 작은 매트
-export function Ground({ mat }: { mat?: string }) {
+// side: 현관 매트 바로 오른쪽 땅 위에 세우는 것 (방명록)
+export function Ground({ mat, side }: { mat?: string; side?: ReactNode }) {
   return (
     <div className={`relative rounded-b-md bg-m2/50 ${mat ? "h-9" : "h-5"}`}>
+      {side && <div className="absolute bottom-1 left-[calc(50%+3.4rem)] z-10">{side}</div>}
       <div className="absolute left-1/2 top-0 h-5 w-24 -translate-x-1/2 rounded-b-md bg-ink/20" aria-hidden />
       {mat && <div className="absolute left-1/2 top-2 -translate-x-1/2 whitespace-nowrap rounded-sm border-x-4 border-dotted border-m3 bg-brick px-3 py-0.5 text-xs text-white shadow-sm"
         title="현관 매트" aria-label={`여행 ${mat}`}>{mat}</div>}

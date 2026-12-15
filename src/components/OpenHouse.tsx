@@ -1,7 +1,7 @@
 "use client";
 // 집들이 /w/<코드>: 로그인 없이 구경만. 입주민이 고른 층만 보인다(visit_house, 0021). 입력칸·수정·철거 버튼 없음.
 // 편집 화면(Plan·Ledger·Residents)은 건드리지 않고 같은 부품(House·MemoBoard·Doors·LogRow·TripMap·settle)으로 읽기 전용만 따로 그린다.
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { anonClient } from "@/lib/supabase";
 import type { Bundle, Expense, Hist, Memo, Place, Trip } from "@/lib/types";
 import House, { type FloorDef, type FloorKey } from "./House";
@@ -15,17 +15,26 @@ import { dayDate, dayWeek, tripDays, when } from "@/lib/when";
 import { flagOf, isAbroad, lookOf } from "@/lib/region";
 import { matText } from "@/lib/presence";
 import { Who } from "@/lib/who";
+import GuestBook, { GuestCover, guestTabs, type Entry } from "./GuestBook";
 
 type Visit = { floors: FloorKey[]; trip: Omit<Trip, "id">; places: Place[]; expenses: Expense[]; memos: (Memo & { has_photo?: boolean })[]; bundles: Bundle[]; history: Hist[] };
 
 export default function OpenHouse({ code }: { code: string }) {
   const [v, setV] = useState<Visit | null | undefined>(undefined);
+  const [guests, setGuests] = useState<Entry[]>([]), [gbOpen, setGbOpen] = useState(false); // 방명록(0022)
+  const loadGuests = useCallback(() => anonClient().rpc("guestbook_by_code", { p_code: code }).then(({ data, error }) => { if (!error && Array.isArray(data)) setGuests(data as Entry[]); }), [code]);
   useEffect(() => {
-    const load = () => anonClient().rpc("visit_house", { p_code: code }).then(({ data, error }) => { if (!error) setV((data as Visit) ?? null); });
+    const load = () => { anonClient().rpc("visit_house", { p_code: code }).then(({ data, error }) => { if (!error) setV((data as Visit) ?? null); }); loadGuests(); };
     load();
     const i = setInterval(() => !document.hidden && load(), 15000); // 구경이라 느긋하게
     return () => clearInterval(i);
-  }, [code]);
+  }, [code, loadGuests]);
+  // 손님 쓰기: 방명록 한 줄 또는 사랑방 메모에 인덱스(memo). 실패면 안내 문구
+  const sign = async (name: string, text: string, memo?: string) => {
+    const { error } = await anonClient().rpc("sign_guestbook", { p_code: code, p_name: name, p_text: text, ...(memo ? { p_memo: memo } : {}) });
+    if (error) return error.code === "P0002" ? "닫힌 집들이예요" : error.code === "54000" ? "방명록이 가득 찼어요" : "못 남겼어요. 잠시 뒤 다시 해 주세요";
+    loadGuests(); return null;
+  };
   const live = useLiveRates(!!v && isAbroad(v.trip.region));
 
   if (v === undefined) return <p className="p-10 text-center text-ink/50">집들이 가는 중…</p>;
@@ -37,7 +46,7 @@ export default function OpenHouse({ code }: { code: string }) {
   const sub = `${trip.start_date.slice(5).replace("-", ".")} ~ ${trip.end_date.slice(5).replace("-", ".")}`;
   const order: FloorKey[] = ["4F", "3F", "2F", "1F"];
   const floors = order.filter((k) => v.floors.includes(k)).map((k): FloorDef => {
-    if (k === "4F") return { k, name: "사랑방", summary: `메모 ${v.memos.filter((m) => !m.parent_id).length}장 · ★ ${v.places.filter((p) => p.day === 0).length}곳`, body: <Lounge4F v={v} /> };
+    if (k === "4F") return { k, name: "사랑방", summary: `메모 ${v.memos.filter((m) => !m.parent_id).length}장 · ★ ${v.places.filter((p) => p.day === 0).length}곳`, body: <Lounge4F v={v} guests={guests} sign={sign} /> };
     if (k === "3F") return { k, name: "입주민", summary: `입주민 ${members.length}명 · 기록 ${v.history.filter((h) => describe(h)).length}건`, body: <Residents3F v={v} /> };
     if (k === "2F") return { k, name: "가계부", summary: `총 ${won(v.expenses.filter((e) => e.category !== SETTLE && e.category !== POT_IN).reduce((a, e) => a + krwOf(e, trip, live), 0))}`, body: <Ledger2F v={v} trip={trip} live={live} /> };
     return { k, name: "일정", summary: `${v.places.filter((p) => p.day >= 1).length}곳 · ${tripDays(trip)}일`, body: <Plan1F v={v} trip={trip} /> };
@@ -45,28 +54,36 @@ export default function OpenHouse({ code }: { code: string }) {
   return (
     <House title={trip.name} subtitle={sub} look={lookOf(trip.region)} flag={isAbroad(trip.region) ? flagOf(trip.region!) : undefined}
       floors={floors} members={members} me="" mat={matText(trip)} first={[floors[0].k]}
+      side={<GuestCover count={guests.length} onOpen={() => setGbOpen(!gbOpen)} />}
       top={<p className="mb-3 rounded-full bg-blush px-4 py-2 text-center text-sm">🎉 집들이에 왔어요 · 구경만 할 수 있어요</p>}
-      footer={<p className="mt-5 text-center text-xs text-ink/45"><a href="/" className="underline">3F</a> — 친구들과 같이 짜고, 같이 쓰고, 같이 보는 여행 집</p>} />
+      footer={<><div className="mt-4"><GuestBook open={gbOpen} onClose={() => setGbOpen(false)} entries={guests} onSign={(n, t) => sign(n, t)} /></div>
+        {!gbOpen && <p className="mt-3 text-center text-sm"><button onClick={() => setGbOpen(true)} className="underline decoration-ink/30 underline-offset-4">현관 옆 방명록에 한마디 남기기</button></p>}
+        <p className="mt-5 text-center text-xs text-ink/45"><a href="/" className="underline">3F</a> — 친구들과 같이 짜고, 같이 쓰고, 같이 보는 여행 집</p></>} />
   );
 }
 
-function Lounge4F({ v }: { v: Visit }) {
+function Lounge4F({ v, guests, sign }: { v: Visit; guests: Entry[]; sign: (name: string, text: string, memo?: string) => Promise<string | null> }) {
   const members = v.trip.members;
   const { notes, stacks } = useMemo(() => {
     const tabs = (id: string) => v.memos.filter((m) => m.parent_id === id).sort((a, b) => a.created_at.localeCompare(b.created_at)).map((m) => ({ id: m.id, text: m.text, by: m.created_by, at: when(m.created_at) }));
     const top = v.memos.filter((m) => !m.parent_id);
     // 사진은 집들이에 안 보낸다(경로에 집 id) → 자리만
-    const notes: Note[] = top.map((m) => ({ id: m.id, text: m.has_photo ? `📷 사진${m.text ? `\n${m.text}` : ""}` : m.text, by: m.created_by, pinned: m.pinned, at: when(m.created_at), replies: tabs(m.id) }));
+    const notes: Note[] = top.map((m) => ({ id: m.id, text: m.has_photo ? `📷 사진${m.text ? `\n${m.text}` : ""}` : m.text, by: m.created_by, pinned: m.pinned, at: when(m.created_at), replies: [...tabs(m.id), ...guestTabs(guests, m.id)] }));
     const stacks: Stack[] = v.bundles.flatMap((b) => {
       const ms = top.filter((m) => m.bundle_id === b.id).sort((x, y) => +(y.id === b.cover_id) - +(x.id === b.cover_id) || x.created_at.localeCompare(y.created_at));
       return ms.length >= 2 ? [{ id: b.id, title: b.title, notes: ms.map((m) => notes.find((n) => n.id === m.id)!) }] : [];
     });
     return { notes, stacks };
-  }, [v]);
+  }, [v, guests]);
   const wishes = v.places.filter((p) => p.day === 0);
   return (
     <div className="space-y-8">
-      {notes.length ? <MemoBoard notes={notes} stacks={stacks} members={members} /> : <p className="py-4 text-center text-sm text-ink/40">아직 메모가 없어요</p>}
+      {notes.length ? <MemoBoard notes={notes} stacks={stacks} members={members} onReply={async (n, text) => {
+        // 손님 인덱스: 이름은 방명록과 같은 기억(cc:guest-name), 없으면 한 번 묻는다
+        let name = ""; try { name = localStorage.getItem("cc:guest-name") ?? ""; } catch {}
+        if (!name) { name = (prompt("손님 이름을 적어 주세요 (인덱스에 '손님 ○○'로 보여요)") ?? "").trim().slice(0, 20); if (!name) return false; try { localStorage.setItem("cc:guest-name", name); } catch {} }
+        const e = await sign(name, text, String(n.id)); if (e) alert(e); return !e;
+      }} /> : <p className="py-4 text-center text-sm text-ink/40">아직 메모가 없어요</p>}
       <section><p className="mb-2 font-title text-lg">★ 가고 싶은 곳 {wishes.length}곳</p>
         <ul className="space-y-1 text-sm">{wishes.map((p) => <li key={p.id}>★ {p.name} <span className="text-xs text-ink/45">{p.address}</span></li>)}</ul></section>
     </div>);
