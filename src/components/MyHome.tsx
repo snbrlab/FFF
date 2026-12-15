@@ -45,7 +45,7 @@ async function loadBooks(session: Session | null): Promise<Book[]> {
     const slot = s!.seats?.find((x) => x.mine)?.slot, me = slot != null ? t.members[slot] : t.kind === "receipt" ? nick : "";
     if (!me) return [];
     return [{ id: t.id, kind: t.kind === "receipt" ? "receipt" : "house", name: t.name, start: t.start_date, end: t.end_date, region: t.region, members: t.members, me,
-      exps: s!.expenses.map((e) => ({ id: e.id, title: e.title, krw: krwOf(e, t, live), paid_by: e.paid_by, split_among: e.split_among, day: e.day, category: e.category, updated_at: e.updated_at, kakao_id: e.kakao_id })),
+      exps: s!.expenses.map((e) => ({ id: e.id, title: e.title, krw: krwOf(e, t, live), paid_by: e.paid_by, paid_among: e.paid_among, split_among: e.split_among, day: e.day, category: e.category, updated_at: e.updated_at, kakao_id: e.kakao_id })),
       places: (s!.places ?? []).filter((p) => p.day >= 1 && p.lat != null && p.lng != null) } as Book];
   });
 }
@@ -87,7 +87,7 @@ function ReceiptCard({ b, bill = false, ops, startOpen = false }: { b: Book; bil
   const cur = ops?.clips.find((c) => c.ids.includes(b.id));
   const [open, setOpen] = useState(startOpen), [clipping, setClipping] = useState(false);
   const dues = duesOf(b), net = dues.reduce((a, d) => a + d.amt, 0);
-  const rows = rowsFor(b.me, b.exps.map((e) => ({ id: e.id, title: e.title, amount: e.krw, paid_by: e.paid_by, split_among: e.split_among, isSettle: e.category === SETTLE, at: e.updated_at })));
+  const rows = rowsFor(b.me, b.exps.map((e) => ({ id: e.id, title: e.title, amount: e.krw, paid_by: e.paid_by, paid_among: e.paid_among, split_among: e.split_among, isSettle: e.category === SETTLE, at: e.updated_at })), b.members);
   return (
     <li className="relative">
       {/* 머리(펼치기)·📎·클립 칸은 서로 다른 버튼 — 버튼 안에 입력칸을 두면 Enter 가 카드까지 펼친다 */}

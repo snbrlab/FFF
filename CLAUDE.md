@@ -85,7 +85,7 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 |---|---|
 | `trips` | name, start_date, end_date, `members text[]` |
 | `places` | trip_id, day(**0 = 4F 가고 싶은 곳 ★**, 1~ = n일차), pos(1024 간격), name, address, lat, lng, kakao_id, time, memo, updated_by |
-| `expenses` | trip_id, title, `amount int`(원), paid_by, `split_among text[]`, category, place_id, updated_by |
+| `expenses` | trip_id, title, `amount int`(원), paid_by, `paid_among text[]`(낸 사람 여럿 = 똑같이 나눠 냄, null = paid_by 혼자, 여럿이면 paid_by = 첫 사람 — `0020`), `split_among text[]`, category(면세 포함), place_id, updated_by |
 | `memos` | trip_id, text(사진만 있으면 비어도 됨), pinned, created_by(포스트잇 색), updated_by, parent_id(있으면 그 메모 아래 인덱스 스티커 = 댓글. 외래키 없음: 원래 메모를 철거하면 숨고 복구하면 다시 보임), **photo**(사진 경로 `<trip>/<uuid>`, 메모당 1장), **bundle_id**(집게 묶음, 외래키 없음) (`0002`, `0006`, `0012`, `0013`) |
 | `memo_bundles` | trip_id, title(선택, 20자), cover_id(표지), created_by, updated_by. 남은 메모가 2장 이상일 때만 집게로 보임 (`0013`) |
 | `visits` | (trip_id, member) PK, seen_at(서버 시각). 방을 보는 동안 1분마다 upsert → 3F 호실 문의 호수 옆 작은 불이 2분 안 환하게·10분 안 희미하게 켜짐. 이력 안 남김 (`0005_presence.sql`, `src/lib/presence.ts`) |
@@ -110,6 +110,8 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase(Postgres + RLS)
 ### 정산 (`src/lib/settle.ts`)
 1. 사람별 순잔액 = 낸 돈 − 부담할 돈. 지출마다 `amount / split_among` 을 내림(`floor`)해 부담, **나머지 끝수는 결제자 부담** (원 단위 정수라 합계가 항상 0).
 2. 가장 많이 줄 사람 → 가장 많이 받을 사람으로 반복 → 송금 횟수 ≤ 인원−1.
+- **낸 사람 여럿**(`paid_among`, `0020`): 금액 ÷ 인원씩 냄(끝수는 첫 사람 = `paid_by`). 각자 자기 몫을 냈으면 낸 사람 = 나눈 사람 → 정산할 것 없음. 한 명이면 `paid_among` 을 안 보내서 0020 전에도 저장된다.
+- **공금 지갑**(DB 변경 없음): 이름이 `공금`인 가상의 사람(`POT`). [＋ 공금 걷기] = 1인 얼마 × 낸 사람 한 줄(`split_among ['공금']`, category `공금 걷기`, 쓴 돈 합계에서 빠짐) · 낸 사람 칩 **💰 공금** = `paid_by '공금'`. 2F 위 칸에 남은 돈·걷은 돈·쓴 돈. 정산(`balances`)은 공금을 빼고 **남은 공금을 걷은 비율대로 돌려받은 걸로**(`potShares`, 걷은 기록이 없으면 전원 똑같이 = 다 같이 똑같이 낸 것), 세부내역에 "남은 공금 돌려받음" 줄.
 - 저장하지 않고 화면에서 계산. 테스트: `npm test`.
 - **중간 정산** (`rounds()`): 지출·송금 기록을 `updated_at` 순으로 쌓다가 송금 기록 직후 모두의 잔액이 0 이 된 시각 = "n차 정산 끝"(저장 안 함, 화면에서 계산). 2F 지출 카드마다 `✓ n차 정산`(흐리게) / 마지막 정산 뒤면 `정산 전`, 요약엔 "n차 정산(날짜) 뒤 새 지출 m건 · 송금 k건 남음". 정산 끝난 지출을 나중에 고치면 `updated_at` 이 바뀌어 "정산 전"으로 돌아온다(실제로 다시 맞춰야 하므로 맞는 동작).
 - **세부내용·정산 요청** (`SettleDetail.tsx`): 송금 한 줄의 금액을 누르면 아래에서 판이 올라와 **두 사람 각각** 지출별 `낸 돈 − 내 몫(금액 ÷ n, 끝수는 낸 사람)` ± 송금 기록 → 합계(= 받을/보낼 돈)를 보여 준다. 마지막 중간 정산 이전 줄은 "✓ n차 정산까지 m건" 한 줄로 접고, 정산에 영향 없는 줄(혼자 내고 혼자 쓴·쏜 항목)은 뺀다. 3명 이상이면 "송금 횟수를 줄이려고 모아서 짝짓는다" 안내. **📨 정산 요청 보내기**(`askToSettle`): 남은 송금을 글 + 링크로 공유 창(폰)/복사(PC). **카톡에서 링크가 눌리게** 주소는 글 안에 자기 줄에 혼자 두고, 공유 창엔 `text` 하나만 준다(`url` 을 따로 주면 카톡이 링크를 빼거나 안 눌리게 보냄). 송금 링크를 `qr.kakaopay.com/…`처럼 https 없이 적어도 붙여 준다 — 집 2F 정산 칸과 영수증 정산 아래. 로그인 뒤 우편함으로 이어질 자리.
@@ -172,7 +174,7 @@ src/app/api/rates/route.ts  최신 환율(1단위당 원, 12시간 캐시)
 src/app/api/kakao/place/route.ts  카카오맵 링크 → 장소(이름·주소·좌표), 하루 캐시
 scripts/photo-cleanup.mjs   사진 용량 점검·정리(운영자, 기본 미리보기 · --go 로 삭제)
 src/lib/                    me(+test: 내 집 가계부·정산·이웃 계산), auth(카카오 로그인·세션), supabase(세션 클라이언트·헤더+토큰 클라이언트), settle(+test), who(멤버 색·호실), types
-supabase/migrations/        0001_init.sql, 0002_memos.sql, 0003_wishlist.sql(places.day ≥ 0), 0004_trip_delete.sql(방 삭제 시 연쇄 삭제는 이력 안 남김), 0005_presence.sql(visits: 지금 보는 입주민), 0006_memo_replies.sql(memos.parent_id: 메모 아래 인덱스 스티커), 0007_places_created_by.sql(places.created_by: 별표한 사람 → ★ 색), 0008_history_noise.sql, 0009_snapshot.sql(trip_snapshot: 집 데이터 한 번에), 0012_memo_photos.sql(사랑방 사진·버킷·상한·정리 함수), 0013_memo_bundles.sql(집게 묶음, trip_snapshot 에 묶음), 0015_overseas.sql(지역·통화·고정 환율·google_id, create_trip 인자 6개), 0016_receipts.sql(trips.kind·영수증 끊기·항목 시간/카카오 id), 0017_receipt_delete.sql(영수증만 찢기), 0018_login.sql(호실 seats·입주 함수·작성자 트리거·authenticated 권한)
+supabase/migrations/        0001_init.sql, 0002_memos.sql, 0003_wishlist.sql(places.day ≥ 0), 0004_trip_delete.sql(방 삭제 시 연쇄 삭제는 이력 안 남김), 0005_presence.sql(visits: 지금 보는 입주민), 0006_memo_replies.sql(memos.parent_id: 메모 아래 인덱스 스티커), 0007_places_created_by.sql(places.created_by: 별표한 사람 → ★ 색), 0008_history_noise.sql, 0009_snapshot.sql(trip_snapshot: 집 데이터 한 번에), 0012_memo_photos.sql(사랑방 사진·버킷·상한·정리 함수), 0013_memo_bundles.sql(집게 묶음, trip_snapshot 에 묶음), 0015_overseas.sql(지역·통화·고정 환율·google_id, create_trip 인자 6개), 0016_receipts.sql(trips.kind·영수증 끊기·항목 시간/카카오 id), 0017_receipt_delete.sql(영수증만 찢기), 0018_login.sql(호실 seats·입주 함수·작성자 트리거·authenticated 권한), 0020_payers.sql(expenses.paid_among·원상복구가 새 칸까지)
 supabase/tests/rls.sql      로컬 Postgres 검증(이력·복원·다른 방 차단). snapshot·photos·bundles·receipts·overseas·login.sql 도 같은 방식
 fonts-src/                  폰트 원본 (git 제외, 라이선스)
 ```
@@ -194,7 +196,7 @@ cp .env.example .env.local
 #  NEXT_PUBLIC_KAKAO_JS_KEY  (developers.kakao.com → 플랫폼 > Web 에 localhost:3000 + 배포 도메인)
 #  NEXT_PUBLIC_GOOGLE_MAPS_KEY / NEXT_PUBLIC_GOOGLE_MAP_ID  (해외 집. Vercel 에도 같은 이름)
 #  ※ service_role / secret 키는 쓰지 않는다. 브라우저에 노출되는 값만 NEXT_PUBLIC_ 에.
-# Supabase SQL Editor 에 supabase/migrations/ 의 파일을 번호 순서로 통째로 실행 (main: 0001~0009, 0012, 0013, 0015, 0016, 0017, 0018 / 0010·0011 은 feat/complex-login 브랜치)
+# Supabase SQL Editor 에 supabase/migrations/ 의 파일을 번호 순서로 통째로 실행 (main: 0001~0009, 0012, 0013, 0015, 0016, 0017, 0018, 0020 / 0010·0011 은 feat/complex-login 브랜치)
 npm run dev          # http://localhost:3000  (/demo 에서 새 디자인)
 npm test             # 정산 로직
 ```

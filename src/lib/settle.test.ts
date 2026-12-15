@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { balances, rounds, settle } from "./settle.ts";
+import { POT, balances, potOf, potShares, rounds, settle } from "./settle.ts";
 const M = ["나", "민수", "지은", "철수"];
 // 4명 40000 → 각자 10000, 나는 +30000
 let b = balances([{ amount: 40000, paid_by: "나", split_among: M }], M);
@@ -50,3 +50,23 @@ assert.equal(krwOf({ amount: 5000, currency: "KRW" }, trip, null), 5000);
 assert.equal(krwOf({ amount: 100, currency: "THB" }, trip, live), 0);      // 환율 없음
 assert.equal(fmt(1250, "PHP"), "₱12.50"); assert.equal(fmt(120000, "PHP"), "₱1,200"); assert.equal(fmt(3000), "3,000원");
 console.log("money OK");
+
+// 낸 사람 여럿: 똑같이 나눠 냄. 각자 자기 몫을 냈으면(낸 사람 = 나눈 사람) 정산할 것 없음
+const T = ["나", "민수", "지은"];
+assert.equal(settle([{ amount: 30000, paid_by: "나", paid_among: T, split_among: T }], T).length, 0);
+b = balances([{ amount: 10000, paid_by: "나", paid_among: ["나", "민수"], split_among: T }], T); // 5000씩 냄, 3333씩 몫, 끝수 1원은 첫 사람
+assert.deepEqual(b, { 나: 1666, 민수: 1667, 지은: -3333 });
+// 공금 지갑: 3명이 5만씩 걷고 12만 씀(한 건은 지은 빠짐) → 남은 3만은 1만씩 돌려받는 걸로
+const pot = [
+  { amount: 150000, paid_by: "나", paid_among: T, split_among: [POT] },
+  { amount: 90000, paid_by: POT, split_among: T },
+  { amount: 30000, paid_by: POT, split_among: ["나", "민수"] },
+];
+assert.deepEqual(potOf(pot), { put: 150000, used: 120000, left: 30000, by: { 나: 50000, 민수: 50000, 지은: 0 + 50000 } });
+b = balances(pot, T); // 나·민수: 50000 − 30000 − 15000 − 10000 = −5000 / 지은: 50000 − 30000 − 10000 = +10000
+assert.deepEqual(b, { 나: -5000, 민수: -5000, 지은: 10000 });
+// 걷은 기록 없이 [공금]만 = 전원 똑같이 낸 것
+assert.equal(settle([{ amount: 90000, paid_by: POT, split_among: T }], T).length, 0);
+// 다르게 걷으면 비율대로: 나 2만 · 민수 1만, 9천 남음 → 6천 · 3천
+assert.deepEqual(potShares([{ amount: 20000, paid_by: "나", split_among: [POT] }, { amount: 10000, paid_by: "민수", split_among: [POT] }, { amount: 21000, paid_by: POT, split_among: T }], T), { 나: 6000, 민수: 3000 });
+console.log("settle ok");

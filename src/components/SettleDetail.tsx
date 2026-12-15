@@ -6,12 +6,12 @@ import { useEffect } from "react";
 import { Who } from "@/lib/who";
 import { won } from "@/lib/money";
 import { authClient } from "@/lib/supabase";
-import type { Transfer } from "@/lib/settle";
+import { POT, paidBy, potShares, type Transfer } from "@/lib/settle";
 
-export type Row = { id: string; title: string; amount: number; paid_by: string; split_among: string[]; isSettle: boolean; at: string }; // amount = 원
+export type Row = { id: string; title: string; amount: number; paid_by: string; paid_among?: string[] | null; split_among: string[]; isSettle: boolean; at: string }; // amount = 원
 
 export type Line = { id: string; label: string; detail: string; v: number };
-export function linesOf(p: string, rows: Row[]): Line[] {
+export function linesOf(p: string, rows: Row[], members: string[] = []): Line[] {
   const out: Line[] = [];
   for (const e of rows) {
     if (e.isSettle) {
@@ -20,11 +20,14 @@ export function linesOf(p: string, rows: Row[]): Line[] {
       continue;
     }
     const n = e.split_among.length, share = Math.floor(e.amount / n), rest = e.amount - share * n;
-    const paid = e.paid_by === p ? e.amount : 0, mine = (e.split_among.includes(p) ? share : 0) + (e.paid_by === p ? rest : 0);
+    const paid = paidBy(e, p), mine = (e.split_among.includes(p) ? share : 0) + (e.paid_by === p ? rest : 0); // 끝수는 첫 결제자(= paid_by)
     if (paid === mine) continue; // 관련 없거나, 혼자 내고 혼자 쓴(쏜) 항목 = 정산에 영향 없음
     const detail = [paid && `${won(paid)} 냄`, mine && `몫 ${won(e.amount)} ÷ ${n}${rest && e.paid_by === p ? ` + 끝수 ${rest}` : ""}`].filter(Boolean).join(" · ");
     out.push({ id: e.id, label: e.title, detail, v: paid - mine });
   }
+  // 공금 지갑: 남은 공금 중 내 몫은 돌려받은 걸로 (정산 balances 와 같은 계산)
+  const back = rows.some((r) => r.paid_by === POT || r.split_among[0] === POT) ? potShares(rows.filter((r) => !r.isSettle), members)[p] ?? 0 : 0;
+  if (back) out.push({ id: "pot", label: back > 0 ? "남은 공금 돌려받음" : "모자란 공금 채움", detail: "걷은 비율대로", v: -back });
   return out;
 }
 
@@ -32,8 +35,8 @@ const of = (n: string) => (n === "나" ? "내" : n === "저" ? "제" : `${n}의`
 const sign = (v: number) => (v > 0 ? `+${won(v)}` : v < 0 ? `−${won(-v)}` : "0원");
 
 function Person({ p, rows, members, cp, cpLabel }: { p: string; rows: Row[]; members: string[]; cp: string | null; cpLabel: string }) {
-  const before = cp ? linesOf(p, rows.filter((r) => r.at <= cp)) : [];
-  const after = linesOf(p, cp ? rows.filter((r) => r.at > cp) : rows);
+  const before = cp ? linesOf(p, rows.filter((r) => r.at <= cp), members) : [];
+  const after = linesOf(p, cp ? rows.filter((r) => r.at > cp) : rows, members);
   const net = [...before, ...after].reduce((a, l) => a + l.v, 0);
   return (
     <section className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-ink/5">

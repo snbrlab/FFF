@@ -4,7 +4,7 @@
 import { settle } from "./settle";
 
 export const SETTLE = "정산";
-export type BookExp = { id: string; title: string; krw: number; paid_by: string; split_among: string[]; day: number | null; category: string | null; updated_at: string; kakao_id?: string | null }; // kakao_id: 영수증 항목의 📍 가게
+export type BookExp = { id: string; title: string; krw: number; paid_by: string; paid_among?: string[] | null; split_among: string[]; day: number | null; category: string | null; updated_at: string; kakao_id?: string | null }; // kakao_id: 영수증 항목의 📍 가게
 // places: 그 집 일정에 넣은 장소(1일차~, 좌표 있는 것) — 내 집 지도
 export type BookPlace = { id: string; name: string; address?: string | null; lat: number; lng: number; day: number; kakao_id?: string | null; google_id?: string | null };
 export type Book = { id: string; kind: "house" | "receipt"; name: string; start: string; end: string; region?: string; members: string[]; me: string; exps: BookExp[]; places?: BookPlace[] };
@@ -28,7 +28,7 @@ export function linesOf(b: Book): Line[] {
 
 // 정산: 이 집에서 나와 얽힌 송금만 (받을 돈 +, 보낼 돈 −)
 export function duesOf(b: Book): Due[] {
-  return settle(b.exps.map((e) => ({ amount: e.krw, paid_by: e.paid_by, split_among: e.split_among })), b.members)
+  return settle(b.exps.map((e) => ({ amount: e.krw, paid_by: e.paid_by, paid_among: e.paid_among, split_among: e.split_among })), b.members)
     .filter((t) => t.from === b.me || t.to === b.me).map((t) => ({ book: b, who: t.from === b.me ? t.to : t.from, amt: t.from === b.me ? -t.amount : t.amount }));
 }
 

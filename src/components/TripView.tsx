@@ -9,7 +9,7 @@ import { hereOf, matText, type Visit } from "@/lib/presence";
 import House, { Door, Ground, Roof, type FloorDef } from "./House";
 import Plan, { placeKey } from "./Plan";
 import Ledger, { SETTLE } from "./Ledger";
-import { settle } from "@/lib/settle";
+import { POT_IN, settle } from "@/lib/settle";
 import { krwOf, useLiveRates, won } from "@/lib/money";
 import { flagOf, isAbroad, lookOf } from "@/lib/region";
 import Residents, { describe } from "./Residents";
@@ -194,7 +194,7 @@ export default function TripView({ id }: { id: string }) {
 
   const days = tripDays(trip);
   const krw = (e: Expense) => krwOf(e, trip, live);
-  const total = exps.filter((e) => e.category !== SETTLE).reduce((a, e) => a + krw(e), 0);
+  const total = exps.filter((e) => e.category !== SETTLE && e.category !== POT_IN).reduce((a, e) => a + krw(e), 0); // 공금 걷기는 쓴 돈이 아님
   const left = settle(exps.map((e) => ({ ...e, amount: krw(e) })), members).length;
 
   const serverNow = Date.now() + offset; // 5초 폴링마다 다시 그려져서 문 상태도 따라 바뀐다

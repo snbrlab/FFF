@@ -14,7 +14,7 @@ export const KIND: Record<Hist["op"], Kind> = { INSERT: "신축", UPDATE: "보�
 export const KIND_STYLE: Record<Kind, string> = { 신축: "bg-m2/30 text-ink", 보수: "bg-m1/25 text-ink", 철거: "bg-m0/20 text-m0" };
 
 const LABEL: Record<string, string> = { day: "일차", pos: "순서", name: "이름", time: "시간", memo: "메모", address: "주소",
-  title: "항목", amount: "금액", paid_by: "낸 사람", split_among: "나눈 사람", category: "분류", place_id: "장소", text: "내용", currency: "통화" };
+  title: "항목", amount: "금액", paid_by: "낸 사람", paid_among: "낸 사람(여럿)", split_among: "나눈 사람", category: "분류", place_id: "장소", text: "내용", currency: "통화" };
 const show = (v: unknown) => (v == null || v === "" ? "없음" : Array.isArray(v) ? v.join(", ") : String(v));
 const cut = (s: unknown, n = 20) => { const t = String(s ?? ""); return t.length > n ? t.slice(0, n) + "…" : t; };
 

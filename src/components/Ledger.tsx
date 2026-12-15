@@ -6,13 +6,58 @@ import { Who, colorOf } from "@/lib/who";
 import { useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Expense, Place, Trip } from "@/lib/types";
-import { rounds, settle, type Transfer } from "@/lib/settle";
+import { POT, POT_IN, payersOf, potOf, rounds, settle, type Transfer } from "@/lib/settle";
 import SettleDetail, { askToSettle } from "./SettleDetail";
 import { dayDate, tripDays, todayDay } from "@/lib/when";
 import { digits, fmt, fromMinor, krwOf, rateOf, toMinor, won, type Live } from "@/lib/money";
 import { isAbroad } from "@/lib/region";
-const CATS = ["식비", "교통", "숙소", "입장/체험", "쇼핑", "기타"];
+const CATS = ["식비", "교통", "숙소", "입장/체험", "쇼핑", "면세", "기타"];
+// 낸 사람 표시: 공금 · 한 명 = 색 이름 · 여럿 = 모두/이름·이름 (똑같이 나눠 냄)
+const payerLabel = (e: Expense, members: string[]) => {
+  const ps = payersOf(e);
+  if (ps[0] === POT) return "💰 공금";
+  if (ps.length === 1) return <Who name={ps[0]} members={members} />;
+  return ps.length === members.length ? "모두 나눠" : ps.join("·");
+};
 export const SETTLE = "정산";
+
+// 공금 지갑: 걷기(1인 얼마 × 낸 사람 = 한 줄, 낸 사람 여럿) · 남은 돈 = 걷은 돈 − 💰공금으로 낸 지출. 정산은 settle.ts 가 남은 돈을 걷은 비율대로 돌려받은 걸로 친다
+function PotWallet({ db, trip, nick, reload, rows, pot, krw, onDel }: { db: SupabaseClient; trip: Trip; nick: string; reload: () => void; rows: Expense[];
+  pot: ReturnType<typeof potOf>; krw: (e: Expense) => number; onDel: (e: Expense) => void }) {
+  const cur = isAbroad(trip.region) ? trip.currency ?? "USD" : "KRW"; // ponytail: 걷기는 현지 통화(해외) 하나. 원으로 걷는 집이 많으면 통화 칩
+  const [open, setOpen] = useState(false), [per, setPer] = useState(""), [who, setWho] = useState(trip.members), [err, setErr] = useState("");
+  async function collect() {
+    const one = toMinor(per, cur);
+    if (!(one > 0) || !who.length) return setErr("1인 금액과 낸 사람을 확인하세요");
+    const { error } = await db.from("expenses").insert({ trip_id: trip.id, title: POT_IN, amount: one * who.length, ...(cur !== "KRW" ? { currency: cur } : {}),
+      paid_by: who[0], ...(who.length > 1 ? { paid_among: who } : {}), split_among: [POT], category: POT_IN, day: todayDay(trip), updated_by: nick });
+    if (error) return setErr(error.message);
+    setErr(""); setPer(""); setOpen(false); reload();
+  }
+  if (!rows.length && !pot.used && !open)
+    return <button onClick={() => setOpen(true)} className="w-full rounded-2xl bg-white/60 p-2.5 text-left text-sm text-ink/60 ring-1 ring-ink/5">💰 공금 걷었어요? <span className="underline">공금 지갑 쓰기</span></button>;
+  return (
+    <div className="rounded-2xl bg-white p-3 text-sm shadow-sm ring-1 ring-ink/5">
+      <div className="flex items-baseline gap-2"><span>💰 공금</span>
+        <b className={`ml-auto text-lg ${pot.left < 0 ? "text-m0" : ""}`}>{pot.left < 0 ? `${won(-pot.left)} 모자람` : `${won(pot.left)} 남음`}</b></div>
+      <p className="text-xs text-ink/55">걷은 돈 {won(pot.put)} · 쓴 돈 {won(pot.used)}{pot.put > 0 && pot.used > 0 && ` (${Math.round((pot.used / pot.put) * 100)}%)`}</p>
+      {pot.put > 0 && <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-ink/10"><div className="h-full bg-m3" style={{ width: `${Math.min(100, (pot.used / pot.put) * 100)}%` }} /></div>}
+      {rows.length > 0 && <ul className="mt-2 space-y-1 text-xs text-ink/60">{rows.map((e) => (
+        <li key={e.id} className="flex gap-2"><span className="min-w-0 flex-1">{payersOf(e).length === trip.members.length ? "모두" : payersOf(e).join("·")} {fmt(Math.floor(e.amount / payersOf(e).length), e.currency)}씩 걷음{(e.currency ?? "KRW") !== "KRW" && ` ≈ ${won(krw(e))}`}</span>
+          <button onClick={() => onDel(e)} className="shrink-0 text-m0 underline">철거</button></li>))}</ul>}
+      {open ? <div className="mt-3 space-y-2 border-t border-dashed border-ink/15 pt-3">
+        <div className="relative"><input className="w-full pr-12 text-right" inputMode={digits(cur) ? "decimal" : "numeric"} placeholder="1인 얼마" aria-label={`1인 금액(${cur})`}
+          value={!per ? "" : digits(cur) ? per : Number(per).toLocaleString("ko-KR")} onChange={(e) => setPer(digits(cur) ? e.target.value.replace(/[^\d.]/g, "") : e.target.value.replace(/\D/g, ""))} />
+          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink/45">{cur === "KRW" ? "원" : cur}</span></div>
+        <div className="flex flex-wrap gap-1.5">{trip.members.map((m) => <Chip key={m} name={m} members={trip.members} on={who.includes(m)}
+          onClick={() => setWho(who.includes(m) ? who.filter((x) => x !== m) : trip.members.filter((x) => x === m || who.includes(x)))} />)}</div>
+        {per && who.length > 0 && <p className="text-xs text-ink/55">{who.length}명 × {fmt(toMinor(per, cur), cur)} = {fmt(toMinor(per, cur) * who.length, cur)}</p>}
+        {err && <p className="text-xs text-m0">{err}</p>}
+        <div className="flex justify-end gap-2"><button onClick={() => setOpen(false)} className="rounded-lg px-3 py-1.5 text-ink/60">취소</button>
+          <button onClick={collect} className="rounded-lg bg-ink px-4 py-1.5 text-paper">걷기</button></div>
+      </div> : <button onClick={() => setOpen(true)} className="mt-2 text-xs underline">＋ 공금 걷기</button>}
+    </div>);
+}
 
 // live: 최신 환율 (해외 집만). 지출은 통화별 금액으로 적고, 합계·정산·송금은 원으로
 export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
@@ -20,14 +65,14 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
 }) {
   const days = tripDays(trip);
   const abroad = isAbroad(trip.region);
-  const blank = { title: "", amount: "", cur: abroad ? trip.currency ?? "USD" : "KRW", paid_by: nick, split: trip.members, category: "식비", place_id: "", day: todayDay(trip) };
+  const blank = { title: "", amount: "", cur: abroad ? trip.currency ?? "USD" : "KRW", paid: [nick], split: trip.members, category: "식비", place_id: "", day: todayDay(trip) };
   const [f, setF] = useState(blank);
   const [editing, setEditing] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [showSettle, setShowSettle] = useState(false);
   const [detail, setDetail] = useState<Transfer | null>(null); // 송금 금액을 누르면 세부내용
   const [asked, setAsked] = useState(""); // 모바일에서 번잡하지 않게 평소엔 접어 둠
-  const spends = exps.filter((e) => e.category !== SETTLE);
+  const spends = exps.filter((e) => e.category !== SETTLE && e.category !== POT_IN); // 공금 걷기는 쓴 돈이 아님
   const paid = exps.filter((e) => e.category === SETTLE);
   const krw = (e: Expense) => krwOf(e, trip, live);
   const total = spends.reduce((a, e) => a + krw(e), 0);
@@ -37,7 +82,7 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
   const roundOf = (e: Expense) => cps.findIndex((t) => e.updated_at <= t) + 1; // 0 = 아직 정산 전
   const md = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}`; };
   const fresh = cps.length ? spends.filter((e) => !roundOf(e)).length : 0; // 마지막 정산 뒤 새 지출
-  const rows = exps.map((e) => ({ id: e.id, title: e.title, amount: krw(e), paid_by: e.paid_by, split_among: e.split_among, isSettle: e.category === SETTLE, at: e.updated_at }));
+  const rows = exps.map((e) => ({ id: e.id, title: e.title, amount: krw(e), paid_by: e.paid_by, paid_among: e.paid_among, split_among: e.split_among, isSettle: e.category === SETTLE, at: e.updated_at }));
   const cpLabel = `${cps.length}차 정산(${cps.length ? md(cps.at(-1)!) : ""})`;
   // 통화 칩: 현지 통화 · 이 집에서 쓴 통화 · 원 · 달러
   const curs = abroad ? [...new Set([trip.currency ?? "USD", ...spends.map((e) => e.currency ?? "KRW"), "KRW", "USD"])] : [];
@@ -47,7 +92,10 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
   async function save() {
     const amount = toMinor(f.amount, f.cur);
     if (!f.title.trim() || !(amount >= 0) || f.split.length === 0) return setErr("항목, 금액, 같이 나눈 사람을 확인하세요");
-    const row = { trip_id: trip.id, title: f.title.trim(), amount, ...(abroad ? { currency: f.cur } : {}), paid_by: f.paid_by, split_among: f.split,
+    // 낸 사람 여럿(공금 포함)이면 paid_among, paid_by = 첫 사람(끝수·옛 앱). 한 명이면 paid_among 은 안 보낸다(0020 전에도 저장되게) — 여럿이었다가 한 명으로 고칠 때만 null
+    const was = editing ? exps.find((e) => e.id === editing)?.paid_among : null;
+    const payers = f.paid.length > 1 || was?.length ? { paid_among: f.paid.length > 1 ? f.paid : null } : {};
+    const row = { trip_id: trip.id, title: f.title.trim(), amount, ...(abroad ? { currency: f.cur } : {}), paid_by: f.paid[0], ...payers, split_among: f.split,
       category: f.category, place_id: f.place_id || null, day: f.day, updated_by: nick };
     const { error } = editing ? await db.from("expenses").update(row).eq("id", editing) : await db.from("expenses").insert(row);
     if (error) return setErr(error.message);
@@ -65,7 +113,7 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
       paid_by: t.from, split_among: [t.to], category: SETTLE, day: todayDay(trip), updated_by: nick });
     if (error) setErr(error.message); else reload();
   }
-  const edit = (e: Expense) => { setEditing(e.id); setF({ title: e.title, amount: String(fromMinor(e.amount, e.currency ?? "KRW")), cur: e.currency ?? "KRW", paid_by: e.paid_by,
+  const edit = (e: Expense) => { setEditing(e.id); setF({ title: e.title, amount: String(fromMinor(e.amount, e.currency ?? "KRW")), cur: e.currency ?? "KRW", paid: payersOf(e),
     split: e.split_among, category: e.category ?? "기타", place_id: e.place_id ?? "", day: e.day ?? 1 }); };
 
   // 날짜별로 묶어서 (최근 일차가 위)
@@ -111,6 +159,9 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
           </div>}
         </div>
 
+        <PotWallet db={db} trip={trip} nick={nick} reload={reload} rows={exps.filter((e) => e.category === POT_IN)}
+          pot={potOf(exps.map((e) => ({ ...e, amount: krw(e) })))} krw={krw} onDel={del} />
+
         {abroad && <Rates db={db} trip={trip} live={live} nick={nick} reload={reload}
           used={[...new Set([trip.currency ?? "USD", ...spends.map((e) => e.currency ?? "KRW")])].filter((c) => c !== "KRW")} />}
 
@@ -139,8 +190,12 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
                 className={`rounded-full px-3 py-1.5 text-sm ring-1 ${f.day === d ? "bg-ink text-paper ring-ink" : "bg-white text-ink/60 ring-ink/15"}`}>
                 {d === 0 ? "여행 준비" : <>{d}일차 <span className="opacity-60">{dayDate(trip, d)}</span></>}</button>))}
           </Field>
-          <Field label="낸 사람">
-            {trip.members.map((m) => <Chip key={m} name={m} members={trip.members} on={f.paid_by === m} onClick={() => setF({ ...f, paid_by: m })} />)}
+          {/* 낸 사람: 여럿 고를 수 있다(똑같이 나눠 냄 — 각자 자기 몫을 냈으면 낸 사람 = 나눈 사람 → 정산할 것 없음). 💰 공금 = 공금 지갑에서 */}
+          <Field label={`낸 사람${f.paid.length > 1 ? ` · ${f.paid.length}명이 나눠 냄` : ""}`}>
+            <button onClick={() => setF({ ...f, paid: f.paid[0] === POT ? [nick] : [POT] })} aria-pressed={f.paid[0] === POT}
+              className={`rounded-full px-3 py-1.5 text-sm ring-1 ${f.paid[0] === POT ? "bg-ink text-paper ring-ink" : "bg-white text-ink/70 ring-ink/15"}`}>💰 공금</button>
+            {trip.members.map((m) => <Chip key={m} name={m} members={trip.members} on={f.paid.includes(m)}
+              onClick={() => { const cur = f.paid[0] === POT ? [] : f.paid; const next = cur.includes(m) ? cur.filter((x) => x !== m) : trip.members.filter((x) => x === m || cur.includes(x)); if (next.length) setF({ ...f, paid: next }); }} />)}
           </Field>
           <Field label={`같이 나눈 사람 · ${f.split.length}명${f.amount && f.split.length ? ` · 1인 ${fmt(Math.floor(toMinor(f.amount, f.cur) / f.split.length), f.cur)}` : ""}`}
             extra={<button onClick={() => setF({ ...f, split: f.split.length === trip.members.length ? [] : trip.members })} className="text-xs text-ink/50 underline">
@@ -176,7 +231,7 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
                     : cps.length > 0 && <span className="shrink-0 rounded-full bg-brick/15 px-2 py-0.5 text-[11px] text-brick">정산 전</span>}
                   <span className="shrink-0 text-right"><b>{fmt(e.amount, e.currency)}</b>
                     {(e.currency ?? "KRW") !== "KRW" && <span className="block text-xs text-ink/50">{rateOf(e.currency!, trip, live) == null ? "환율 없음" : `≈ ${won(krw(e))}`}</span>}</span></div>
-                <p className="text-xs text-ink/55"><Who name={e.paid_by} members={trip.members} /> 결제 · {e.split_among.length === trip.members.length ? "전원" : e.split_among.join(", ")} · {e.category}
+                <p className="text-xs text-ink/55">{payerLabel(e, trip.members)} 결제 · {e.split_among.length === trip.members.length ? "전원" : e.split_among.join(", ")} · {e.category}
                   {e.place_id && ` · ${places.find((p) => p.id === e.place_id)?.name ?? ""}`}</p>
                 <div className="mt-1 flex justify-between text-xs text-ink/40"><span>마지막 공사 <Who name={e.updated_by} members={trip.members} /></span>
                   <span><button onClick={() => edit(e)} className="mr-3 underline">수정</button><button onClick={() => del(e)} className="text-m0 underline">철거</button></span></div>
