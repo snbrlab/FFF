@@ -40,7 +40,7 @@ export default function PasteLink() {
 
   return (
     <section aria-label="받은 링크로 들어가기" className="mt-3">
-      <p className="mb-1.5 text-center text-xs text-ink/50">초대받았어요? 받은 집 링크·집들이 링크를 붙여 넣으면 그 집으로 가요</p>
+      <p className="mb-1.5 text-center text-xs text-ink/50">초대받았어요? 받은 집 링크를 붙여 넣으면 그 집으로 들어가요</p>
       <div className="flex gap-2">
         <input className="min-w-0 flex-1" placeholder="받은 집 링크 붙여넣기" aria-label="받은 집 링크" value={text} inputMode="url"
           onChange={(e) => { setText(e.target.value); setMsg(""); }}

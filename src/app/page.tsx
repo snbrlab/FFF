@@ -193,7 +193,7 @@ export default function Home() {
                   onChange={(e) => (/[,\s]$/.test(e.target.value) ? add(e.target.value) : setDraft(e.target.value))}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); add(draft); } }}
                   onBlur={() => draft.trim() && add(draft)} />
-                <p className="mt-1 text-xs text-ink/45">적은 순서대로 301호, 302호… 를 받아요. 로그인 없이 링크 하나로 입장해요 (최대 12명)</p>
+                <p className="mt-1 text-xs text-ink/45">적은 순서대로 301호, 302호… (12명까지)</p>
               </Row>
             </dl>
             {err && <p className="px-4 pb-2 text-sm text-m0">{err}</p>}
@@ -244,9 +244,11 @@ export default function Home() {
 
       {/* 골목길 아래로 집들이 쭉 */}
       {gone > 0 && <p className="mb-3 text-center text-xs text-ink/50">없어진 집 {gone}곳은 동네에서 철거됐어요</p>}
-      {loaded && town.length === 0 && <p className="py-6 text-center text-sm text-ink/45">아직 동네에 집이 없어요. 위 안내판에 적어서 첫 집을 지어 보세요.<br />초대받았다면 받은 링크를 열면 그 집이 동네에 생겨요.</p>}
+      {loaded && town.length === 0 && <p className="py-6 text-center text-sm text-ink/45">아직 빈 동네예요</p>}
       {town.length > 0 && <>
-        <p className="mb-2 text-xs text-ink/45">내가 가 본 집 · ✕는 동네 목록에서만 빼요 (집은 그대로){archived > 0 && <> · 다녀온 집 {archived}채는 <a href="/me" className="underline">내 집 장식장</a>에</>}</p>
+        {/* ✕ 설명은 버튼 title 에. 다녀온 집(끝난 여행)은 내 집 장식장으로 간다 */}
+        <p className="mb-2 flex items-baseline justify-between"><span className="font-title text-lg">우리 집들</span>
+          {archived > 0 && <a href="/me" className="text-xs text-ink/50 underline decoration-ink/25 underline-offset-2">다녀온 집 {archived}채</a>}</p>
         <ul className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-x-4 gap-y-6 md:grid-cols-3">
           {town.map((t) => <MiniHouse key={t.id} t={t} onRemove={() => remove(t)} paint={myRoofs[t.id]} onPaint={() => setPainting(t)} />)}
         </ul>
