@@ -9,7 +9,7 @@ const FLOORS = [["4F", "사랑방"], ["3F", "입주민"], ["2F", "가계부"], [
 export default function Invite({ title, text = "같이 여행 일정 짜요", warm }: { title: string; text?: string; warm?: (floors: string[]) => Promise<string | null> }) {
   const [state, setState] = useState<"idle" | "sent" | "copied">("idle");
   const [n, setN] = useState(0); // 새 애니메이션을 매번 다시 시작하려고 key 로 쓴다
-  const [menu, setMenu] = useState(false), [floors, setFloors] = useState<string[]>(["4F", "1F"]), [err, setErr] = useState("");
+  const [menu, setMenu] = useState(false), [floors, setFloors] = useState<string[]>(["4F", "3F", "2F", "1F"]), [err, setErr] = useState("");
 
   async function housewarm() {
     setErr("");
