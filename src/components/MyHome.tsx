@@ -44,7 +44,7 @@ async function loadBooks(session: Session | null): Promise<Book[]> {
     const slot = s!.seats?.find((x) => x.mine)?.slot, me = t.kind === "receipt" ? nick : slot != null ? t.members[slot] : "";
     if (!me) return [];
     return [{ id: t.id, kind: t.kind === "receipt" ? "receipt" : "house", name: t.name, start: t.start_date, end: t.end_date, region: t.region, members: t.members, me,
-      exps: s!.expenses.map((e) => ({ id: e.id, title: e.title, krw: krwOf(e, t, live), paid_by: e.paid_by, split_among: e.split_among, day: e.day, category: e.category, updated_at: e.updated_at })),
+      exps: s!.expenses.map((e) => ({ id: e.id, title: e.title, krw: krwOf(e, t, live), paid_by: e.paid_by, split_among: e.split_among, day: e.day, category: e.category, updated_at: e.updated_at, kakao_id: e.kakao_id })),
       places: (s!.places ?? []).filter((p) => p.day >= 1 && p.lat != null && p.lng != null) } as Book];
   });
 }
@@ -288,10 +288,37 @@ function Ledger({ books: allBooks, ops }: { books: Book[]; ops: ClipOps }) {
 // 지도: 다녀온(시작한) 집들의 장소를 집 색 ★ 핀으로. 국내 = 카카오 지도(카카오에서 찾은 곳), 세계 = 구글 지도(구글에서 찾은 곳 — 지도마다
 // 그 지도의 장소만 올린다, 약관). 지도를 움직이고 멈추면 아래 목록이 "지금 보이는 곳"만으로 줄어든다 → 확대하면 그 동네에서 간 곳. 줄 누르면 그 핀으로
 type MapKind = "kr" | "world";
+// 영수증 항목의 📍 카카오 가게 → 좌표: 저장된 건 가게 번호뿐이라 /api/kakao/place 로 찾고 이 기기에 기억(cc:kspot:<번호>, 한 번만 묻는다)
+type Spot = { lat: number; lng: number; address: string };
+function useSpots(ids: string[]) {
+  const [spots, setSpots] = useState<Record<string, Spot>>({});
+  const key = ids.join(",");
+  useEffect(() => {
+    let dead = false;
+    const got: Record<string, Spot> = {}, miss: string[] = [];
+    for (const id of key ? key.split(",") : []) { try { const c = localStorage.getItem(`cc:kspot:${id}`); if (c) got[id] = JSON.parse(c); else miss.push(id); } catch { miss.push(id); } }
+    setSpots(got);
+    Promise.all(miss.map((id) => fetch(`/api/kakao/place?q=${id}`).then((r) => (r.ok ? r.json() : null)).catch(() => null))).then((rs) => {
+      if (dead) return;
+      const more: Record<string, Spot> = {};
+      rs.forEach((r, i) => { if (r?.lat) { more[miss[i]] = { lat: r.lat, lng: r.lng, address: r.address ?? "" }; try { localStorage.setItem(`cc:kspot:${miss[i]}`, JSON.stringify(more[miss[i]])); } catch {} } });
+      if (Object.keys(more).length) setSpots((s) => ({ ...s, ...more }));
+    });
+    return () => { dead = true; };
+  }, [key]);
+  return spots;
+}
+
 function PlaceMap({ books, kind, setKind }: { books: Book[]; kind: MapKind; setKind: (k: MapKind) => void }) {
   const today = ymd(new Date());
-  const gone = books.filter((b) => b.start <= today && b.places?.length).sort((a, b) => b.start.localeCompare(a.start));
-  const all = gone.flatMap((b, i) => b.places!.map((p) => ({ p, b, color: colors[i % 6], date: addDays(b.start, p.day - 1) })));
+  // 집 = 일정에 넣은 장소, 영수증 = 📍 가게를 고른 항목 (둘 다 "고른 곳"만, 글자로만 적은 건 위치를 몰라 빠짐)
+  const shopIds = [...new Set(books.filter((b) => b.kind === "receipt").flatMap((b) => b.exps.filter((e) => e.kakao_id && e.category !== SETTLE).map((e) => e.kakao_id!)))].sort();
+  const spots = useSpots(shopIds);
+  const placesOf = (b: Book): BookPlace[] => b.kind === "receipt"
+    ? b.exps.filter((e) => e.kakao_id && spots[e.kakao_id] && e.category !== SETTLE).map((e) => ({ id: `r-${e.id}`, name: e.title, address: spots[e.kakao_id!].address, lat: spots[e.kakao_id!].lat, lng: spots[e.kakao_id!].lng, day: 1, kakao_id: e.kakao_id }))
+    : b.places ?? [];
+  const gone = books.map((b) => ({ ...b, places: placesOf(b) })).filter((b) => b.start <= today && b.places.length).sort((a, b) => b.start.localeCompare(a.start));
+  const all = gone.flatMap((b, i) => b.places.map((p) => ({ p, b, color: colors[i % 6], date: addDays(b.start, p.day - 1) })));
   const pick = (k: MapKind) => all.filter((x) => (k === "kr" ? !x.p.google_id : !!x.p.google_id));
   const shown = pick(kind);
   const [view, setView] = useState<{ f: (lat: number, lng: number) => boolean } | null>(null);
@@ -310,7 +337,7 @@ function PlaceMap({ books, kind, setKind }: { books: Book[]; kind: MapKind; setK
       {kind === "kr" ? <KakaoMap key="kr" {...props} /> : <GoogleMap key="world" region="world" {...props} />}
       <p className="mt-3 text-xs text-ink/50">{view && seen.length < shown.length ? `지도에 보이는 곳 ${seen.length}곳 · 확대하면 그 동네만` : `다녀온 곳 ${shown.length}곳 · 지도를 확대하면 그 동네만 추려져요`}</p>
       <ul className="mt-2 space-y-3">{groups.map(({ b, xs }) => (
-        <li key={b.id}><a href={link(b)} className="flex items-center gap-1.5 text-sm"><i className="h-2.5 w-2.5 rounded-full" style={{ background: xs[0].color }} /><b>{b.name}</b>
+        <li key={b.id}><a href={link(b)} className="flex items-center gap-1.5 text-sm"><i className="h-2.5 w-2.5 rounded-full" style={{ background: xs[0].color }} /><b>{icon(b)} {b.name}</b>
           <span className="text-xs text-ink/45">{b.start.slice(2).replaceAll("-", ".")}</span></a>
           <ul className="mt-1 divide-y divide-ink/10 rounded-xl bg-white text-sm ring-1 ring-ink/10">{xs.map((x) => (
             <li key={x.p.id}><button onClick={() => setSel(x.p.id)} className={`flex w-full items-center gap-2 px-3 py-2 text-left ${sel === x.p.id ? "bg-blush/60" : ""}`}>
