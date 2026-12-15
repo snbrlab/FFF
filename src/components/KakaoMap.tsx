@@ -25,13 +25,15 @@ export const pin = (n: number, on: boolean, star = false, color = "#d4a24c") => 
 // size: 기본(1F 일정)은 넓은 화면에서 높이를 고정하고 목록을 스크롤해도 옆에 붙어 따라온다(sticky, 층 머리 아래).
 // 칸 높이를 꽉 채우게 하면 목록이 길 때 카카오맵이 처음 크기만 그려서 아래가 회색으로 비었다
 // onPick: 핀을 누르면 그 장소 id 로 불린다 (가고 싶은 곳: 해당 카드로 스크롤)
-export default function KakaoMap({ places, sel, star = false, pinColor, onPick, size = "h-[40dvh] min-h-56 w-full md:sticky md:top-24 md:h-[70vh] md:max-h-[640px] md:min-h-96" }: { places: Place[]; sel?: string | null; star?: boolean; pinColor?: (p: Place) => string; onPick?: (id: string) => void; size?: string }) {
+// onView: 지도를 움직이고 멈출 때마다 "이 좌표가 지금 보이나" 함수를 준다 (내 집 지도: 보이는 곳 목록)
+export default function KakaoMap({ places, sel, star = false, pinColor, onPick, onView, size = "h-[40dvh] min-h-56 w-full md:sticky md:top-24 md:h-[70vh] md:max-h-[640px] md:min-h-96" }: { places: Place[]; sel?: string | null; star?: boolean; pinColor?: (p: Place) => string; onPick?: (id: string) => void; onView?: (inView: (lat: number, lng: number) => boolean) => void; size?: string }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<any>(null);
   const objs = useRef<any[]>([]);
   const pins = useRef<{ id: string; o: any; pos: any; n: number; color: string }[]>([]);
   const bounds = useRef<any>(null); // 핀이 다 보이는 범위 (크기가 바뀌면 다시 맞춘다)
   const pickRef = useRef(onPick); pickRef.current = onPick;
+  const viewRef = useRef(onView); viewRef.current = onView;
   // 핀 HTML 을 DOM 으로: 누르면 onPick
   const node = (html: string, id: string) => {
     const d = document.createElement("div"); d.innerHTML = html;
@@ -59,7 +61,10 @@ export default function KakaoMap({ places, sel, star = false, pinColor, onPick, 
     const list: [string, number, number, string][] = JSON.parse(sig);
     loadKakao().then((k) => {
       if (dead || !el.current) return;
-      map.current ??= new k.maps.Map(el.current, { center: new k.maps.LatLng(37.5665, 126.978), level: 8 });
+      if (!map.current) {
+        map.current = new k.maps.Map(el.current, { center: new k.maps.LatLng(37.5665, 126.978), level: 8 });
+        k.maps.event.addListener(map.current, "idle", () => { const b = map.current.getBounds(); viewRef.current?.((la, ln) => b.contain(new k.maps.LatLng(la, ln))); });
+      }
       objs.current.forEach((o) => o.setMap(null));
       pins.current = list.map(([id, lat, lng, color], i) => {
         const pos = new k.maps.LatLng(lat, lng);

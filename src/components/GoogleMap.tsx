@@ -31,13 +31,14 @@ export async function searchGoogle(q: string, region: string) {
     address: (p.formattedAddress ?? "") as string, lat: p.location.lat() as number, lng: p.location.lng() as number }));
 }
 
-export default function GoogleMap({ places, sel, star = false, pinColor, onPick, region, size = "h-[40dvh] min-h-56 w-full md:sticky md:top-24 md:h-[70vh] md:max-h-[640px] md:min-h-96" }: { places: Place[]; sel?: string | null; star?: boolean; pinColor?: (p: Place) => string; onPick?: (id: string) => void; region: string; size?: string }) {
+export default function GoogleMap({ places, sel, star = false, pinColor, onPick, onView, region, size = "h-[40dvh] min-h-56 w-full md:sticky md:top-24 md:h-[70vh] md:max-h-[640px] md:min-h-96" }: { places: Place[]; sel?: string | null; star?: boolean; pinColor?: (p: Place) => string; onPick?: (id: string) => void; onView?: (inView: (lat: number, lng: number) => boolean) => void; region: string; size?: string }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<any>(null);
   const objs = useRef<any[]>([]);
   const pins = useRef<{ id: string; o: any; pos: { lat: number; lng: number }; n: number; color: string }[]>([]);
   const bounds = useRef<any>(null);
   const pickRef = useRef(onPick); pickRef.current = onPick;
+  const viewRef = useRef(onView); viewRef.current = onView;
   const node = (html: string) => { const d = document.createElement("div"); d.innerHTML = html; return d.firstElementChild as HTMLElement; };
   const [active, setActive] = useState(true);
   const [ready, setReady] = useState(0);
@@ -60,8 +61,11 @@ export default function GoogleMap({ places, sel, star = false, pinColor, onPick,
       const { AdvancedMarkerElement } = await g.maps.importLibrary("marker");
       if (dead || !el.current) return;
       const [lat, lng, zoom] = centerOf(region);
-      map.current ??= new g.maps.Map(el.current, { center: { lat, lng }, zoom, mapId: process.env.NEXT_PUBLIC_GOOGLE_MAP_ID,
-        disableDefaultUI: true, zoomControl: true, clickableIcons: false });
+      if (!map.current) {
+        map.current = new g.maps.Map(el.current, { center: { lat, lng }, zoom, mapId: process.env.NEXT_PUBLIC_GOOGLE_MAP_ID,
+          disableDefaultUI: true, zoomControl: true, clickableIcons: false });
+        map.current.addListener("idle", () => { const b = map.current.getBounds(); if (b) viewRef.current?.((la, ln) => b.contains({ lat: la, lng: ln })); });
+      }
       objs.current.forEach((o) => (o.map = null, o.setMap?.(null)));
       pins.current = list.map(([id, lat, lng, color], i) => {
         const pos = { lat, lng };

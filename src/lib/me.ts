@@ -5,11 +5,13 @@ import { settle } from "./settle";
 
 export const SETTLE = "정산";
 export type BookExp = { id: string; title: string; krw: number; paid_by: string; split_among: string[]; day: number | null; category: string | null; updated_at: string };
-export type Book = { id: string; kind: "house" | "receipt"; name: string; start: string; end: string; region?: string; members: string[]; me: string; exps: BookExp[] };
+// places: 그 집 일정에 넣은 장소(1일차~, 좌표 있는 것) — 내 집 지도
+export type BookPlace = { id: string; name: string; address?: string | null; lat: number; lng: number; day: number; kakao_id?: string | null; google_id?: string | null };
+export type Book = { id: string; kind: "house" | "receipt"; name: string; start: string; end: string; region?: string; members: string[]; me: string; exps: BookExp[]; places?: BookPlace[] };
 export type Line = { book: Book; id: string; date: string; title: string; krw: number; mine: number; with: string[]; category: string };
 export type Due = { book: Book; who: string; amt: number }; // amt > 0 받을 돈, < 0 보낼 돈
 
-const addDays = (ymd: string, n: number) => {
+export const addDays = (ymd: string, n: number) => {
   const [y, m, d] = ymd.split("-").map(Number), x = new Date(Date.UTC(y, m - 1, d + n));
   return `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, "0")}-${String(x.getUTCDate()).padStart(2, "0")}`;
 };

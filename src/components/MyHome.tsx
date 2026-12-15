@@ -10,15 +10,18 @@ import { nicknameOf, signOut, useSession } from "@/lib/auth";
 import { krwOf, won, type Live } from "@/lib/money";
 import { lookOf } from "@/lib/region";
 import { syncShelf } from "@/lib/receipts";
-import { SETTLE, duesOf, ledger, linesOf, neighborsOf, type Book } from "@/lib/me";
+import { SETTLE, addDays, duesOf, ledger, linesOf, neighborsOf, type Book, type BookPlace } from "@/lib/me";
+import KakaoMap from "./KakaoMap";
+import GoogleMap from "./GoogleMap";
+import type { Place } from "@/lib/types";
 import type { Expense, Trip } from "@/lib/types";
 import { linesOf as rowsFor } from "./SettleDetail";
 import Gate from "./Gate";
 import { roofsOf } from "./RoofPaint";
 import { ANIM, Bar, Hit, Model, Pig, Sheet, TAG, wood, woodDark } from "./MyRoom";
 
-type Snap = { trip: Trip | null; expenses: Expense[]; seats?: { slot: number; mine: boolean }[] };
-type Open = null | "shelf" | "book" | "list" | "pay" | "friends" | "mail" | "keys" | "cal";
+type Snap = { trip: Trip | null; expenses: Expense[]; places?: BookPlace[]; seats?: { slot: number; mine: boolean }[] };
+type Open = null | "shelf" | "book" | "list" | "pay" | "friends" | "mail" | "keys" | "cal" | "map";
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; // 한국 시간 그대로 (toISOString 금지)
 const TOUR = "cc:me:tour";
 const colors = ["var(--color-m0)", "var(--color-m1)", "var(--color-m2)", "var(--color-m3)", "var(--color-m4)", "var(--color-m5)"];
@@ -41,7 +44,8 @@ async function loadBooks(session: Session | null): Promise<Book[]> {
     const slot = s!.seats?.find((x) => x.mine)?.slot, me = t.kind === "receipt" ? nick : slot != null ? t.members[slot] : "";
     if (!me) return [];
     return [{ id: t.id, kind: t.kind === "receipt" ? "receipt" : "house", name: t.name, start: t.start_date, end: t.end_date, region: t.region, members: t.members, me,
-      exps: s!.expenses.map((e) => ({ id: e.id, title: e.title, krw: krwOf(e, t, live), paid_by: e.paid_by, split_among: e.split_among, day: e.day, category: e.category, updated_at: e.updated_at })) } as Book];
+      exps: s!.expenses.map((e) => ({ id: e.id, title: e.title, krw: krwOf(e, t, live), paid_by: e.paid_by, split_among: e.split_among, day: e.day, category: e.category, updated_at: e.updated_at })),
+      places: (s!.places ?? []).filter((p) => p.day >= 1 && p.lat != null && p.lng != null) } as Book];
   });
 }
 
@@ -281,6 +285,43 @@ function Ledger({ books: allBooks, ops }: { books: Book[]; ops: ClipOps }) {
   );
 }
 
+// 지도: 다녀온(시작한) 집들의 장소를 집 색 ★ 핀으로. 국내 = 카카오 지도(카카오에서 찾은 곳), 세계 = 구글 지도(구글에서 찾은 곳 — 지도마다
+// 그 지도의 장소만 올린다, 약관). 지도를 움직이고 멈추면 아래 목록이 "지금 보이는 곳"만으로 줄어든다 → 확대하면 그 동네에서 간 곳. 줄 누르면 그 핀으로
+type MapKind = "kr" | "world";
+function PlaceMap({ books, kind, setKind }: { books: Book[]; kind: MapKind; setKind: (k: MapKind) => void }) {
+  const today = ymd(new Date());
+  const gone = books.filter((b) => b.start <= today && b.places?.length).sort((a, b) => b.start.localeCompare(a.start));
+  const all = gone.flatMap((b, i) => b.places!.map((p) => ({ p, b, color: colors[i % 6], date: addDays(b.start, p.day - 1) })));
+  const pick = (k: MapKind) => all.filter((x) => (k === "kr" ? !x.p.google_id : !!x.p.google_id));
+  const shown = pick(kind);
+  const [view, setView] = useState<{ f: (lat: number, lng: number) => boolean } | null>(null);
+  const [sel, setSel] = useState<string | null>(null);
+  const seen = view ? shown.filter((x) => view.f(x.p.lat, x.p.lng)) : shown;
+  const groups = gone.map((b) => ({ b, xs: seen.filter((x) => x.b === b) })).filter((g) => g.xs.length);
+  const colorOf = new Map(shown.map((x) => [x.p.id, x.color]));
+  const props = { places: shown.map((x) => x.p as unknown as Place), star: true, sel, onPick: setSel, pinColor: (p: Place) => colorOf.get(p.id) ?? "#c05f58",
+    onView: (f: (lat: number, lng: number) => boolean) => setView({ f }), size: "h-[42dvh] min-h-56 w-full" };
+  return (
+    <div>
+      <div className="mb-3 grid grid-cols-2 gap-1.5 rounded-full bg-white p-1 ring-1 ring-ink/10">
+        {(["kr", "world"] as const).map((k) => <button key={k} onClick={() => { setKind(k); setView(null); setSel(null); }} aria-pressed={kind === k}
+          className={`compact rounded-full py-1.5 text-sm ${kind === k ? "bg-ink text-paper" : "text-ink/60"}`}>{k === "kr" ? "🇰🇷 국내" : "🌏 세계"} {pick(k).length}곳</button>)}
+      </div>
+      {kind === "kr" ? <KakaoMap key="kr" {...props} /> : <GoogleMap key="world" region="world" {...props} />}
+      <p className="mt-3 text-xs text-ink/50">{view && seen.length < shown.length ? `지도에 보이는 곳 ${seen.length}곳 · 확대하면 그 동네만` : `다녀온 곳 ${shown.length}곳 · 지도를 확대하면 그 동네만 추려져요`}</p>
+      <ul className="mt-2 space-y-3">{groups.map(({ b, xs }) => (
+        <li key={b.id}><a href={link(b)} className="flex items-center gap-1.5 text-sm"><i className="h-2.5 w-2.5 rounded-full" style={{ background: xs[0].color }} /><b>{b.name}</b>
+          <span className="text-xs text-ink/45">{b.start.slice(2).replaceAll("-", ".")}</span></a>
+          <ul className="mt-1 divide-y divide-ink/10 rounded-xl bg-white text-sm ring-1 ring-ink/10">{xs.map((x) => (
+            <li key={x.p.id}><button onClick={() => setSel(x.p.id)} className={`flex w-full items-center gap-2 px-3 py-2 text-left ${sel === x.p.id ? "bg-blush/60" : ""}`}>
+              <span className="w-10 shrink-0 text-xs text-ink/45">{+x.date.slice(5, 7)}.{+x.date.slice(8)}</span>
+              <span className="min-w-0 flex-1"><span className="block truncate">{x.p.name}</span>{x.p.address && <span className="block truncate text-xs text-ink/45">{x.p.address}</span>}</span></button></li>))}</ul>
+        </li>))}</ul>
+      {shown.length > 0 && !seen.length && <p className="py-4 text-center text-sm text-ink/40">이 근처엔 다녀온 곳이 없어요. 지도를 줄여 보세요</p>}
+      {!shown.length && <p className="py-6 text-center text-sm text-ink/40">{kind === "kr" ? "아직 국내 일정에 넣은 장소가 없어요" : "아직 해외 일정에 넣은 장소가 없어요"}</p>}
+    </div>);
+}
+
 // 달력: 여행 간 날(집 = 시작~끝, 영수증 = 그날)을 색 띠로. 달 넘기기, 아래에 그 달의 집·영수증
 function Calendar({ books }: { books: Book[] }) {
   const t = new Date(), [ym, setYm] = useState<[number, number]>([t.getFullYear(), t.getMonth()]);
@@ -329,6 +370,10 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
   const [tour, setTour] = useState(false);
   const meta = (session?.user.user_metadata ?? {}) as { home_name?: string; pay_link?: string; clips?: Clip[] };
   const roofs = roofsOf(session); // 동네에서 꾸민 지붕 → 장식장 모형에도
+  // 벽에 붙인 지도: 국내/세계 중 고른 것(계정에 기억, 처음엔 국내)
+  const [mapKind, setMapKind] = useState<MapKind | null>(null);
+  const kind: MapKind = mapKind ?? ((session?.user.user_metadata as { map?: MapKind } | undefined)?.map ?? "kr");
+  const chooseMap = (k: MapKind) => { setMapKind(k); if (!demo) authClient().auth.updateUser({ data: { map: k } }); };
   const [clips, setClips] = useState<Clip[]>([]);
   useEffect(() => { if (meta.clips) setClips(meta.clips); }, [meta.clips]);
   const [name, setName] = useState(""), [pay, setPay] = useState(""), [saved, setSaved] = useState("");
@@ -420,6 +465,19 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
             <span className={`block font-title text-3xl leading-tight ${today.getDay() === 0 ? "text-brick" : ""}`}>{today.getDate()}</span>
             <span className="block pb-1 text-[10px] text-ink/50">{"일월화수목금토"[today.getDay()]}요일</span>
           </span>
+        </Hit>
+
+        {/* 벽 지도: 접힌 종이 지도 + 핀 → 누르면 다녀온 곳 지도(국내/세계 택1) */}
+        <Hit label={`${kind === "kr" ? "국내" : "세계"} 지도`} onClick={() => setOpen("map")} className="right-[6%] top-[31%] h-[8.5%] w-[19%]">
+          <svg viewBox="0 0 84 52" className="h-full w-full rotate-[-3deg] drop-shadow" aria-hidden>
+            {[0, 1, 2].map((i) => <rect key={i} x={i * 28} y="0" width="28" height="52" fill={i % 2 ? "#e7dcc0" : "#f3ead2"} />)}
+            <path d={kind === "kr" ? "M40 6c6 2 8 8 7 14s3 10 1 16-6 10-10 9-5-8-7-12 1-9-1-14 4-15 10-13z" : "M8 14c8-6 18-4 22 2s-2 12 4 16-6 12-14 8-16-18-12-26zM46 10c10-4 26 0 30 8s-6 16-14 14-8 10-14 6-12-22-2-28z"}
+              fill="#b8cf9c" stroke="#7c9a68" strokeWidth="1" />
+            <path d="M14 40 Q30 30 42 34 T72 18" fill="none" stroke="var(--color-brick)" strokeWidth="1.5" strokeDasharray="3 2.5" />
+            {[[14, 40], [42, 34], [72, 18]].map(([x, y], i) => <g key={i}><circle cx={x} cy={y - 4} r="3.2" fill="var(--color-brick)" stroke="#fff" strokeWidth="1" /><path d={`M${x} ${y}l-1.6-2.6h3.2z`} fill="var(--color-brick)" /></g>)}
+            <rect x="0.5" y="0.5" width="83" height="51" fill="none" stroke="#5a3e28" strokeOpacity=".35" />
+          </svg>
+          <span className="absolute -top-1.5 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-brick shadow" />
         </Hit>
 
         <Hit label={`장식장 · 다녀온 집 ${past.length}`} onClick={() => setOpen("shelf")} className="bottom-[20%] left-[4%] h-[60%] w-[29%]">
@@ -523,6 +581,7 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
 
       {pane("가계부", "book", <Ledger books={all} ops={ops} />)}
       {pane("달력", "cal", <Calendar books={all} />)}
+      {pane("다녀온 곳 지도", "map", <PlaceMap books={all} kind={kind} setKind={chooseMap} />)}
       {pane("영수증 목록", "list", <>
         <div className="grid grid-cols-2 gap-2 text-center">
           <div className="rounded-xl bg-white p-3 ring-1 ring-ink/10"><p className="text-xs text-ink/50">받을 돈</p><p className="text-2xl text-m5">{won(get)}</p></div>
