@@ -52,3 +52,8 @@ input, select, textarea { font-size: 16px; }
 /* 동네 소식 판: 아래에서 올라온다 (모션 줄이기면 바로 나타남) */
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @media (prefers-reduced-motion: no-preference) { .sheet-up { animation: sheet-up .22s ease-out; } }
+
+/* 크리스마스 눈 (Snow.tsx): 위에서 아래로 + 살랑살랑. 모션 줄이기면 멈춘 채 */
+@keyframes snow-fall { from { top: -4%; } to { top: 104%; } }
+@keyframes snow-sway { from { transform: translateX(-6px); } to { transform: translateX(6px); } }
+@media (prefers-reduced-motion: no-preference) { .snowflake { animation-name: snow-fall, snow-sway; animation-timing-function: linear, ease-in-out; animation-iteration-count: infinite, infinite; animation-direction: normal, alternate; } }

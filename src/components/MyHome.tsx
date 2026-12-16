@@ -3,6 +3,8 @@
 //   장식장 = 다녀온 집 · 창밖 = 이웃 · 일력 = 오늘(누르면 여행 간 날이 표시된 달력) · 책상: 노트 = 가계부(기간별 내 몫), 계산기 = 영수증 목록(정산 남은·끝난) · 저금통 = 송금 링크
 //   현관: 우편함 = 청구서(내가 보낼 돈, 정산에서 저절로 — 편지는 다음 단계) · 현관문 = 로그아웃(동네로는 위 버튼) · 열쇠걸이 = 내 정보(기본 이름)
 // 데이터: 내가 입주한 집·영수증(my_trips) + 아직 입주 안 한 옛 영수증(꽂이, 그 기기에서 고른 이름) → 집마다 trip_snapshot → src/lib/me.ts 로 계산. DB 변경 없음.
+import Snow from "./Snow";
+import { isXmas } from "@/lib/season";
 import { PushBell } from "./PushToggle";
 import { Mailbox, useMail } from "./Mail";
 import { FriendsPane, balloonsOf, nameOf, useFriends } from "./Friends";
@@ -447,6 +449,8 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
   useEffect(() => { if (demo) setBooks(demo); else if (real) loadBooks(real).then(setBooks); }, [real, demo]);
   useEffect(() => { try { if (!localStorage.getItem(TOUR)) setTour(true); } catch {} }, []);
   const fs = useFriends(session, !!demo); // 훅은 아래 조건부 반환보다 앞에
+  const [xmas, setXmas] = useState(false); // 크리스마스 철: 창밖 눈 · 트리 인형
+  useEffect(() => setXmas(isXmas()), []);
   const mail = useMail(demo ? undefined : session?.user.id); // 우편함 쪽지(0026)
   if (!ready) return null;
   if (!session) return <Gate err={err} />;
@@ -510,12 +514,36 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
         <div className="absolute inset-0" style={{ background: "repeating-linear-gradient(90deg, #efe2cf 0 18px, #e9d9c2 18px 20px)" }} aria-hidden />
         <div className="absolute inset-x-0 bottom-0 h-[22%]" style={{ background: `repeating-linear-gradient(90deg, #c89a6c 0 44px, ${wood} 44px 46px)`, borderTop: `6px solid ${woodDark}` }} aria-hidden />
         <div className="absolute bottom-[5%] left-[30%] h-[9%] w-[42%] rounded-[50%] bg-m2/40" aria-hidden />
+        {/* 크리스마스 철(12/1~1/1): 러그 위 트리 인형 (12-16 사용자가 준 그림: 졸린 눈 · 스프링 모자 · 색소폰) */}
+        {xmas && <svg viewBox="0 0 240 330" className="pointer-events-none absolute bottom-[6%] left-[39%] w-[17%] drop-shadow" role="img" aria-label="트리 인형">
+          <rect x="85" y="250" width="20" height="30" rx="5" fill="#18864B" /><rect x="135" y="250" width="20" height="30" rx="5" fill="#18864B" />
+          <path d="M70 290C70 274 110 274 110 290Z" fill="#D91E2A" /><path d="M130 290C130 274 170 274 170 290Z" fill="#D91E2A" />
+          <path d="M55 175L185 175L205 245Q180 260 155 245Q120 260 85 245Q60 260 35 245Z" fill="#5CB83C" />
+          <path d="M70 125L170 125L190 185Q165 200 140 185Q120 200 100 185Q75 200 50 185Z" fill="#68C846" />
+          <path d="M95 70L145 70L175 130Q150 145 120 135Q90 145 65 130Z" fill="#76D652" />
+          <circle cx="65" cy="170" r="5" fill="#D91E2A" /><circle cx="175" cy="170" r="5" fill="#D91E2A" /><circle cx="70" cy="225" r="5.5" fill="#D91E2A" /><circle cx="170" cy="225" r="5.5" fill="#D91E2A" />
+          {[[92, 65, 56, "#D91E2A"], [96, 55, 48, "#E62532"], [100, 45, 40, "#D91E2A"], [104, 35, 32, "#E62532"], [108, 25, 24, "#D91E2A"], [112, 15, 16, "#E62532"]].map(([x, y, w, c]) =>
+            <rect key={y as number} x={x as number} y={y as number} width={w as number} height="10" rx="5" fill={c as string} />)}
+          <circle cx="120" cy="10" r="6" fill="#F4C430" />
+          {[[106, 107, 97.5, 114.5], [134, 133, 125.5, 142.5]].map(([cx, px, x1, x2]) => <g key={cx}>
+            <ellipse cx={cx} cy="98" rx="8.5" ry="10.5" fill="#FFFFFF" /><circle cx={px} cy="102" r="4" fill="#1E1E1E" />
+            <path d={`M${x1} 98A8.5 10.5 0 0 1 ${x2} 98Z`} fill="#2E86DE" /><line x1={x1} y1="98" x2={x2} y2="98" stroke="#1E1E1E" strokeWidth="1.5" />
+            <ellipse cx={cx} cy="98" rx="8.5" ry="10.5" fill="none" stroke="#1E1E1E" strokeWidth="1.2" /></g>)}
+          <circle cx="120" cy="116" r="8.5" fill="#B8141E" />
+          <path d="M65 150Q50 180 85 190" fill="none" stroke="#18864B" strokeWidth="14" strokeLinecap="round" />
+          <path d="M175 150Q190 180 155 190" fill="none" stroke="#18864B" strokeWidth="14" strokeLinecap="round" />
+          <path d="M120 123L120 135L112 200C110 215 96 213 98 197L101 185" fill="none" stroke="#E5B822" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+          <ellipse cx="100" cy="183" rx="8.5" ry="4" transform="rotate(-15 100 183)" fill="#F4C430" />
+          <rect x="80" y="177" width="28" height="22" rx="11" transform="rotate(-15 94 188)" fill="#D91E2A" />
+          <rect x="115" y="180" width="32" height="22" rx="11" transform="rotate(10 131 191)" fill="#E62532" />
+        </svg>}
 
         <Hit label={`창밖 ${winWho} ${winCount}`} onClick={() => setOpen("friends")} className="left-[34%] top-[6%] h-[24%] w-[32%]">
           <span className="absolute inset-0 overflow-hidden rounded-t-[40%] border-[5px] bg-[#cfe3ea]" style={{ borderColor: woodDark }}>
             <span className="absolute inset-x-0 bottom-0 h-[22%] bg-[#b8cf9c]" />
             {/* 창밖 = 이웃 색 풍선이 둥실 떠오름 (뾰족 지붕 여행 집과 헷갈리지 않게). 이웃 수만큼(최대 5), 모션 줄이기면 그 자리에 */}
             <span className="absolute left-[14%] top-[14%] h-[9%] w-[26%] rounded-full bg-white/80" /><span className="absolute right-[10%] top-[30%] h-[7%] w-[20%] rounded-full bg-white/70" />
+            {xmas && <><Snow count={16} big={0.8} /><span className="absolute inset-x-0 bottom-0 h-[24%] bg-white/90" /></>}
             {balloons.map((x, i) => x.n > 1
               // 그룹 = 다발: 풍선 셋(인원 2명이면 둘)이 실 한 점에 모인다
               ? <svg key={x.key} viewBox="0 0 36 48" className="a-float absolute" aria-label={`${x.label} 다발`}

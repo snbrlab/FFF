@@ -8,6 +8,9 @@ export type NewsKind = "신축" | "보수" | "철거";
 export type Release = { v: string; date: string; title: string; items: [NewsKind, string][] };
 
 export const NEWS: Release[] = [
+  { v: "0.28", date: "2026-12-16", title: "메리 크리스마스", items: [
+    ["신축", "연말엔 동네에 눈이 내리고 로고 집이 산타 모자를 써요 · 마이페이지 창밖에도 눈, 방엔 트리 인형 (1월 1일까지)"],
+  ]},
   { v: "0.27", date: "2026-12-16", title: "우편함 정리", items: [
     ["보수", "우편함을 탭으로 나눴어요: 쪽지 · 딩동 · 청구서 (안 읽은 수 표시), 알림 켜기는 오른쪽 위 종으로"],
     ["신축", "쪽지는 친구별 대화로: 주고받은 쪽지가 말풍선으로 모이고 맨 아래에서 바로 답장 · ＋ 새 쪽지"],

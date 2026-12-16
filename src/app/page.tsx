@@ -1,5 +1,7 @@
 "use client";
 // 첫 화면 = 우리 동네. 위에서부터: 표지석 · [새 집 짓기 → 공사 안내판] · 골목길 · 그 아래로 내가 가 본 집들
+import Snow from "@/components/Snow";
+import { isXmas } from "@/lib/season";
 import { PushPrompt } from "@/components/PushToggle";
 import { useMail } from "@/components/Mail";
 import { PalChips, seatPals } from "@/components/Friends";
@@ -44,7 +46,7 @@ function HardHat() {
 }
 
 // 로고: 작은 집. 지붕 안에 3F, 벽 안에 세 줄 "Friend of a / Friend is a / Friend"(가운데 정렬, 층 구분선 없음), 아래에 작은 문
-function Logo() {
+function Logo({ xmas = false }: { xmas?: boolean }) {
   const lines = [{ y: 88, t: "Friend of a" }, { y: 110, t: "Friend is a" }, { y: 132, t: "Friend" }]; // 위에서부터 4F·3F·2F
   return (
     <svg viewBox="0 -18 160 194" className="w-full" role="img" aria-label="3F — Friend of a Friend is a Friend">
@@ -57,7 +59,14 @@ function Logo() {
         <rect x="18" y="58" width="124" height="112" rx="2" fill="#fff" style={{ stroke: "var(--color-ink)" }} strokeWidth="3" />
         {lines.map(({ y, t }) => <text key={t} x="80" y={y} textAnchor="middle" fontSize="15" className="font-title" style={{ fill: "var(--color-ink)" }}>{t}</text>)}
         <path d="M72 170V159a8 8 0 0 1 16 0v11z" style={{ fill: "var(--color-ink)" }} />
-        <rect x="0" y="170" width="160" height="4" rx="2" style={{ fill: "var(--color-m2)", opacity: .5 }} />
+        <rect x="0" y="170" width="160" height="4" rx="2" style={{ fill: xmas ? "#fff" : "var(--color-m2)", opacity: xmas ? 1 : .5 }} />
+        {/* 크리스마스 철(12/1~1/1): 지붕 꼭대기 산타 모자 + 처마 눈 */}
+        {xmas && <g>
+          <path d="M8 57 Q20 51 32 55 Q44 49 58 53 Q70 47 80 50 Q92 46 104 52 Q118 48 128 54 Q140 50 152 57 L154 60 L6 60Z" fill="#fff" stroke="#dfe6ea" strokeWidth=".8" />
+          <path d="M66 12 Q70 -6 88 -10 Q104 -13 112 0 Q104 -3 98 2 Q94 8 94 12Z" fill="#c2412f" stroke="#7d2a1d" strokeWidth="1.2" strokeLinejoin="round" />
+          <rect x="62" y="9" width="36" height="8" rx="4" fill="#fff" stroke="#dfe6ea" strokeWidth="1" />
+          <circle cx="113" cy="1" r="5" fill="#fff" stroke="#dfe6ea" strokeWidth="1" />
+        </g>}
       </g>
     </svg>
   );
@@ -73,6 +82,8 @@ export default function Home() {
   const [mineReady, setMineReady] = useState(false); // 서버 집 목록까지 받은 뒤에만 "집 없음 → 안내판 펼침"(먼저 펼쳤다 접으면 친구 칩 요청이 헛나감)
   const [gone, setGone] = useState(0);
   const [building, setBuilding] = useState(false); // 공사 안내판이 펼쳐져 있는지
+  const [xmas, setXmas] = useState(false); // 크리스마스 철 꾸미기 (서버 그림과 어긋나지 않게 뜬 뒤에 켠다)
+  useEffect(() => setXmas(isXmas()), []);
   const [picked, setPicked] = useState<Record<string, string>>({}); // 친구 칩 → 이름: 친구 id
   // 첫 방문 손글씨 안내(내 집 cc:me:tour 와 같은 방식): 한 번 보면(누르면) 다시 안 나온다
   const [tour, setTour] = useState(false);
@@ -221,12 +232,13 @@ export default function Home() {
   return (
     <main className="mx-auto max-w-md p-3 pt-6 md:max-w-2xl">
       {/* 동네 표지석 */}
-      <header className="mb-5 text-center">
+      <header className="relative mb-5 text-center">
+        {xmas && <Snow className="-inset-x-3 -top-6" />}
         <h1 className="sr-only">3F</h1>
         {/* 로고 집 오른쪽에 같은 땅을 딛고 선 전봇대(동네 소식). 아주 좁은 폰(<360px)에서는 로고를 줄여 화면 밖으로 안 나가게 */}
         <div className="relative mx-auto w-32 min-[360px]:w-40">
           {/* 로고 집 = 내 집 (/me) */}
-          <a href="/me" aria-label="내 집으로" title="내 집" className="block transition hover:-translate-y-0.5"><Logo /></a>
+          <a href="/me" aria-label="내 집으로" title="내 집" className="block transition hover:-translate-y-0.5"><Logo xmas={xmas} /></a>
           <div className="absolute bottom-0.5 left-full ml-1"><NewsPole /></div>
           {tour && <span className="pointer-events-none absolute left-full top-full z-40 ml-2 mt-1 w-24 rotate-2 text-lg leading-tight text-[#fdf1b8]">↑ 업데이트<br />소식</span>}
           {tour && <span className="pointer-events-none absolute right-full top-full z-40 mr-2 mt-1 w-28 -rotate-2 text-right text-lg leading-tight text-[#fdf1b8]">↑ 모임 영수증<br />정산은 여기서</span>}
