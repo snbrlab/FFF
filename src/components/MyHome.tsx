@@ -690,7 +690,7 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
             <p className="mt-1 truncate text-sm">{b.name}</p><p className="text-[11px] text-ink/45">{b.start.slice(2).replaceAll("-", ".")}</p></a></li>))}</ul>
         {!past.length && <p className="py-6 text-center text-sm text-ink/40">아직 다녀온 집이 없어요</p>}
       </>)}
-      {fs.friends ? pane(`창밖 친구 ${winCount}명`, "friends", <FriendsPane st={fs} colors={colors} names={neighbors} />) : pane(`창밖 이웃 ${neighbors.length}명`, "friends", <>
+      {fs.friends ? pane(`창밖 친구 ${winCount}명`, "friends", <FriendsPane st={fs} colors={colors} names={neighbors} flags={new Set((mail.mail ?? []).filter((l) => l.kind === "letter" && !l.read && l.body.from_friend).map((l) => l.body.from_friend!))} />) : pane(`창밖 이웃 ${neighbors.length}명`, "friends", <>
         <p className="mb-3 text-xs text-ink/50">같은 집·영수증에 있던 사람들이 저절로 이웃이 돼요. 자주 본 순 (이름 기준)</p>
         <ul className="space-y-2">{neighbors.map(([n, k], i) => (
           <li key={n} className="flex items-center gap-3 rounded-xl bg-white px-3 py-2 ring-1 ring-ink/10">

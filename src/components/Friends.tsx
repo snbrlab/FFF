@@ -38,24 +38,78 @@ export function balloonsOf(st: FriendsState): { key: string; n: number; label: s
   return [...bunches, ...singles].slice(0, 5);
 }
 
-const Balloon = ({ c, className = "" }: { c: string; className?: string }) => (
-  <svg viewBox="0 0 20 26" className={className} aria-hidden>
-    <ellipse cx="10" cy="11" rx="8.5" ry="10" style={{ fill: c }} stroke="var(--color-ink)" strokeWidth=".9" />
-    <path d="M8.5 21.5 h3 l-1.5 2 z" style={{ fill: c }} /><ellipse cx="6.5" cy="7" rx="2" ry="3" fill="#fff" opacity=".55" />
+// ── 창문 판 = 하늘 풍경 (12-16): 그룹 = 꾸불꾸불한 실을 리본으로 묶은 풍선 다발, 안 묶인 친구 = 풀밭에 꽂힌 낱개 풍선 ──
+const hash = (t: string) => [...t].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
+// 물결치는 실 (0~100 좌표, 끝으로 갈수록 덜 흔들림)
+function wavy(x1: number, y1: number, x2: number, y2: number, seed: number) {
+  const n = 4, dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, px = -dy / len, py = dx / len;
+  let d = `M${x1} ${y1}`;
+  for (let k = 1; k <= n; k++) {
+    const t0 = (k - 0.5) / n, t1 = k / n, amp = (k % 2 ? 1 : -1) * (1.6 + (seed % 3) * 0.5) * (1 - t1 * 0.6);
+    d += ` Q${x1 + dx * t0 + px * amp} ${y1 + dy * t0 + py * amp} ${x1 + dx * t1} ${y1 + dy * t1}`;
+  }
+  return d;
+}
+const Ribbon = () => (
+  <svg viewBox="0 0 40 34" className="w-10 drop-shadow-sm" aria-hidden>
+    <path d="M20 12 C10 2 2 6 4 13 C6 19 14 17 20 12Z M20 12 C30 2 38 6 36 13 C34 19 26 17 20 12Z" fill="#c2412f" stroke="#7d2a1d" strokeWidth="1" />
+    <path d="M18 13 Q14 22 11 32 L15 30 L17 33 Q19 22 20 14Z M22 13 Q26 22 29 32 L25 30 L23 33 Q21 22 20 14Z" fill="#c2412f" stroke="#7d2a1d" strokeWidth=".9" />
+    <ellipse cx="20" cy="12.5" rx="3.6" ry="3.2" fill="#9b3424" stroke="#7d2a1d" strokeWidth=".8" />
   </svg>);
+// 풍선 하나 (이름표 · 새 쪽지 빨간 점 · 고르기 표시). stem = 아래로 실을 직접 그림(낱개)
+function SkyBalloon({ name, c, tilt = 0, stem = false, flag, on, picked, onTap }: { name: string; c: string; tilt?: number; stem?: boolean; flag?: boolean; on?: boolean; picked?: boolean; onTap: () => void }) {
+  return (
+    <button onClick={onTap} aria-pressed={on || picked} aria-label={name} className="relative flex w-16 flex-col items-center">
+      <svg viewBox={stem ? "0 0 30 50" : "0 0 30 33"} className={`w-12 transition ${on ? "-translate-y-1" : ""}`} style={{ rotate: `${tilt}deg` }} aria-hidden>
+        <ellipse cx="15" cy="15" rx="12" ry="14" fill={c} stroke={picked ? "#c05f58" : "var(--color-ink)"} strokeWidth={picked ? 2.4 : 1.2} />
+        <ellipse cx="10" cy="9" rx="3" ry="4.5" fill="#fff" opacity=".5" /><path d="M13 29h4l-2 3z" fill={c} />
+        {stem && <path d="M15 32 Q12 40 16 50" fill="none" stroke="var(--color-ink)" strokeWidth=".9" opacity=".6" />}
+      </svg>
+      <span className={`${stem ? "-mt-3" : "mt-0.5"} relative z-10 max-w-full truncate rounded-sm px-1.5 text-xs shadow ring-1 ${on ? "bg-ink text-paper ring-ink" : "bg-[#fffdf6] ring-ink/15"}`}>{picked && "✓ "}{name}</span>
+      {flag && <span className="absolute right-1 top-0 h-3 w-3 rounded-full bg-brick ring-2 ring-white" aria-label="새 쪽지" />}
+    </button>);
+}
+// 다발 하나: 풍선은 이름 따라 조금씩 흐트러지게 뭉치고(이웃끼리 높이 엇갈림), 실은 리본으로 모인다. 리본을 누르면(고르는 중) 이 다발에 넣기
+function Bunch({ g, fs, half, color, nameOf: nm, flags, sel, picking, onTap, onRibbon }: { g: Group; fs: Friend[]; half: boolean; color: (f: Friend) => string; nameOf: (f: Friend) => string;
+  flags: Set<string>; sel: string | null; picking: string[] | null; onTap: (f: Friend) => void; onRibbon: () => void }) {
+  const n = fs.length, gap = half ? Math.min(28, 90 / n) : Math.min(15, 60 / n);
+  const pos = fs.map((f, i) => { const d = i - (n - 1) / 2, h = hash(f.id); return { x: 50 + d * gap + ((h % 5) - 2), y: 6 + (i % 2) * 15 + Math.abs(d) * 3 + (h % 4) * 1.5, r: ((h % 9) - 4) * 2.2 }; });
+  const knot = { x: 50 + ((hash(g.id) % 5) - 2), y: 82 };
+  return (
+    <div className={`relative h-60 ${half ? "" : "col-span-2"}`}>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden>
+        {pos.map((p, i) => <path key={i} d={wavy(p.x, p.y + 30.5, knot.x, knot.y, hash(fs[i].id))} fill="none" stroke="#3e3b2f" strokeWidth=".5" opacity=".65" vectorEffect="non-scaling-stroke" />)}
+      </svg>
+      {fs.map((f, i) => (
+        <div key={f.id} className="absolute -translate-x-1/2" style={{ left: `${pos[i].x}%`, top: `${pos[i].y}%`, zIndex: sel === f.id ? 5 : undefined }}>
+          <SkyBalloon name={nm(f)} c={color(f)} tilt={pos[i].r} flag={flags.has(f.id)} on={sel === f.id} picked={picking?.includes(f.id)} onTap={() => onTap(f)} />
+        </div>))}
+      <button onClick={() => picking && onRibbon()} className={`absolute flex -translate-x-1/2 flex-col items-center ${picking ? "" : "cursor-default"}`} style={{ left: `${knot.x}%`, top: `${knot.y - 6}%` }} aria-label={`${g.name} 다발${picking ? "에 넣기" : ""}`}>
+        <Ribbon />
+        <span className={`-mt-1 rotate-[-4deg] rounded-sm px-2 py-0.5 font-title text-sm shadow ring-1 ${picking ? "bg-m3 ring-ink/30" : "bg-[#fffdf6] ring-ink/15"}`}>{g.name} <span className="text-xs text-ink/45">{n}명</span></span>
+      </button>
+    </div>);
+}
 
-// 창문 판 내용: 그룹 · 친구 · 이름만 있는 이웃 · 숨긴 친구
-export function FriendsPane({ st, colors, names }: { st: FriendsState; colors: string[]; names: [string, number][] }) {
+// 창문 판 내용: 하늘(다발·낱개 풍선) + 고른 친구 메뉴 · 이름만 있는 이웃 · 숨긴 친구. flags = 새 쪽지를 보낸 친구 id
+export function FriendsPane({ st, colors, names, flags = new Set() }: { st: FriendsState; colors: string[]; names: [string, number][]; flags?: Set<string> }) {
   const [picking, setPicking] = useState<string[] | null>(null), [gname, setGname] = useState("");
-  const [renaming, setRenaming] = useState<string | null>(null), [alias, setAlias] = useState(""), [writing, setWriting] = useState<string | null>(null);
+  const [sel, setSel] = useState<string | null>(null), [mode, setMode] = useState<"letter" | "name" | null>(null), [alias, setAlias] = useState("");
   const all = st.friends ?? [];
   const shown = all.filter((f) => !st.hidden_friends.includes(f.id)), hidden = all.filter((f) => st.hidden_friends.includes(f.id));
   const groupOf = (id: string) => st.groups.find((g) => g.ids.includes(id));
   const color = (f: Friend) => colors[(all.indexOf(f) + 1) % colors.length];
+  const nm = (f: Friend) => nameOf(f, st.aliases);
   const friendNames = new Set(all.map((f) => f.name));
   const nameOnly = names.filter(([n]) => !friendNames.has(n));
+  const bunches = st.groups.map((g) => ({ g, fs: g.ids.map((id) => shown.find((f) => f.id === id)).filter((f): f is Friend => !!f) })).filter((b) => b.fs.length);
+  const singles = shown.filter((f) => !groupOf(f.id));
+  const cur = shown.find((f) => f.id === sel);
 
-  const toggle = (id: string) => setPicking((p) => (p!.includes(id) ? p!.filter((x) => x !== id) : [...p!, id]));
+  const tap = (f: Friend) => {
+    if (picking) return setPicking(picking.includes(f.id) ? picking.filter((x) => x !== f.id) : [...picking, f.id]);
+    setSel(sel === f.id ? null : f.id); setMode(null);
+  };
   // 그룹은 한 친구 한 곳: 새로 넣으면 다른 그룹에서 빠진다
   const without = (gs: Group[], ids: string[]) => gs.map((g) => ({ ...g, ids: g.ids.filter((x) => !ids.includes(x)) }));
   const makeGroup = () => {
@@ -64,61 +118,60 @@ export function FriendsPane({ st, colors, names }: { st: FriendsState; colors: s
     setPicking(null); setGname("");
   };
   const addTo = (g: Group) => { if (!picking?.length) return; st.save({ groups: without(st.groups, picking).map((x) => (x.id === g.id ? { ...x, ids: [...x.ids, ...picking] } : x)).filter((x) => x.ids.length) }); setPicking(null); };
-  const leave = (g: Group, id: string) => st.save({ groups: st.groups.map((x) => (x.id === g.id ? { ...x, ids: x.ids.filter((y) => y !== id) } : x)).filter((x) => x.ids.length) });
-  const saveAlias = (id: string) => { const a = { ...st.aliases }; if (alias.trim()) a[id] = alias.trim().slice(0, 20); else delete a[id]; st.save({ aliases: a }); setRenaming(null); };
-  const hide = (id: string, on: boolean) => st.save({ hidden_friends: on ? [...st.hidden_friends, id] : st.hidden_friends.filter((x) => x !== id) });
+  const leave = (id: string) => st.save({ groups: without(st.groups, [id]).filter((x) => x.ids.length) });
+  const saveAlias = (id: string) => { const a = { ...st.aliases }; if (alias.trim()) a[id] = alias.trim().slice(0, 20); else delete a[id]; st.save({ aliases: a }); setMode(null); };
+  const hide = (id: string, on: boolean) => { st.save({ hidden_friends: on ? [...st.hidden_friends, id] : st.hidden_friends.filter((x) => x !== id) }); if (on) setSel(null); };
 
   return (<>
     <p className="mb-3 text-xs text-ink/50">같은 집이나 영수증에 같이 입주한 친구들이에요. 그룹·이름은 나만 보여요</p>
 
-    {/* 그룹 = 창밖 풍선 다발 */}
-    {st.groups.length > 0 && <ul className="mb-4 space-y-2">{st.groups.map((g) => (
-      <li key={g.id}>
-        <button disabled={!picking} onClick={() => addTo(g)} className={`w-full rounded-xl bg-white p-3 text-left ring-1 ${picking ? "ring-2 ring-m3" : "ring-ink/10"} disabled:cursor-default disabled:opacity-100`}>
-          <span className="flex items-center gap-2"><span className="flex -space-x-2">{g.ids.slice(0, 3).map((id, k) => <Balloon key={id} c={colors[(k + 2) % colors.length]} className="w-4" />)}</span>
-            <b className="font-title">{g.name}</b><span className="text-xs text-ink/45">{g.ids.length}명{picking && " · 여기에 넣기"}</span></span></button>
-        {!picking && <span className="mt-1 flex flex-wrap gap-1.5 px-1">{g.ids.map((id) => { const f = all.find((x) => x.id === id); return f && (
-          <span key={id} className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-xs ring-1 ring-ink/10">{nameOf(f, st.aliases)}
-            <button onClick={() => leave(g, id)} aria-label={`${nameOf(f, st.aliases)} 그룹에서 빼기`} className="compact text-ink/40">×</button></span>); })}</span>}
-      </li>))}</ul>}
-
-    {/* 묶기: 친구 고르기 → 새 그룹 이름 또는 위 그룹 누르기 */}
+    {/* 묶기: 풍선 고르기 → 새 그룹 이름, 또는 다발의 리본 누르기 */}
     {shown.length > 0 && (picking
-      ? <div className="sticky top-0 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-ink p-2 text-sm text-paper">
+      ? <div className="sticky top-0 z-20 mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-ink p-2 text-sm text-paper">
           <span>{picking.length}명</span>
           <input className="!min-h-0 min-w-0 flex-1 !py-1 text-ink" maxLength={20} placeholder="새 그룹 이름 (예: 회사)" value={gname} onChange={(e) => setGname(e.target.value)} />
           <button onClick={makeGroup} disabled={!picking.length || !gname.trim()} className="rounded bg-m3 px-3 py-1 text-ink">묶기</button>
           <button onClick={() => setPicking(null)} className="px-1">취소</button>
-          {st.groups.length > 0 && <span className="w-full text-xs text-paper/70">또는 위 그룹을 누르면 거기에 넣어요</span>}
+          <span className="w-full text-xs text-paper/70">풍선을 골라요{bunches.length > 0 && " · 다발의 리본을 누르면 거기에 넣어요"}</span>
         </div>
-      : <button onClick={() => setPicking([])} className="mb-3 rounded-full border border-dashed border-ink/30 px-3 py-1 text-sm text-ink/60">친구 그룹으로 묶기</button>)}
+      : <button onClick={() => { setPicking([]); setSel(null); }} className="mb-3 rounded-full border border-dashed border-ink/30 px-3 py-1 text-sm text-ink/60">친구 그룹으로 묶기</button>)}
 
-    <ul className="space-y-2">{shown.map((f) => (
-      <li key={f.id} className={`rounded-xl bg-white px-3 py-2 ring-1 ${picking?.includes(f.id) ? "ring-2 ring-brick" : "ring-ink/10"}`}>
-        <div className="flex items-center gap-3">
-          {picking ? <button onClick={() => toggle(f.id)} aria-pressed={picking.includes(f.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-              <Balloon c={color(f)} className="w-6 shrink-0" /><span className="min-w-0 flex-1">{nameOf(f, st.aliases)}</span>{picking.includes(f.id) && "✓"}</button>
-            : <><Balloon c={color(f)} className="w-6 shrink-0" />
-              <span className="min-w-0 flex-1">{nameOf(f, st.aliases)}
-                <span className="block text-xs text-ink/50">{st.aliases[f.id] && `${f.name} · `}같이 간 곳 {f.times}곳{groupOf(f.id) && ` · ${groupOf(f.id)!.name}`}</span></span>
-              <button onClick={() => { setWriting(writing === f.id ? null : f.id); setRenaming(null); }} className="compact shrink-0 text-xs text-ink/70 underline">쪽지</button>
-              <button onClick={() => { setRenaming(renaming === f.id ? null : f.id); setAlias(st.aliases[f.id] ?? ""); setWriting(null); }} className="compact shrink-0 text-xs text-ink/55 underline">이름</button>
-              <button onClick={() => hide(f.id, true)} className="compact shrink-0 text-xs text-ink/40 underline">숨기기</button></>}
-        </div>
-        {writing === f.id && <WriteLetter friendId={f.id} name={nameOf(f, st.aliases)} onClose={() => setWriting(null)} />}
-        {renaming === f.id && <div className="mt-2 flex gap-2">
-          <input autoFocus className="!min-h-0 min-w-0 flex-1 !py-1 text-sm" maxLength={20} placeholder={`내가 부를 이름 (비우면 ${f.name})`} value={alias}
-            onChange={(e) => setAlias(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) saveAlias(f.id); }} />
-          <button onClick={() => saveAlias(f.id)} className="shrink-0 rounded-lg bg-ink px-3 text-sm text-paper">저장</button></div>}
-      </li>))}</ul>
-    {!shown.length && <p className="py-4 text-center text-sm text-ink/40">아직 친구가 없어요. 같이 집이나 영수증에 입주하면 저절로 생겨요</p>}
+    {shown.length > 0 ? (
+      <div className="overflow-hidden rounded-2xl" style={{ background: "linear-gradient(#cfe3ea, #e9f2ee)" }}>
+        {/* 다발: 3명 이하는 반쪽 폭(한 줄에 둘), 4명 이상은 한 줄 통째로 */}
+        {bunches.length > 0 && <div className="grid grid-cols-2 px-2 pt-2">{bunches.map(({ g, fs }) => (
+          <Bunch key={g.id} g={g} fs={fs} half={fs.length <= 3} color={color} nameOf={nm} flags={flags} sel={sel} picking={picking} onTap={tap} onRibbon={() => addTo(g)} />))}</div>}
+        {/* 풀밭: 안 묶인 친구 */}
+        {singles.length > 0 && <div className="bg-[#b8cf9c] px-2 pb-3 pt-2">
+          {bunches.length > 0 && <p className="mb-1 px-1 text-xs text-ink/55">안 묶인 친구</p>}
+          <div className="grid grid-cols-4 gap-y-2 justify-items-center">{singles.map((f) => (
+            <SkyBalloon key={f.id} name={nm(f)} c={color(f)} stem tilt={((hash(f.id) % 7) - 3) * 2} flag={flags.has(f.id)} on={sel === f.id} picked={picking?.includes(f.id)} onTap={() => tap(f)} />))}</div>
+        </div>}
+      </div>
+    ) : <p className="py-4 text-center text-sm text-ink/40">아직 친구가 없어요. 같이 집이나 영수증에 입주하면 저절로 생겨요</p>}
+
+    {/* 고른 친구: 쪽지 · 이름 · 숨기기 · 다발에서 빼기 */}
+    {cur && !picking && <div className="mt-3 rounded-xl bg-white p-3 text-sm ring-1 ring-ink/10">
+      <p><b>{nm(cur)}</b> <span className="text-xs text-ink/50">{st.aliases[cur.id] && `${cur.name} · `}같이 간 곳 {cur.times}곳{groupOf(cur.id) && ` · ${groupOf(cur.id)!.name}`}</span></p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <button onClick={() => setMode(mode === "letter" ? null : "letter")} className="rounded-full bg-ink px-3 py-1 text-paper">쪽지 쓰기</button>
+        <button onClick={() => { setMode(mode === "name" ? null : "name"); setAlias(st.aliases[cur.id] ?? ""); }} className="rounded-full px-3 py-1 ring-1 ring-ink/15">이름</button>
+        {groupOf(cur.id) && <button onClick={() => leave(cur.id)} className="rounded-full px-3 py-1 ring-1 ring-ink/15">다발에서 빼기</button>}
+        <button onClick={() => hide(cur.id, true)} className="rounded-full px-3 py-1 text-ink/50 ring-1 ring-ink/15">숨기기</button>
+      </div>
+      {mode === "letter" && <WriteLetter friendId={cur.id} name={nm(cur)} onClose={() => setMode(null)} />}
+      {mode === "name" && <div className="mt-2 flex gap-2">
+        <input autoFocus className="!min-h-0 min-w-0 flex-1 !py-1 text-sm" maxLength={20} placeholder={`내가 부를 이름 (비우면 ${cur.name})`} value={alias}
+          onChange={(e) => setAlias(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) saveAlias(cur.id); }} />
+        <button onClick={() => saveAlias(cur.id)} className="shrink-0 rounded-lg bg-ink px-3 text-sm text-paper">저장</button></div>}
+    </div>}
 
     {nameOnly.length > 0 && <section className="mt-5">
       <p className="mb-1.5 text-xs text-ink/45">이름만 있는 이웃 · 아직 앱에 안 들어온 사람</p>
       <p className="flex flex-wrap gap-1.5">{nameOnly.map(([n, k]) => <span key={n} className="rounded-full bg-ink/5 px-2.5 py-1 text-sm text-ink/50">{n} <span className="text-xs">{k}</span></span>)}</p>
     </section>}
     {hidden.length > 0 && <details className="mt-4 text-sm text-ink/55"><summary className="cursor-pointer">숨긴 친구 {hidden.length}명</summary>
-      <ul className="mt-1 space-y-1">{hidden.map((f) => <li key={f.id} className="flex justify-between">{nameOf(f, st.aliases)}<button onClick={() => hide(f.id, false)} className="underline">다시 보기</button></li>)}</ul></details>}
+      <ul className="mt-1 space-y-1">{hidden.map((f) => <li key={f.id} className="flex justify-between">{nm(f)}<button onClick={() => hide(f.id, false)} className="underline">다시 보기</button></li>)}</ul></details>}
   </>);
 }
 
