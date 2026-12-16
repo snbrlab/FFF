@@ -1,5 +1,6 @@
 "use client";
 // 여행방 = 3층 집. 1F 일정 · 2F 가계부 · 3F 입주민(공사 일지) · 4F 사랑방
+import { SwapAsk, SwapRooms, useMail } from "./Mail";
 import { OweCard } from "./SettleDetail";
 import { LinkPals } from "./Friends";
 import GuestBook, { GuestCover, type Entry } from "./GuestBook";
@@ -124,6 +125,8 @@ export default function TripView({ id }: { id: string }) {
   // 로그인이 끝나기 전에 받은 스냅샷은 "내 호실"을 모른다(내 문도 잠김으로 보임) → 로그인한 계정이 정해지면 다시 받는다
   const uid = session?.user.id;
   useEffect(() => { if (uid) load(); }, [uid, load]);
+  const { mail, reload: reloadMail } = useMail(uid); // 우편함(0026): 이 집으로 온 호실 바꾸자는 쪽지는 맨 위에
+  const [swapMsg, setSwapMsg] = useState("");
   const hasTrip = !!trip;
   useEffect(() => { if (jump && hasTrip) setTimeout(() => document.getElementById("floor-2F")?.scrollIntoView({ block: "start" }), 400); }, [jump, hasTrip]);
   // 방명록: 입주민만 읽는다(guestbook_of). 손님 글은 느긋하게 30초마다 (0022 전이면 오류 → 빈 채로)
@@ -248,6 +251,8 @@ export default function TripView({ id }: { id: string }) {
               className="compact rounded bg-ink px-2.5 py-1.5 text-sm text-brick">{unitOf(nick, members)}호 {nick}</button>
           </div>
         </div>
+        {(mail ?? []).filter((l) => l.kind === "swap_ask" && !l.read && l.trip_id === id).map((l) => <div key={l.id} className="mb-3"><SwapAsk l={l} onDone={(m) => { setSwapMsg(m); reloadMail(); load(); }} /></div>)}
+        {swapMsg && <p className="mb-3 text-center text-sm text-ink/60">{swapMsg}</p>}
         {showOwe && <OweCard owes={owes} onSent={async (t) => { const e = await recordSent(db, trip, t, nick); if (e) alert(e.message); else if (e === false) load(); }} />}
       </>}
       side={<GuestCover count={book.length} onOpen={() => setGbOpen(!gbOpen)} />}
@@ -259,6 +264,7 @@ export default function TripView({ id }: { id: string }) {
           <summary className="cursor-pointer select-none py-2 text-center">집 관리</summary>
           <div className="mt-1 space-y-3 text-left">
             <AddMembers db={db} trip={trip} reload={load} />
+            {seats && mySlot != null && <SwapRooms tripId={id} members={members} mySlot={mySlot} taken={seats.map((x) => x.slot)} onDone={load} />}
             {seats && mySlot != null && <LinkPals tripId={id} members={members} taken={seats.map((x) => x.slot)} onDone={load} />}
             {/* 집들이(0021): 보낸 구경 링크를 모두 막는다 */}
             <button onClick={async () => {

@@ -3,6 +3,7 @@
 //   장식장 = 다녀온 집 · 창밖 = 이웃 · 일력 = 오늘(누르면 여행 간 날이 표시된 달력) · 책상: 노트 = 가계부(기간별 내 몫), 계산기 = 영수증 목록(정산 남은·끝난) · 저금통 = 송금 링크
 //   현관: 우편함 = 청구서(내가 보낼 돈, 정산에서 저절로 — 편지는 다음 단계) · 현관문 = 로그아웃(동네로는 위 버튼) · 열쇠걸이 = 내 정보(기본 이름)
 // 데이터: 내가 입주한 집·영수증(my_trips) + 아직 입주 안 한 옛 영수증(꽂이, 그 기기에서 고른 이름) → 집마다 trip_snapshot → src/lib/me.ts 로 계산. DB 변경 없음.
+import { MailList, useMail } from "./Mail";
 import { FriendsPane, balloonsOf, useFriends } from "./Friends";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
@@ -444,6 +445,7 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
   useEffect(() => { if (demo) setBooks(demo); else if (real) loadBooks(real).then(setBooks); }, [real, demo]);
   useEffect(() => { try { if (!localStorage.getItem(TOUR)) setTour(true); } catch {} }, []);
   const fs = useFriends(session, !!demo); // 훅은 아래 조건부 반환보다 앞에
+  const mail = useMail(demo ? undefined : session?.user.id); // 우편함 쪽지(0026)
   if (!ready) return null;
   if (!session) return <Gate err={err} />;
 
@@ -616,13 +618,13 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
         <div className="absolute inset-y-0 left-[35%] w-2" style={{ background: woodDark }} aria-hidden />
         <div className="absolute inset-y-0 left-[calc(35%+8px)] right-0" style={{ background: "repeating-linear-gradient(90deg, #efe2cf 0 18px, #e9d9c2 18px 20px)" }} aria-hidden />
         <div className="absolute bottom-0 left-[calc(35%+8px)] right-0 h-9" style={{ background: `repeating-linear-gradient(90deg, #c89a6c 0 44px, ${wood} 44px 46px)`, borderTop: `4px solid ${woodDark}` }} aria-hidden />
-        <Hit label="우편함" onClick={() => setOpen("mail")} className="bottom-9 left-[6%] w-[13%]" badge={badge(billBooks.length)}>
+        <Hit label="우편함" onClick={() => setOpen("mail")} className="bottom-9 left-[6%] w-[13%]" badge={badge(billBooks.length + mail.unread)}>
           <svg viewBox="0 0 40 80" className="w-full" aria-hidden>
             <rect x="17" y="30" width="6" height="50" fill={woodDark} />
             <path d="M4 34V16a16 16 0 0 1 32 0v18z" fill="var(--color-brick)" stroke="var(--color-ink)" strokeWidth="2.5" />
             <rect x="9" y="20" width="22" height="3" rx="1.5" fill="var(--color-ink)" opacity=".55" />
-            <g className={billBooks.length ? "a-wig" : ""} style={{ transformBox: "fill-box" }}><rect x="35" y={billBooks.length ? 2 : 16} width="2.5" height="16" fill="var(--color-ink)" />
-              <rect x="37.5" y={billBooks.length ? 2 : 16} width="2.5" height="8" fill={billBooks.length ? "var(--color-m3)" : "#bbb"} /></g>
+            <g className={billBooks.length || mail.unread ? "a-wig" : ""} style={{ transformBox: "fill-box" }}><rect x="35" y={billBooks.length || mail.unread ? 2 : 16} width="2.5" height="16" fill="var(--color-ink)" />
+              <rect x="37.5" y={billBooks.length || mail.unread ? 2 : 16} width="2.5" height="8" fill={billBooks.length || mail.unread ? "var(--color-m3)" : "#bbb"} /></g>
           </svg>
         </Hit>
         <button onClick={logout} aria-label="현관문 · 로그아웃" className="group absolute bottom-9 left-[50%] h-[68%] w-[22%]">
@@ -672,6 +674,7 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
         <p className="mt-4 text-center text-[11px] text-ink/45">눌러서 세부내역 · 🏠 여행 집 + 이 폰의 구멍가게 영수증 🧾</p>
       </>)}
       {pane("우편함", "mail", <>
+        {mail.mail && <MailList mail={mail.mail} reload={mail.reload} />}
         <p className="mb-2 text-sm text-ink/60">청구서 · 내가 보낼 돈 (정산에서 저절로)</p>
         <ul className="space-y-3">{billBooks.map((b) => <ReceiptCard key={b.id} b={b} bill />)}</ul>
         {!billBooks.length && <p className="py-4 text-center text-sm text-ink/40">보낼 돈이 없어요 ✓</p>}

@@ -1,0 +1,88 @@
+"use client";
+// 우편함 쪽지 (0026): 계정 → 계정. 지금은 호실 바꾸기 요청(swap_ask)·결과(swap_result). 편지·정산 요청 알림은 같은 표에 kind 만 늘린다.
+// 마이페이지 우편함 판 · 집 맨 위(그 집으로 온 바꾸자는 쪽지) · 동네 입구 카드 깃발(안 읽은 수)
+import { useCallback, useEffect, useState } from "react";
+import { anonClient } from "@/lib/supabase";
+
+export type Letter = { id: string; kind: "swap_ask" | "swap_result" | "letter" | "bill"; trip_id: string | null; read: boolean; at: string;
+  body: { trip?: string; from_slot?: number; to_slot?: number; from_name?: string; to_name?: string; answer?: boolean } };
+const room = (s?: number) => `${301 + (s ?? 0)}호`;
+
+// 내 쪽지. null = 아직 / 0026 전. uid 가 없으면(로그인 전) 안 부른다
+export function useMail(uid: string | undefined) {
+  const [mail, setMail] = useState<Letter[] | null>(null);
+  const load = useCallback(() => { if (uid) anonClient().rpc("my_mail").then(({ data, error }) => { if (!error && Array.isArray(data)) setMail(data as Letter[]); }); }, [uid]);
+  useEffect(() => { load(); const i = setInterval(() => !document.hidden && load(), 30000); return () => clearInterval(i); }, [load]);
+  const unread = (mail ?? []).filter((l) => !l.read).length;
+  return { mail, unread, reload: load };
+}
+
+// 바꾸자는 쪽지 답하기 → 결과 쪽지는 서버가 보낸다. 반환 = 안내 문구
+export async function answerSwap(l: Letter, yes: boolean) {
+  const { error } = await anonClient().rpc("answer_swap", { p_letter: l.id, p_yes: yes });
+  if (!error) return yes ? `바꿨어요 · 이제 나는 ${room(l.body.from_slot)}` : "그대로 두기로 했어요";
+  return /changed/.test(error.message) ? "그새 호실이 바뀌어서 못 바꿨어요" : /expired/.test(error.message) ? "지난 요청이에요" : error.message;
+}
+
+// 바꾸자는 쪽지 카드 (집 맨 위 · 우편함)
+export function SwapAsk({ l, onDone }: { l: Letter; onDone: (msg: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const go = async (yes: boolean) => { setBusy(true); onDone(await answerSwap(l, yes)); setBusy(false); };
+  return (
+    <div className="rounded-2xl border-2 border-m3 bg-white p-3 text-sm">
+      {l.body.trip && <p className="text-xs text-ink/50">{l.body.trip}</p>}
+      <p><b>{l.body.from_name}</b>이(가) 호실을 바꾸자고 해요 · 나 {room(l.body.to_slot)} ↔ {l.body.from_name} {room(l.body.from_slot)}</p>
+      <p className="mt-0.5 text-xs text-ink/50">이름·기록은 그대로, 호실 번호와 색만 바뀌어요</p>
+      <div className="mt-2 flex justify-end gap-2">
+        <button disabled={busy} onClick={() => go(false)} className="rounded-full px-3 py-1.5 text-ink/60 ring-1 ring-ink/15">괜찮아요</button>
+        <button disabled={busy} onClick={() => go(true)} className="rounded-full bg-ink px-4 py-1.5 text-paper">바꾸기</button>
+      </div>
+    </div>);
+}
+
+// 우편함 판 쪽지 목록 (바꾸자는 쪽지는 답하는 칸, 나머지는 한 줄). 열면 결과 쪽지는 읽음으로
+export function MailList({ mail, reload }: { mail: Letter[]; reload: () => void }) {
+  const [msg, setMsg] = useState("");
+  useEffect(() => {
+    const ids = mail.filter((l) => !l.read && l.kind !== "swap_ask").map((l) => l.id);
+    if (ids.length) anonClient().rpc("read_mail", { p_ids: ids }).then(() => reload());
+  }, [mail, reload]);
+  if (!mail.length) return null;
+  const line = (l: Letter) => l.kind === "swap_result"
+    ? (l.body.answer ? `${l.body.to_name}이(가) 호실을 바꿔 줬어요 · 이제 내가 ${room(l.body.to_slot)}` : `${l.body.to_name}이(가) 이번엔 호실을 그대로 두고 싶대요`)
+    : l.kind === "swap_ask" ? `${l.body.from_name}의 호실 바꾸기 요청 · ${l.body.answer ? "바꿨어요" : "그대로 두기로 했어요"}` : "";
+  return (
+    <section className="mb-5">
+      <h3 className="mb-2 font-title text-lg">쪽지</h3>
+      {msg && <p className="mb-2 text-xs text-ink/60">{msg}</p>}
+      <ul className="space-y-2">{mail.map((l) => (
+        <li key={l.id}>{l.kind === "swap_ask" && !l.read
+          ? <SwapAsk l={l} onDone={(m) => { setMsg(m); reload(); }} />
+          : <a href={l.trip_id ? `/t/${l.trip_id}` : undefined} className={`block rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-ink/10 ${l.read ? "text-ink/55" : ""}`}>
+              {!l.read && <i className="mr-1.5 inline-block h-2 w-2 rounded-full bg-brick align-middle" />}{line(l)}
+              <span className="block text-xs text-ink/40">{l.body.trip} · {+l.at.slice(5, 7)}.{+l.at.slice(8, 10)}</span></a>}
+        </li>))}</ul>
+    </section>);
+}
+
+// 집 관리: 호실 바꾸기 (내 칸 ↔ 다른 칸). 상대가 입주해 있으면 쪽지로 물어보고, 비어 있으면 바로
+export function SwapRooms({ tripId, members, mySlot, taken, onDone }: { tripId: string; members: string[]; mySlot: number; taken: number[]; onDone: () => void }) {
+  const [pending, setPending] = useState<number | null | undefined>(undefined), [msg, setMsg] = useState("");
+  const check = useCallback(() => { anonClient().rpc("my_swap_ask", { p_trip: tripId }).then(({ data, error }) => setPending(error ? undefined : (data as number | null))); }, [tripId]);
+  useEffect(() => { check(); }, [check]);
+  if (pending === undefined) return null; // 0026 전
+  const ask = async (slot: number) => {
+    if (!confirm(`${room(slot)} ${members[slot]}와(과) 호실을 바꿀까요? ${taken.includes(slot) ? `${members[slot]}에게 물어볼게요` : "(비어 있어서 바로 바뀌어요)"}\n이름·기록은 그대로, 호실 번호와 색만 바뀌어요`)) return;
+    const { data, error } = await anonClient().rpc("request_swap", { p_trip: tripId, p_slot: slot });
+    setMsg(error ? error.message : data === "done" ? "바꿨어요" : `${members[slot]}에게 물어봤어요 · 우편함으로 답이 와요`); check(); onDone();
+  };
+  const cancel = async () => { await anonClient().rpc("cancel_swap", { p_trip: tripId }); setMsg(""); check(); };
+  return (
+    <div className="rounded-xl bg-white p-3 text-sm text-ink shadow-sm ring-1 ring-ink/10">
+      <p className="mb-2 text-ink/60">호실 바꾸기 <span className="text-ink/40">· 나는 {room(mySlot)} {members[mySlot]}</span></p>
+      {pending != null
+        ? <p className="flex items-center gap-2">{members[pending]}에게 물어보는 중<button onClick={cancel} className="compact text-xs underline">취소</button></p>
+        : <div className="flex flex-wrap gap-1.5">{members.map((n, i) => i !== mySlot && <button key={i} onClick={() => ask(i)} className="compact rounded-full px-2.5 py-1 ring-1 ring-ink/15">{room(i)} {n}</button>)}</div>}
+      {msg && <p className="mt-2 text-xs text-ink/60">{msg}</p>}
+    </div>);
+}

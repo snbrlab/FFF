@@ -1,5 +1,6 @@
 "use client";
 // 첫 화면 = 우리 동네. 위에서부터: 표지석 · [새 집 짓기 → 공사 안내판] · 골목길 · 그 아래로 내가 가 본 집들
+import { useMail } from "@/components/Mail";
 import { PalChips, seatPals, usePals } from "@/components/Friends";
 import { useEffect, useState, type ReactNode } from "react";
 import { anonClient, tripClient } from "@/lib/supabase";
@@ -88,6 +89,7 @@ export default function Home() {
   const [slips, setSlips] = useState<Slip[]>([]); // 구멍가게 꽂이 (이 기기에 기억된 영수증)
   const [mine, setMine] = useState<Entry[]>([]); // 내가 입주한 집 (서버, 0018) — 폰을 바꿔도 따라온다
   const { session, ready, err: loginErr } = useSession();
+  const { unread } = useMail(session?.user.id); // 우편함 쪽지 깃발
   // 내 기본 이름(내 집 열쇠걸이)으로 "첫 번째 = 나" 칸 미리 채우기
   const homeName = (session?.user.user_metadata?.home_name as string | undefined) ?? "";
   useEffect(() => { if (homeName) setNames((n) => (n.length ? n : [homeName])); }, [homeName]);
@@ -242,6 +244,8 @@ export default function Home() {
           <span><span className="block font-title text-lg leading-tight">{(session.user.user_metadata?.home_name as string | undefined) || nicknameOf(session) || "내"}네 집 <span aria-hidden className="text-sm text-ink/40 transition group-hover:translate-x-0.5">→</span></span>
             <span className="block text-xs text-ink/50">가계부 · 영수증 · 달력 · 장식장</span></span>
           {tour && <span className="pointer-events-none absolute right-0 top-full z-40 mt-1 translate-x-1/3 rotate-3 whitespace-nowrap text-lg text-[#fdf1b8]">↑ 마이페이지</span>}
+          {/* 안 읽은 쪽지(0026): 문에 빨간 깃발 */}
+          {unread > 0 && <span className="absolute -right-2 -top-2 rounded-full bg-brick px-1.5 text-xs leading-5 text-white shadow" aria-label={`안 읽은 쪽지 ${unread}`}>{unread}</span>}
         </a>
         <button onClick={() => signOut()} className="compact mt-2 text-xs text-ink/40 underline">로그아웃</button>
       </header>

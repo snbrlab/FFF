@@ -21,6 +21,10 @@ const cut = (s: unknown, n = 20) => { const t = String(s ?? ""); return t.length
 // starred: 지금 별표돼 있는 장소의 카카오 id → 일정에 들어온 장소가 별표에서 온 것인지 알아본다
 export function describe(h: Hist, starred?: Set<string>): string {
   const r = (h.new ?? h.old)!;
+  if ((h.tbl as string) === "rooms") { // 호실 바꾸기(0026): old = {a, b, an, bn}
+    const o = h.old as { a: number; b: number; an: string; bn: string };
+    return `호실 바꾸기: ${o.an} ${301 + o.a}→${301 + o.b}호 · ${o.bn} ${301 + o.b}→${301 + o.a}호`;
+  }
   if (h.tbl === "memo_bundles") { // 사랑방 집게: 만들기 · 이름 바꾸기 · 풀기 (표지 바꾸기는 이력에 없음)
     const name = (t: unknown) => (t ? `'${t}'` : "이름 없는");
     if (h.op === "INSERT") return `사랑방 메모를 집게 ${name(r.title)}(으)로 묶기`;
@@ -136,7 +140,7 @@ export default function Residents({ db, hist, nick, reload, members, here, starr
       <section>
         <LogBook count={rows.length}>
           {rows.map(({ h, first, n }) => <LogRow key={h.id} who={h.actor} members={members} kind={KIND[h.op]}
-            text={describe(h, starred) + (n > 1 ? ` ×${n}` : "")} at={when(h.at)} onUndo={h.tbl === "memo_bundles" ? undefined : () => revert(first, n)} />)}
+            text={describe(h, starred) + (n > 1 ? ` ×${n}` : "")} at={when(h.at)} onUndo={h.tbl === "memo_bundles" || (h.tbl as string) === "rooms" ? undefined : () => revert(first, n)} />)}
         </LogBook>
       </section>
     </div>
