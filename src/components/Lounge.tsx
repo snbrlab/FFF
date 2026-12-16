@@ -207,37 +207,57 @@ export function MemoBoard({ notes, stacks = [], members, onPost, onPin, onRemove
   const open = stacks.find((s) => s.id === openStack);
 
   // 꾹 눌러 겹치기: 낱장을 0.45초 누르고 있으면 들려서 손가락을 따라온다 → 다른 낱장 위에 놓으면 둘을 새 집게로(놓은 자리 메모가 표지),
-  // 집게 위에 놓으면 그 집게에 끼운다. 들리기 전에 움직이면(스크롤) 취소. 들린 동안은 화면이 안 밀리게 touchmove 를 막는다
+  // 집게 위에 놓으면 그 집게에 끼운다. 들리기 전에 움직이면(스크롤) 취소.
+  // 아이폰: 스크롤 여부를 첫 touchmove 에서 정하므로 보드에 처음부터 non-passive touchmove 를 달아 두고, 들린 동안만 막는다(터치는 터치 이벤트, 마우스는 포인터 이벤트)
   const [lift, setLift] = useState<{ n: Note; x: number; y: number } | null>(null);
   const [over, setOver] = useState<string | null>(null); // 놓을 자리 "n:<id>" | "s:<id>"
+  const liftRef = useRef<{ n: Note; x: number; y: number } | null>(null), overRef = useRef<string | null>(null);
   const press = useRef<{ x: number; y: number; t: number } | null>(null);
+  const board = useRef<HTMLUListElement>(null);
+  const live = useRef({ notes, stacks, bundling, selecting }); live.current = { notes, stacks, bundling, selecting };
   const cancelPress = () => { if (press.current) { clearTimeout(press.current.t); press.current = null; } };
-  const down = (e: React.PointerEvent, n: Note) => {
-    if (!bundling || selecting || e.button > 0) return;
-    const x = e.clientX, y = e.clientY;
-    press.current = { x, y, t: window.setTimeout(() => { press.current = null; setLift({ n, x, y }); navigator.vibrate?.(15); }, 450) };
+  const startPress = (x: number, y: number, n: Note) => {
+    if (!live.current.bundling || live.current.selecting) return;
+    cancelPress();
+    press.current = { x, y, t: window.setTimeout(() => { press.current = null; liftRef.current = { n, x, y }; setLift(liftRef.current); navigator.vibrate?.(15); }, 450) };
   };
-  const pendMove = (e: React.PointerEvent) => { const p = press.current; if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) cancelPress(); };
-  const lifted = !!lift, liftRef = useRef(lift);
-  liftRef.current = lift;
+  // 움직임: 들리기 전이면 8px 넘으면 취소(스크롤), 들렸으면 따라가고 놓을 자리 표시 → true(=스크롤 막기)
+  const moveTo = (x: number, y: number) => {
+    const p = press.current;
+    if (p) { if (Math.hypot(x - p.x, y - p.y) > 8) cancelPress(); return false; }
+    if (!liftRef.current) return false;
+    liftRef.current = { ...liftRef.current, x, y }; setLift(liftRef.current);
+    const o = (document.elementFromPoint(x, y)?.closest("[data-drop]") as HTMLElement | null)?.dataset.drop ?? null;
+    overRef.current = o; setOver(o);
+    return true;
+  };
+  const finish = (drop: boolean) => {
+    cancelPress();
+    const l = liftRef.current, tgt = overRef.current, b = live.current.bundling;
+    liftRef.current = null; overRef.current = null; setLift(null); setOver(null);
+    if (!drop || !l || !tgt || !b) return;
+    const id = tgt.slice(2);
+    if (tgt[0] === "n" && id !== String(l.n.id)) b.onBundle([id, l.n.id], "");
+    if (tgt[0] === "s") { const st = live.current.stacks.find((x) => x.id === id); if (st) b.onAddTo(st, [l.n.id]); }
+  };
   useEffect(() => {
-    if (!lifted) return;
-    const at = (x: number, y: number) => (document.elementFromPoint(x, y)?.closest("[data-drop]") as HTMLElement | null)?.dataset.drop ?? null;
-    const move = (e: PointerEvent) => { setLift((l) => (l ? { ...l, x: e.clientX, y: e.clientY } : l)); setOver(at(e.clientX, e.clientY)); };
-    const up = (e: PointerEvent) => {
-      const tgt = at(e.clientX, e.clientY), l = liftRef.current;
-      setLift(null); setOver(null);
-      if (!l || !tgt || !bundling) return;
-      const id = tgt.slice(2);
-      if (tgt[0] === "n" && id !== String(l.n.id)) bundling.onBundle([id, l.n.id], "");
-      if (tgt[0] === "s") { const st = stacks.find((x) => x.id === id); if (st) bundling.onAddTo(st, [l.n.id]); }
+    const el = board.current; if (!el) return;
+    const noteAt = (t: EventTarget | null) => { const id = ((t as Element | null)?.closest?.("[data-drop^='n:']") as HTMLElement | null)?.dataset.drop?.slice(2); return live.current.notes.find((n) => String(n.id) === id); };
+    const ts = (e: TouchEvent) => { const n = noteAt(e.target); if (n && e.touches.length === 1) startPress(e.touches[0].clientX, e.touches[0].clientY, n); };
+    const tm = (e: TouchEvent) => { if (moveTo(e.touches[0].clientX, e.touches[0].clientY)) e.preventDefault(); };
+    const te = () => finish(true), tc = () => finish(false);
+    const pd = (e: PointerEvent) => { if (e.pointerType === "touch" || e.button > 0) return; const n = noteAt(e.target); if (n) startPress(e.clientX, e.clientY, n); };
+    const pm = (e: PointerEvent) => { if (e.pointerType !== "touch") moveTo(e.clientX, e.clientY); };
+    const pu = (e: PointerEvent) => { if (e.pointerType !== "touch") finish(true); };
+    el.addEventListener("touchstart", ts, { passive: true }); el.addEventListener("touchmove", tm, { passive: false });
+    el.addEventListener("touchend", te); el.addEventListener("touchcancel", tc); el.addEventListener("pointerdown", pd);
+    window.addEventListener("pointermove", pm); window.addEventListener("pointerup", pu);
+    return () => {
+      el.removeEventListener("touchstart", ts); el.removeEventListener("touchmove", tm); el.removeEventListener("touchend", te); el.removeEventListener("touchcancel", tc); el.removeEventListener("pointerdown", pd);
+      window.removeEventListener("pointermove", pm); window.removeEventListener("pointerup", pu);
     };
-    const stop = (e: TouchEvent) => e.preventDefault();
-    const cancel = () => { setLift(null); setOver(null); };
-    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", cancel);
-    document.addEventListener("touchmove", stop, { passive: false });
-    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", cancel); document.removeEventListener("touchmove", stop); };
-  }, [lifted, bundling, stacks]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const dropRing = (key: string) => (over === key ? "rounded-sm ring-4 ring-brick ring-offset-2" : "");
 
   return (
@@ -293,10 +313,10 @@ export function MemoBoard({ notes, stacks = [], members, onPost, onPin, onRemove
       ))}
 
       {/* items-start: 같은 줄의 긴 메모 높이에 맞춰 다른 포스트잇이 늘어나지 않게 */}
-      <ul className="grid grid-cols-[repeat(2,minmax(0,1fr))] items-start gap-3 md:grid-cols-3">
+      <ul ref={board} className="grid grid-cols-[repeat(2,minmax(0,1fr))] items-start gap-3 md:grid-cols-3">
         {sorted.map((x) => x.kind === "note" ? (
           <li key={x.n.id} style={{ transform: `rotate(${tilt(x.n.id)}deg)` }} data-drop={`n:${x.n.id}`}
-            onPointerDown={(e) => down(e, x.n)} onPointerMove={pendMove} onPointerUp={cancelPress} onPointerCancel={cancelPress} onContextMenu={(e) => bundling && e.preventDefault()}
+            onContextMenu={(e) => bundling && e.preventDefault()}
             className={`select-none [-webkit-touch-callout:none] ${lift?.n.id === x.n.id ? "opacity-30" : ""} ${dropRing(`n:${x.n.id}`)}`}>
             <Postit n={x.n} members={members} acts={acts}
               select={selecting ? { on: sel.includes(x.n.id), toggle: () => setSel((s) => (s.includes(x.n.id) ? s.filter((y) => y !== x.n.id) : [...s, x.n.id])) } : undefined} />

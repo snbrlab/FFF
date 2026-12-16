@@ -8,6 +8,9 @@ export type NewsKind = "신축" | "보수" | "철거";
 export type Release = { v: string; date: string; title: string; items: [NewsKind, string][] };
 
 export const NEWS: Release[] = [
+  { v: "0.22", date: "2026-12-16", title: "꾹 눌러 묶기 고침", items: [
+    ["보수", "아이폰에서 사랑방 메모를 꾹 눌러 끌면 화면이 스크롤되어 버리던 것"],
+  ]},
   { v: "0.21", date: "2026-12-16", title: "클립 집게", items: [
     ["보수", "가계부에서 같은 달 같은 클립 영수증이 집게로 한 뭉치로 묶여요 (누르면 펼쳐져요)"],
     ["신축", "사랑방 메모를 꾹 눌러 다른 메모나 집게 위에 놓으면 묶여요"],
