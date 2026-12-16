@@ -4,7 +4,7 @@
 // 집게 묶음(0013): 묶을지는 사용자가 정한다 — ① "메모 묶기"로 골라 묶기 ② 사진 여러 장을 한 번에 붙일 때 "한 집게로 묶기".
 //   보드에는 표지 한 장 + 뒤에 겹친 장 + 집게(이름·장수)만 보이고, 누르면 아래에서 판이 올라와 옆으로 넘겨 본다.
 import { guestTabs, type Entry } from "./GuestBook";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Bundle, Memo } from "@/lib/types";
 import { Who, colorOf } from "@/lib/who";
@@ -206,6 +206,40 @@ export function MemoBoard({ notes, stacks = [], members, onPost, onPin, onRemove
   const singles = items.filter((x) => x.kind === "note").length;
   const open = stacks.find((s) => s.id === openStack);
 
+  // 꾹 눌러 겹치기: 낱장을 0.45초 누르고 있으면 들려서 손가락을 따라온다 → 다른 낱장 위에 놓으면 둘을 새 집게로(놓은 자리 메모가 표지),
+  // 집게 위에 놓으면 그 집게에 끼운다. 들리기 전에 움직이면(스크롤) 취소. 들린 동안은 화면이 안 밀리게 touchmove 를 막는다
+  const [lift, setLift] = useState<{ n: Note; x: number; y: number } | null>(null);
+  const [over, setOver] = useState<string | null>(null); // 놓을 자리 "n:<id>" | "s:<id>"
+  const press = useRef<{ x: number; y: number; t: number } | null>(null);
+  const cancelPress = () => { if (press.current) { clearTimeout(press.current.t); press.current = null; } };
+  const down = (e: React.PointerEvent, n: Note) => {
+    if (!bundling || selecting || e.button > 0) return;
+    const x = e.clientX, y = e.clientY;
+    press.current = { x, y, t: window.setTimeout(() => { press.current = null; setLift({ n, x, y }); navigator.vibrate?.(15); }, 450) };
+  };
+  const pendMove = (e: React.PointerEvent) => { const p = press.current; if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) cancelPress(); };
+  const lifted = !!lift, liftRef = useRef(lift);
+  liftRef.current = lift;
+  useEffect(() => {
+    if (!lifted) return;
+    const at = (x: number, y: number) => (document.elementFromPoint(x, y)?.closest("[data-drop]") as HTMLElement | null)?.dataset.drop ?? null;
+    const move = (e: PointerEvent) => { setLift((l) => (l ? { ...l, x: e.clientX, y: e.clientY } : l)); setOver(at(e.clientX, e.clientY)); };
+    const up = (e: PointerEvent) => {
+      const tgt = at(e.clientX, e.clientY), l = liftRef.current;
+      setLift(null); setOver(null);
+      if (!l || !tgt || !bundling) return;
+      const id = tgt.slice(2);
+      if (tgt[0] === "n" && id !== String(l.n.id)) bundling.onBundle([id, l.n.id], "");
+      if (tgt[0] === "s") { const st = stacks.find((x) => x.id === id); if (st) bundling.onAddTo(st, [l.n.id]); }
+    };
+    const stop = (e: TouchEvent) => e.preventDefault();
+    const cancel = () => { setLift(null); setOver(null); };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", cancel);
+    document.addEventListener("touchmove", stop, { passive: false });
+    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", cancel); document.removeEventListener("touchmove", stop); };
+  }, [lifted, bundling, stacks]);
+  const dropRing = (key: string) => (over === key ? "rounded-sm ring-4 ring-brick ring-offset-2" : "");
+
   return (
     <div className="space-y-4">
       {onPost && <div className="flex gap-2">
@@ -261,17 +295,26 @@ export function MemoBoard({ notes, stacks = [], members, onPost, onPin, onRemove
       {/* items-start: 같은 줄의 긴 메모 높이에 맞춰 다른 포스트잇이 늘어나지 않게 */}
       <ul className="grid grid-cols-[repeat(2,minmax(0,1fr))] items-start gap-3 md:grid-cols-3">
         {sorted.map((x) => x.kind === "note" ? (
-          <li key={x.n.id} style={{ transform: `rotate(${tilt(x.n.id)}deg)` }}>
+          <li key={x.n.id} style={{ transform: `rotate(${tilt(x.n.id)}deg)` }} data-drop={`n:${x.n.id}`}
+            onPointerDown={(e) => down(e, x.n)} onPointerMove={pendMove} onPointerUp={cancelPress} onPointerCancel={cancelPress} onContextMenu={(e) => bundling && e.preventDefault()}
+            className={`select-none [-webkit-touch-callout:none] ${lift?.n.id === x.n.id ? "opacity-30" : ""} ${dropRing(`n:${x.n.id}`)}`}>
             <Postit n={x.n} members={members} acts={acts}
               select={selecting ? { on: sel.includes(x.n.id), toggle: () => setSel((s) => (s.includes(x.n.id) ? s.filter((y) => y !== x.n.id) : [...s, x.n.id])) } : undefined} />
           </li>
         ) : (
-          <li key={x.s.id} style={{ transform: `rotate(${tilt(x.s.id)}deg)` }} className={selecting ? (sel.length ? "rounded-sm ring-2 ring-m3 ring-offset-2" : "opacity-40") : ""}>
+          <li key={x.s.id} style={{ transform: `rotate(${tilt(x.s.id)}deg)` }} data-drop={`s:${x.s.id}`}
+            className={`${selecting ? (sel.length ? "rounded-sm ring-2 ring-m3 ring-offset-2" : "opacity-40") : ""} ${dropRing(`s:${x.s.id}`)}`}>
             <StackCard s={x.s} members={members} onOpen={() => (selecting ? addTo(x.s) : setOpenStack(x.s.id))} />
           </li>
         ))}
         {notes.length === 0 && <p className="col-span-full py-6 text-center text-sm text-ink/40">비어 있어요. 첫 메모를 붙여 보세요</p>}
       </ul>
+      {/* 들린 메모: 손가락을 따라오는 작은 포스트잇 + 안내 한 줄 */}
+      {lift && <>
+        <div className="pointer-events-none fixed z-50 w-28 rotate-6 rounded-sm p-2 text-xs shadow-2xl" style={{ left: lift.x, top: lift.y, transform: "translate(-50%, -70%) rotate(6deg)", background: paper(lift.n.by, members) }}>
+          <p className="line-clamp-3 whitespace-pre-wrap break-words">{lift.n.text || "사진"}</p></div>
+        <p className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-50 mx-auto w-fit rounded-full bg-ink px-4 py-2 text-sm text-paper shadow-lg">다른 메모나 집게 위에 놓으면 묶여요</p>
+      </>}
       {open && <StackSheet s={open} members={members} acts={acts} bundling={bundling} onClose={() => setOpenStack(null)} />}
       {view && <PhotoView base={view} onClose={() => setView(null)} />}
     </div>

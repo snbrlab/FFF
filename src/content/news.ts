@@ -10,6 +10,7 @@ export type Release = { v: string; date: string; title: string; items: [NewsKind
 export const NEWS: Release[] = [
   { v: "0.21", date: "2026-12-16", title: "클립 집게", items: [
     ["보수", "가계부에서 같은 달 같은 클립 영수증이 집게로 한 뭉치로 묶여요 (누르면 펼쳐져요)"],
+    ["신축", "사랑방 메모를 꾹 눌러 다른 메모나 집게 위에 놓으면 묶여요"],
   ]},
   { v: "0.20", date: "2026-12-15", title: "집들이에서 동네로", items: [
     ["보수", "집들이 집에도 '동네로 나가기' 버튼"],
