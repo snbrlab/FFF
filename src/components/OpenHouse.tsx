@@ -74,7 +74,7 @@ export default function OpenHouse({ code }: { code: string }) {
         </div>}
       footer={<><div className="mt-4"><GuestBook open={gbOpen} onClose={() => setGbOpen(false)} entries={guests.filter((g) => !g.memo_id)} onSign={(n, t) => sign(n, t)} /></div>
         {!gbOpen && <p className="mt-3 text-center text-sm"><button onClick={() => setGbOpen(true)} className="underline decoration-ink/30 underline-offset-4">현관 옆 방명록에 한마디 남기기</button></p>}
-        <p className="mt-5 text-center text-xs text-ink/45"><a href="/" className="underline">3F</a> — 친구들과 같이 짜고, 같이 쓰고, 같이 보는 여행 집</p></>} />
+        <p className="mt-5 text-center text-xs text-ink/45"><a href="/" className="underline">3F</a> : 친구의 친구는 친구다!</p></>} />
   );
 }
 

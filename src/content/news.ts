@@ -8,6 +8,10 @@ export type NewsKind = "신축" | "보수" | "철거";
 export type Release = { v: string; date: string; title: string; items: [NewsKind, string][] };
 
 export const NEWS: Release[] = [
+  { v: "0.29", date: "2026-12-16", title: "도자기 문패", items: [
+    ["보수", "마이페이지 문패를 흰 도자기 문패로 바꿨어요"],
+    ["보수", "화면 맨 아래 글을 줄였어요"],
+  ]},
   { v: "0.28", date: "2026-12-16", title: "메리 크리스마스", items: [
     ["신축", "연말엔 동네에 눈이 내리고 로고 집이 산타 모자에 전구 줄을 달아요 · 마이페이지 창밖에도 눈, 방엔 누르면 춤추는 트리 인형 (1월 1일까지)"],
   ]},

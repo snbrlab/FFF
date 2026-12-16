@@ -320,7 +320,6 @@ function Ledger({ books: allBooks, ops }: { books: Book[]; ops: ClipOps }) {
           <button onClick={() => go(1)} disabled={at >= pages.length - 1} className="compact rounded-full px-3 py-1.5 ring-1 ring-ink/20 disabled:opacity-30">이전 →</button>
         </div>
       </> : <p className="py-10 text-center text-sm text-ink/45">{clip ? "이 클립엔 아직 붙인 영수증이 없어요" : "아직 붙인 영수증이 없어요"}</p>}
-      <p className="mt-3 text-center text-[11px] text-ink/45">📎 같은 달 같은 클립은 집게로 묶여요 · 해외는 원으로 · 송금 기록은 빼고</p>
     </div>
   );
 }
@@ -506,7 +505,13 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
       <style>{ANIM}</style>
       <nav className="mb-3 flex items-center justify-between">
         <a href="/" className="compact rounded-full bg-ink/10 px-3 py-1.5 text-sm">← 동네로</a>
-        <span className="rotate-[-2deg] rounded-md border-2 px-4 py-1 font-title text-xl text-[#f6e8d8] shadow" style={{ background: wood, borderColor: woodDark }}>{title}</span>
+        {/* 문패 = 흰 도자기 타원 + 벽돌 테(로고 지붕과 같은 색) + 나사 두 개 (12-16) */}
+        <span className="relative inline-flex items-center justify-center px-7 py-1.5" style={{ background: "radial-gradient(ellipse at 40% 30%, #fff, #f1ece4)", borderRadius: "50%", boxShadow: "0 2px 0 #c9c1b4, 0 4px 10px rgba(62,59,47,.18)", border: "3px solid #c05f58" }}>
+          <span aria-hidden className="pointer-events-none absolute inset-[4px] rounded-[50%] border border-[#c05f58]/50" />
+          <i aria-hidden className="absolute left-2 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-[#b9b2a6] ring-1 ring-[#8a8378]" />
+          <i aria-hidden className="absolute right-2 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-[#b9b2a6] ring-1 ring-[#8a8378]" />
+          <span className="font-title text-xl tracking-wide text-[#8e3b35]">{title}</span>
+        </span>
         <span className="w-16" />
       </nav>
 
