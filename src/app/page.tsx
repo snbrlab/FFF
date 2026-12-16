@@ -60,12 +60,17 @@ function Logo({ xmas = false }: { xmas?: boolean }) {
         {lines.map(({ y, t }) => <text key={t} x="80" y={y} textAnchor="middle" fontSize="15" className="font-title" style={{ fill: "var(--color-ink)" }}>{t}</text>)}
         <path d="M72 170V159a8 8 0 0 1 16 0v11z" style={{ fill: "var(--color-ink)" }} />
         <rect x="0" y="170" width="160" height="4" rx="2" style={{ fill: xmas ? "#fff" : "var(--color-m2)", opacity: xmas ? 1 : .5 }} />
-        {/* 크리스마스 철(12/1~1/1): 지붕 꼭대기 산타 모자 + 처마 눈 */}
+        {/* 크리스마스 철(12/1~1/1): 지붕 꼭대기 산타 모자(끝만 살짝 꺾인 고깔) + 벽에 전구 줄(트리처럼 반짝) */}
         {xmas && <g>
-          <path d="M8 57 Q20 51 32 55 Q44 49 58 53 Q70 47 80 50 Q92 46 104 52 Q118 48 128 54 Q140 50 152 57 L154 60 L6 60Z" fill="#fff" stroke="#dfe6ea" strokeWidth=".8" />
-          <path d="M66 12 Q70 -6 88 -10 Q104 -13 112 0 Q104 -3 98 2 Q94 8 94 12Z" fill="#c2412f" stroke="#7d2a1d" strokeWidth="1.2" strokeLinejoin="round" />
+          <path d="M66 12 L88 -12 Q93 -16 97 -10 L95 12Z" fill="#c2412f" stroke="#7d2a1d" strokeWidth="1.2" strokeLinejoin="round" />
           <rect x="62" y="9" width="36" height="8" rx="4" fill="#fff" stroke="#dfe6ea" strokeWidth="1" />
-          <circle cx="113" cy="1" r="5" fill="#fff" stroke="#dfe6ea" strokeWidth="1" />
+          <circle cx="98" cy="-11" r="4.5" fill="#fff" stroke="#dfe6ea" strokeWidth="1" />
+          <path d="M20 62 Q40 76 60 63 Q80 77 100 63 Q120 77 140 62" fill="none" stroke="#3e3b2f" strokeWidth="1" />
+          {[[28, 67], [40, 69.5], [52, 67], [68, 67.5], [80, 70], [92, 67.5], [108, 67.5], [120, 70], [132, 67]].map(([x, y], k) => (
+            <g key={k} className="bulb" style={{ animationDelay: `${(k % 3) * 0.5}s` }}>
+              <rect x={x - 1.3} y={y - 2.6} width="2.6" height="2.2" rx=".5" fill="#3e3b2f" />
+              <ellipse cx={x} cy={y + 2} rx="2.6" ry="3.4" fill={["#c05f58", "#d4a24c", "#6a7f9c", "#5f8f86"][k % 4]} />
+            </g>))}
         </g>}
       </g>
     </svg>

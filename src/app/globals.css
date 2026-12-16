@@ -57,3 +57,12 @@ input, select, textarea { font-size: 16px; }
 @keyframes snow-fall { from { top: -4%; } to { top: 104%; } }
 @keyframes snow-sway { from { transform: translateX(-6px); } to { transform: translateX(6px); } }
 @media (prefers-reduced-motion: no-preference) { .snowflake { animation-name: snow-fall, snow-sway; animation-timing-function: linear, ease-in-out; animation-iteration-count: infinite, infinite; animation-direction: normal, alternate; } }
+
+/* 크리스마스 전구 반짝 · 트리 인형 춤 (모션 줄이기면 가만히) */
+@keyframes bulb { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@keyframes dance { 0% { transform: rotate(0) translateY(0); } 15% { transform: rotate(-12deg) translateY(-6%); } 30% { transform: rotate(10deg) translateY(0); }
+  45% { transform: rotate(-10deg) translateY(-8%); } 60% { transform: rotate(12deg) translateY(0); } 75% { transform: rotate(-6deg) translateY(-4%); } 100% { transform: rotate(0) translateY(0); } }
+@media (prefers-reduced-motion: no-preference) {
+  .bulb { animation: bulb 1.5s ease-in-out infinite; }
+  .a-dance { animation: dance 1s ease-in-out 2; transform-origin: 50% 95%; }
+}
