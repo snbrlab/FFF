@@ -517,7 +517,7 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
         <div className="absolute bottom-[5%] left-[30%] h-[9%] w-[42%] rounded-[50%] bg-m2/40" aria-hidden />
         {/* 크리스마스 철(12/1~1/1): 러그 위 트리 인형 (사용자가 준 그림을 앱 색감으로: 올리브·벽돌·머스터드·슬레이트). 누르면 춤 */}
         {xmas && <button onClick={() => { setDance(false); requestAnimationFrame(() => setDance(true)); }} onAnimationEnd={() => setDance(false)} aria-label="트리 인형 (누르면 춤춰요)"
-          className={`absolute bottom-[6%] left-[39%] w-[17%] ${dance ? "a-dance" : ""}`}>
+          className={`absolute bottom-[4%] left-[39%] z-20 w-[18%] ${dance ? "a-dance" : ""}`}>{/* z-20: 책상·가구보다 앞 */}
           <svg viewBox="0 0 240 330" className="w-full drop-shadow" aria-hidden>
           <rect x="85" y="250" width="20" height="30" rx="5" fill="#6b8558" /><rect x="135" y="250" width="20" height="30" rx="5" fill="#6b8558" />
           <path d="M70 290C70 274 110 274 110 290Z" fill="#c05f58" /><path d="M130 290C130 274 170 274 170 290Z" fill="#c05f58" />

@@ -60,9 +60,18 @@ input, select, textarea { font-size: 16px; }
 
 /* 크리스마스 전구 반짝 · 트리 인형 춤 (모션 줄이기면 가만히) */
 @keyframes bulb { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
-@keyframes dance { 0% { transform: rotate(0) translateY(0); } 15% { transform: rotate(-12deg) translateY(-6%); } 30% { transform: rotate(10deg) translateY(0); }
-  45% { transform: rotate(-10deg) translateY(-8%); } 60% { transform: rotate(12deg) translateY(0); } 75% { transform: rotate(-6deg) translateY(-4%); } 100% { transform: rotate(0) translateY(0); } }
+/* 둠칫둠칫: 박자마다 쿵(납작) → 통(위로, 좌우 번갈아 기울기). 0.45초 한 박 × 2박이 한 번, 3번 반복 */
+@keyframes dance {
+  0% { transform: translateY(0) rotate(0) scale(1, 1); }
+  12% { transform: translateY(0) rotate(0) scale(1.08, .88); }
+  25% { transform: translateY(-14%) rotate(-10deg) scale(.96, 1.06); }
+  38% { transform: translateY(0) rotate(-4deg) scale(1.06, .9); }
+  50% { transform: translateY(0) rotate(0) scale(1, 1); }
+  62% { transform: translateY(0) rotate(0) scale(1.08, .88); }
+  75% { transform: translateY(-14%) rotate(10deg) scale(.96, 1.06); }
+  88% { transform: translateY(0) rotate(4deg) scale(1.06, .9); }
+  100% { transform: translateY(0) rotate(0) scale(1, 1); } }
 @media (prefers-reduced-motion: no-preference) {
   .bulb { animation: bulb 1.5s ease-in-out infinite; }
-  .a-dance { animation: dance 1s ease-in-out 2; transform-origin: 50% 95%; }
+  .a-dance { animation: dance .9s cubic-bezier(.3,.7,.4,1) 3; transform-origin: 50% 100%; }
 }
