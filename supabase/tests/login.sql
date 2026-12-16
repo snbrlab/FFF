@@ -20,7 +20,7 @@ set local role authenticated;
 select set_config('app.uid', (select a::text from ctx), true);
 select claim_seat((select t from ctx), 0);
 do $$ declare s jsonb := trip_snapshot(); begin
-  assert s->'seats' = '[{"slot": 0, "mine": true}]'::jsonb, 'A sees own seat';
+  assert s->'seats' @> '[{"slot": 0, "mine": true}]'::jsonb and jsonb_array_length(s->'seats') = 1, 'A sees own seat'; -- 0028 부터 내 칸엔 mute 도
   assert s::text not like '%11111111-1111%', 'no user ids in snapshot';
 end $$;
 -- 작성자: A 가 "민호"라고 보내도 지수로 기록
@@ -37,10 +37,10 @@ do $$ begin
 end $$;
 select claim_seat((select t from ctx), 1);
 do $$ begin
-  assert trip_snapshot()->'seats' = '[{"slot": 0, "mine": false}, {"slot": 1, "mine": true}]'::jsonb, 'B view';
+  assert trip_snapshot()->'seats' = '[{"slot": 0, "mine": false}, {"slot": 1, "mine": true, "mute": false}]'::jsonb, 'B view'; -- 0028: 내 칸엔 mute
   -- B 가 다른 호실로 옮기면 1 은 비고 2 가 B 것
   perform claim_seat((select t from ctx), 2);
-  assert trip_snapshot()->'seats' = '[{"slot": 0, "mine": false}, {"slot": 2, "mine": true}]'::jsonb, 'move seat';
+  assert trip_snapshot()->'seats' = '[{"slot": 0, "mine": false}, {"slot": 2, "mine": true, "mute": false}]'::jsonb, 'move seat';
 end $$;
 
 -- C(입주 안 함)는 남의 호실을 못 비운다, C 는 새 호실로 입주

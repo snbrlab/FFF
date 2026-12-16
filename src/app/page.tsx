@@ -1,5 +1,6 @@
 "use client";
 // 첫 화면 = 우리 동네. 위에서부터: 표지석 · [새 집 짓기 → 공사 안내판] · 골목길 · 그 아래로 내가 가 본 집들
+import { PushPrompt } from "@/components/PushToggle";
 import { useMail } from "@/components/Mail";
 import { PalChips, seatPals, usePals } from "@/components/Friends";
 import { useEffect, useState, type ReactNode } from "react";
@@ -249,6 +250,8 @@ export default function Home() {
         </a>
         <button onClick={() => signOut()} className="compact mt-2 text-xs text-ink/40 underline">로그아웃</button>
       </header>
+      {/* 첫 화면 알림 안내(0027): 아이폰 사파리면 홈 화면 추가 순서, 아니면 [알림 받기]. 손글씨 안내가 떠 있는 동안은 숨김 */}
+      {!tour && <PushPrompt />}
       {tour && <>
         <button onClick={endTour} aria-label="안내 닫기" className="fixed inset-0 z-30 bg-ink/50" />
         <p className="pointer-events-none relative z-40 -mt-2 mb-3 text-center text-lg text-[#fdf1b8]">{hasTown ? "새 여행은 맨 아래 '새 집 짓기'에서 기록해요 ↓" : "↓ 새 여행을 기록해요"}</p>

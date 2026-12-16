@@ -26,7 +26,7 @@ import TripRegion from "./RegionPick";
 import Gate, { type Lobby } from "./Gate";
 import { useSession } from "@/lib/auth";
 
-type Seat = { slot: number; mine: boolean };
+type Seat = { slot: number; mine: boolean; mute?: boolean }; // mute: 내 칸만, 사랑방 새 글 딩동 끔(0028)
 type Snap = { trip: Trip | null; places: Place[]; expenses: Expense[]; memos: Memo[]; bundles?: Bundle[]; history: Hist[]; visits: Visit[]; seats?: Seat[] }; // bundles: 0013 · seats: 0018 적용 전이면 없음
 let hasSnapshotRpc: boolean | undefined; // 0009 적용 여부 (없으면 예전 방식)
 
@@ -274,6 +274,12 @@ export default function TripView({ id }: { id: string }) {
               <p className="mb-2 text-ink/60">호실 비워 주기 <span className="text-ink/40">· 폰을 바꿔 못 들어오는 친구가 있을 때</span></p>
               <div className="flex flex-wrap gap-1.5">{seats.filter((x) => !x.mine).map((x) => (
                 <button key={x.slot} onClick={() => release(x.slot, false)} className="compact rounded-full px-3 py-1 ring-1 ring-ink/15">🔓 {301 + x.slot}호 {members[x.slot]}</button>))}</div>
+            </div>}
+            {/* 사랑방 새 글 딩동(0028): 기본 켜짐, 집마다 끄기. 내 메모에 달린 인덱스 딩동은 늘 온다 */}
+            {seats && mySlot != null && <div className="rounded-xl bg-white p-3 text-sm text-ink shadow-sm ring-1 ring-ink/10">
+              <p className="mb-2 text-ink/60">사랑방 새 글 알림 <span className="text-ink/40">· 내 메모에 달린 인덱스는 늘 와요</span></p>
+              <button onClick={async () => { await db.rpc("set_memo_alerts", { p_trip: id, p_on: !!seats.find((x) => x.mine)?.mute }); load(); }}
+                className="compact rounded-full px-3 py-1 ring-1 ring-ink/15">{seats.find((x) => x.mine)?.mute ? "꺼져 있어요 · 켜기" : "켜져 있어요 · 끄기"}</button>
             </div>}
             {/* 집들이(0021): 보낸 구경 링크를 모두 막는다 */}
             <div className="rounded-xl bg-white p-3 text-sm text-ink shadow-sm ring-1 ring-ink/10">

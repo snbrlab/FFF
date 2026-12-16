@@ -4,16 +4,19 @@ import webpush from "web-push";
 import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
-type Body = { to_user: string; kind: string; trip_id: string | null; body: { trip?: string; from_name?: string; to_name?: string; to_slot?: number; from_slot?: number; answer?: boolean; text?: string; path?: string } };
+type Body = { to_user: string; kind: string; trip_id: string | null; body: { trip?: string; from_name?: string; to_name?: string; to_slot?: number; from_slot?: number; answer?: boolean; text?: string; path?: string; memo?: string } };
 
-// 알림 글: [집 이름] 한 줄 (사용자 말투)
+// 알림 글 (0028): 제목 = 쪽지(친구가 보낸 글)면 "쪽지 · 이름", 나머지(앱이 알려 주는 것)는 "딩동". 본문 = [집 이름] 한 줄
 function note({ kind, trip_id, body: b }: Body) {
-  const t = b.trip ? `[${b.trip}] ` : "", home = trip_id ? `/t/${trip_id}` : "/me";
-  if (kind === "swap_ask") return { title: "호실 바꾸기 요청", body: `${t}${b.from_name}이(가) ${301 + (b.from_slot ?? 0)}호랑 바꾸자고 해요`, url: home };
-  if (kind === "swap_result") return { title: "호실 바꾸기", body: `${t}${b.to_name}이(가) ${b.answer ? "호실을 바꿔 줬어요" : "이번엔 그대로 두고 싶대요"}`, url: home };
-  if (kind === "bill") return { title: "정산해주세요!", body: `${t}${b.from_name}에게 보낼 돈이 있어요`, url: b.path ?? home };
-  if (kind === "guest") return { title: "방명록", body: `${t}${b.from_name}: ${b.text ?? ""}`, url: b.path ?? home };
-  return { title: "3F", body: `${t}새 쪽지가 왔어요`, url: "/me" };
+  const t = b.trip ? `[${b.trip}] ` : "", home = trip_id ? `/t/${trip_id}` : "/me", ding = (body: string, url = home) => ({ title: "딩동", body, url });
+  if (kind === "letter") return { title: `쪽지 · ${b.from_name ?? "친구"}`, body: b.text ?? "", url: "/me#mail" };
+  if (kind === "swap_ask") return ding(`${t}${b.from_name}이(가) ${301 + (b.from_slot ?? 0)}호랑 호실을 바꾸자고 해요`);
+  if (kind === "swap_result") return ding(`${t}${b.to_name}이(가) ${b.answer ? "호실을 바꿔 줬어요" : "이번엔 호실을 그대로 두고 싶대요"}`);
+  if (kind === "bill") return ding(`${t}정산해주세요! ${b.from_name}에게 보낼 돈이 있어요`, b.path ?? home);
+  if (kind === "guest") return ding(`${t}방명록 · ${b.from_name}: ${b.text ?? ""}`, b.path ?? home);
+  if (kind === "memo") return ding(`${t}사랑방 새 메모 · ${b.from_name}: ${b.text ?? ""}`, b.path ?? home);
+  if (kind === "reply") return ding(`${t}'${b.memo}' 메모에 인덱스 · ${b.from_name}: ${b.text ?? ""}`, b.path ?? home);
+  return ding(`${t}새 소식이 있어요`, "/me#mail");
 }
 
 export async function POST(req: Request) {

@@ -2,6 +2,7 @@
 // 친구 (docs/FRIENDS_PLAN.md 2단계): 같은 집·영수증에 입주한 적 있는 계정끼리 저절로 친구(my_friends, 0023).
 // 나만 보는 것(내 계정 user_metadata, DB 변경 없음): 그룹(groups — 창밖에선 한 다발 풍선) · 내가 붙인 이름(aliases) · 숨긴 친구(hidden_friends).
 // 계정 없는 이름(앱 안 쓰는 사람)은 친구가 아니라 목록 아래 "이름만 있는 이웃" 회색 칸에만.
+import { WriteLetter } from "./Mail";
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { anonClient, authClient } from "@/lib/supabase";
@@ -46,7 +47,7 @@ const Balloon = ({ c, className = "" }: { c: string; className?: string }) => (
 // 창문 판 내용: 그룹 · 친구 · 이름만 있는 이웃 · 숨긴 친구
 export function FriendsPane({ st, colors, names }: { st: FriendsState; colors: string[]; names: [string, number][] }) {
   const [picking, setPicking] = useState<string[] | null>(null), [gname, setGname] = useState("");
-  const [renaming, setRenaming] = useState<string | null>(null), [alias, setAlias] = useState("");
+  const [renaming, setRenaming] = useState<string | null>(null), [alias, setAlias] = useState(""), [writing, setWriting] = useState<string | null>(null);
   const all = st.friends ?? [];
   const shown = all.filter((f) => !st.hidden_friends.includes(f.id)), hidden = all.filter((f) => st.hidden_friends.includes(f.id));
   const groupOf = (id: string) => st.groups.find((g) => g.ids.includes(id));
@@ -100,9 +101,11 @@ export function FriendsPane({ st, colors, names }: { st: FriendsState; colors: s
             : <><Balloon c={color(f)} className="w-6 shrink-0" />
               <span className="min-w-0 flex-1">{nameOf(f, st.aliases)}
                 <span className="block text-xs text-ink/50">{st.aliases[f.id] && `${f.name} · `}같이 간 곳 {f.times}곳{groupOf(f.id) && ` · ${groupOf(f.id)!.name}`}</span></span>
-              <button onClick={() => { setRenaming(renaming === f.id ? null : f.id); setAlias(st.aliases[f.id] ?? ""); }} className="compact shrink-0 text-xs text-ink/55 underline">이름</button>
+              <button onClick={() => { setWriting(writing === f.id ? null : f.id); setRenaming(null); }} className="compact shrink-0 text-xs text-ink/70 underline">쪽지</button>
+              <button onClick={() => { setRenaming(renaming === f.id ? null : f.id); setAlias(st.aliases[f.id] ?? ""); setWriting(null); }} className="compact shrink-0 text-xs text-ink/55 underline">이름</button>
               <button onClick={() => hide(f.id, true)} className="compact shrink-0 text-xs text-ink/40 underline">숨기기</button></>}
         </div>
+        {writing === f.id && <WriteLetter friendId={f.id} name={nameOf(f, st.aliases)} onClose={() => setWriting(null)} />}
         {renaming === f.id && <div className="mt-2 flex gap-2">
           <input autoFocus className="!min-h-0 min-w-0 flex-1 !py-1 text-sm" maxLength={20} placeholder={`내가 부를 이름 (비우면 ${f.name})`} value={alias}
             onChange={(e) => setAlias(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) saveAlias(f.id); }} />

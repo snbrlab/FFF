@@ -5,7 +5,7 @@
 // 데이터: 내가 입주한 집·영수증(my_trips) + 아직 입주 안 한 옛 영수증(꽂이, 그 기기에서 고른 이름) → 집마다 trip_snapshot → src/lib/me.ts 로 계산. DB 변경 없음.
 import PushToggle from "./PushToggle";
 import { MailList, useMail } from "./Mail";
-import { FriendsPane, balloonsOf, useFriends } from "./Friends";
+import { FriendsPane, balloonsOf, nameOf, useFriends } from "./Friends";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { anonClient, authClient, tripClient } from "@/lib/supabase";
@@ -431,6 +431,7 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
   const session = demo ? ({ user: { user_metadata: { nickname: "지수짱", home_name: "지수" } } } as unknown as Session) : real, ready = demo ? true : realReady;
   const [books, setBooks] = useState<Book[] | null>(null);
   const [open, setOpen] = useState<Open>(null);
+  useEffect(() => { if (location.hash === "#mail") setOpen("mail"); }, []); // 쪽지 알림을 누르면 /me#mail → 우편함
   const [tab, setTab] = useState<"left" | "done">("left");
   const [tour, setTour] = useState(false);
   const meta = (session?.user.user_metadata ?? {}) as { home_name?: string; pay_link?: string; clips?: Clip[] };
@@ -676,11 +677,11 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
       </>)}
       {pane("우편함", "mail", <>
         {!demo && <PushToggle />}
-        {mail.mail && <MailList mail={mail.mail} reload={mail.reload} />}
+        {mail.mail && <MailList mail={mail.mail} reload={mail.reload} names={Object.fromEntries((fs.friends ?? []).map((f) => [f.id, nameOf(f, fs.aliases)]))} />}
         <p className="mb-2 text-sm text-ink/60">청구서 · 내가 보낼 돈 (정산에서 저절로)</p>
         <ul className="space-y-3">{billBooks.map((b) => <ReceiptCard key={b.id} b={b} bill />)}</ul>
         {!billBooks.length && <p className="py-4 text-center text-sm text-ink/40">보낼 돈이 없어요 ✓</p>}
-        <p className="mt-6 rounded-xl bg-white p-3 text-center text-sm text-ink/50 ring-1 ring-ink/10">✉️ 이웃끼리 편지는 곧 열려요</p>
+        <button onClick={() => setOpen("friends")} className="mt-6 w-full rounded-xl bg-white p-3 text-center text-sm text-ink/60 ring-1 ring-ink/10">친구에게 쪽지 보내기 → 창밖 친구</button>
       </>)}
       {pane(`장식장 · 다녀온 집 ${past.length}채`, "shelf", <>
         <p className="mb-3 text-xs text-ink/50">다녀온 여행은 동네에서 여기로 옮겨 와요. 누르면 그 집으로 들어가요</p>
