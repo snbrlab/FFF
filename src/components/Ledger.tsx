@@ -11,7 +11,7 @@ import SettleDetail, { askToSettle } from "./SettleDetail";
 import { dayDate, tripDays, todayDay } from "@/lib/when";
 import { digits, fmt, fromMinor, krwOf, rateOf, toMinor, won, type Live } from "@/lib/money";
 import { isAbroad } from "@/lib/region";
-const CATS = ["식비", "교통", "숙소", "입장/체험", "쇼핑", "면세", "기타"]; // 면세는 해외 집에서만 (국내 집은 이미 면세로 적은 걸 고칠 때만 보임)
+const CATS = ["식비", "교통", "숙소", "입장/체험", "문화생활", "쇼핑", "면세", "기타"]; // 면세는 해외 집에서만 (국내 집은 이미 면세로 적은 걸 고칠 때만 보임)
 // 낸 사람 표시: 공금 · 한 명 = 색 이름 · 여럿 = 모두/이름·이름 (똑같이 나눠 냄)
 export const payerLabel = (e: Expense, members: string[]) => {
   const ps = payersOf(e);

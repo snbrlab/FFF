@@ -3,6 +3,7 @@
 //   장식장 = 다녀온 집 · 창밖 = 이웃 · 일력 = 오늘(누르면 여행 간 날이 표시된 달력) · 책상: 노트 = 가계부(기간별 내 몫), 계산기 = 영수증 목록(정산 남은·끝난) · 저금통 = 송금 링크
 //   현관: 우편함 = 청구서(내가 보낼 돈, 정산에서 저절로 — 편지는 다음 단계) · 현관문 = 로그아웃(동네로는 위 버튼) · 열쇠걸이 = 내 정보(기본 이름)
 // 데이터: 내가 입주한 집·영수증(my_trips) + 아직 입주 안 한 옛 영수증(꽂이, 그 기기에서 고른 이름) → 집마다 trip_snapshot → src/lib/me.ts 로 계산. DB 변경 없음.
+import { FriendsPane, balloonsOf, useFriends } from "./Friends";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { anonClient, authClient, tripClient } from "@/lib/supabase";
@@ -442,6 +443,7 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
   useEffect(() => { setName(meta.home_name ?? ""); setPay(meta.pay_link ?? ""); }, [meta.home_name, meta.pay_link]);
   useEffect(() => { if (demo) setBooks(demo); else if (real) loadBooks(real).then(setBooks); }, [real, demo]);
   useEffect(() => { try { if (!localStorage.getItem(TOUR)) setTour(true); } catch {} }, []);
+  const fs = useFriends(session, !!demo); // 훅은 아래 조건부 반환보다 앞에
   if (!ready) return null;
   if (!session) return <Gate err={err} />;
 
@@ -457,6 +459,9 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
   const leftBooks = all.filter((b) => duesOf(b).length), doneBooks = all.filter((b) => !duesOf(b).length && linesOf(b).length);
   const billBooks = all.filter((b) => duesOf(b).some((d) => d.amt < 0));
   const neighbors = neighborsOf(all);
+  // 창밖: 친구(계정, 0023) — 그룹은 한 다발. 0023 전·견본이면 예전처럼 이름 기준 이웃
+  const balloons = fs.friends ? balloonsOf(fs) : neighbors.slice(0, 5).map(([n]) => ({ key: n, n: 1, label: n }));
+  const winCount = fs.friends ? fs.friends.filter((f) => !fs.hidden_friends.includes(f.id)).length : neighbors.length, winWho = fs.friends ? "친구" : "이웃";
   const close = () => setOpen(null);
   const endTour = () => { setTour(false); try { localStorage.setItem(TOUR, "1"); } catch {} };
   const save = async (data: Record<string, string>) => {
@@ -502,19 +507,28 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
         <div className="absolute inset-x-0 bottom-0 h-[22%]" style={{ background: `repeating-linear-gradient(90deg, #c89a6c 0 44px, ${wood} 44px 46px)`, borderTop: `6px solid ${woodDark}` }} aria-hidden />
         <div className="absolute bottom-[5%] left-[30%] h-[9%] w-[42%] rounded-[50%] bg-m2/40" aria-hidden />
 
-        <Hit label={`창밖 이웃 ${neighbors.length}`} onClick={() => setOpen("friends")} className="left-[34%] top-[6%] h-[24%] w-[32%]">
+        <Hit label={`창밖 ${winWho} ${winCount}`} onClick={() => setOpen("friends")} className="left-[34%] top-[6%] h-[24%] w-[32%]">
           <span className="absolute inset-0 overflow-hidden rounded-t-[40%] border-[5px] bg-[#cfe3ea]" style={{ borderColor: woodDark }}>
             <span className="absolute inset-x-0 bottom-0 h-[22%] bg-[#b8cf9c]" />
             {/* 창밖 = 이웃 색 풍선이 둥실 떠오름 (뾰족 지붕 여행 집과 헷갈리지 않게). 이웃 수만큼(최대 5), 모션 줄이기면 그 자리에 */}
             <span className="absolute left-[14%] top-[14%] h-[9%] w-[26%] rounded-full bg-white/80" /><span className="absolute right-[10%] top-[30%] h-[7%] w-[20%] rounded-full bg-white/70" />
-            {neighbors.slice(0, 5).map(([n], i) => (
-              <svg key={n} viewBox="0 0 20 40" className="a-float absolute" aria-hidden
+            {balloons.map((x, i) => x.n > 1
+              // 그룹 = 다발: 풍선 셋(인원 2명이면 둘)이 실 한 점에 모인다
+              ? <svg key={x.key} viewBox="0 0 36 48" className="a-float absolute" aria-label={`${x.label} 다발`}
+                  style={{ width: `${26 - (i % 3) * 2}%`, left: `${[6, 52, 30, 70, 18][i]}%`, bottom: `${[12, 28, 4, 18, 36][i]}%`, animationDelay: `${-i * 2.3}s`, animationDuration: `${12 + (i % 3) * 2}s` }}>
+                  {[[9, 13], [27, 13], [18, 7]].slice(0, Math.min(3, x.n)).map(([cx, cy], k) => <g key={k}>
+                    <path d={`M${cx} ${cy + 11} L18 40`} stroke="var(--color-ink)" strokeWidth=".7" opacity=".6" />
+                    <ellipse cx={cx} cy={cy} rx="7.5" ry="9.5" style={{ fill: colors[(i + k + 1) % 6] }} stroke="var(--color-ink)" strokeWidth=".8" />
+                    <ellipse cx={cx - 3} cy={cy - 4} rx="1.6" ry="2.6" fill="#fff" opacity=".5" /></g>)}
+                  <path d="M18 40 Q16 44 18 48" fill="none" stroke="var(--color-ink)" strokeWidth=".8" opacity=".6" />
+                </svg>
+              : <svg key={x.key} viewBox="0 0 20 40" className="a-float absolute" aria-hidden
                 style={{ width: `${17 - (i % 3) * 2}%`, left: `${[10, 58, 34, 76, 22][i]}%`, bottom: `${[14, 30, 6, 20, 40][i]}%`, animationDelay: `${-i * 2.3}s`, animationDuration: `${10 + (i % 3) * 2}s` }}>
                 <path d="M10 26 Q8 32 11 36 T10 40" fill="none" stroke="var(--color-ink)" strokeWidth=".8" opacity=".6" />
                 <ellipse cx="10" cy="13" rx="8.5" ry="11" style={{ fill: colors[(i + 1) % 6] }} stroke="var(--color-ink)" strokeWidth=".9" />
                 <path d="M8.5 24.5 h3 l-1.5 2 z" style={{ fill: colors[(i + 1) % 6] }} />
                 <ellipse cx="6.5" cy="8" rx="2" ry="3.2" fill="#fff" opacity=".55" />
-              </svg>))}
+              </svg>)}
           </span>
           <span className="absolute inset-y-[5px] left-1/2 w-1 -translate-x-1/2" style={{ background: woodDark }} />
         </Hit>
@@ -670,7 +684,7 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
             <p className="mt-1 truncate text-sm">{b.name}</p><p className="text-[11px] text-ink/45">{b.start.slice(2).replaceAll("-", ".")}</p></a></li>))}</ul>
         {!past.length && <p className="py-6 text-center text-sm text-ink/40">아직 다녀온 집이 없어요</p>}
       </>)}
-      {pane(`창밖 이웃 ${neighbors.length}명`, "friends", <>
+      {fs.friends ? pane(`창밖 친구 ${winCount}명`, "friends", <FriendsPane st={fs} colors={colors} names={neighbors} />) : pane(`창밖 이웃 ${neighbors.length}명`, "friends", <>
         <p className="mb-3 text-xs text-ink/50">같은 집·영수증에 있던 사람들이 저절로 이웃이 돼요. 자주 본 순 (이름 기준)</p>
         <ul className="space-y-2">{neighbors.map(([n, k], i) => (
           <li key={n} className="flex items-center gap-3 rounded-xl bg-white px-3 py-2 ring-1 ring-ink/10">
