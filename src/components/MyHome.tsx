@@ -179,29 +179,54 @@ function Stuck({ b, ops, on, onOpen, onClip }: { b: Book; ops: ClipOps; on: bool
     </div>);
 }
 
+// 클립 뭉치: 같은 달·같은 클립 영수증 2장 이상 = 겹친 종이 + 위에 집게(이름·장수). 누르면 쪽 아래에 펼친다
+type Item = { b: Book } | { clip: Clip; bs: Book[] };
+function Pile({ clip, bs, on, onOpen }: { clip: Clip; bs: Book[]; on: boolean; onOpen: () => void }) {
+  const top = bs[0];
+  return (
+    <div className="relative" style={{ transform: `rotate(${tilt(clip.id) * 0.6}deg)` }}>
+      {/* 뒤에 겹친 장들 */}
+      {bs.slice(1, 3).map((b, k) => <span key={b.id} aria-hidden className="absolute inset-0 rounded-sm bg-white shadow ring-1 ring-ink/10"
+        style={{ transform: `translate(${(k + 1) * 4}px, ${(k + 1) * 4}px) rotate(${(k % 2 ? -1 : 1) * (k + 2)}deg)` }} />)}
+      <button onClick={onOpen} aria-expanded={on} aria-label={`${clip.name} ${bs.length}장 펼치기`}
+        className={`relative block w-full text-left drop-shadow-[0_2px_2px_rgba(62,59,47,.18)] ${on ? "outline outline-2 outline-offset-2 outline-ink/50" : ""}`}>
+        {top.kind === "receipt" ? <Slip b={top} /> : <Ticket b={top} />}</button>
+      <Binder className="pointer-events-none absolute -top-4 left-1/2 z-20 w-9 -translate-x-1/2 drop-shadow" />
+      <span className="pointer-events-none absolute -bottom-2 left-1 z-20 max-w-[90%] truncate rounded-full bg-ink px-1.5 text-[10px] leading-4 text-paper">{clip.name} {bs.length}장</span>
+    </div>);
+}
+
 function Ledger({ books: allBooks, ops }: { books: Book[]; ops: ClipOps }) {
   const [sel, setSel] = useState<string | null>(null); // 고른 클립 (null = 전체)
   const [i, setI] = useState<number | null>(null), [dir, setDir] = useState(1);
-  const [openId, setOpenId] = useState<string | null>(null), [clipId, setClipId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null), [clipId, setClipId] = useState<string | null>(null), [pileId, setPileId] = useState<string | null>(null);
   const [stats, setStats] = useState(false);
   const [p, setP] = useState<Period>("month");
   const clip = ops.clips.find((c) => c.id === sel);
   const books = useMemo(() => (clip ? allBooks.filter((b) => clip.ids.includes(b.id)) : allBooks), [allBooks, clip]);
-  // 쪽 = 한 달(시작일 기준) 4장씩, 최신 달부터. 붙일 것 = 내 몫이 있거나 주고받을 돈이 있는 것
+  // 쪽 = 한 달(시작일 기준) 4자리씩, 최신 달부터. 붙일 것 = 내 몫이 있거나 주고받을 돈이 있는 것.
+  // "전체"에서는 같은 달·같은 클립 2장 이상을 뭉치 한 자리로(클립을 고른 보기에선 다 같은 클립이라 낱장)
   const pages = useMemo(() => {
     const bs = books.filter((b) => linesOf(b).length || duesOf(b).length).sort((a, b) => b.start.localeCompare(a.start));
-    const out: { ym: string; bs: Book[]; part: number; parts: number }[] = [];
+    const out: { ym: string; items: Item[]; bs: Book[]; part: number; parts: number }[] = [];
     for (const ym of [...new Set(bs.map((b) => b.start.slice(0, 7)))]) {
-      const m = bs.filter((b) => b.start.startsWith(ym)), parts = Math.ceil(m.length / PER);
-      for (let k = 0; k < parts; k++) out.push({ ym, bs: m.slice(k * PER, k * PER + PER), part: k + 1, parts });
+      const m = bs.filter((b) => b.start.startsWith(ym)), items: Item[] = [], done = new Set<string>();
+      for (const b of m) {
+        if (done.has(b.id)) continue;
+        const c = sel ? undefined : ops.clips.find((x) => x.ids.includes(b.id)), same = c ? m.filter((x) => c.ids.includes(x.id)) : [b];
+        same.forEach((x) => done.add(x.id));
+        items.push(c && same.length > 1 ? { clip: c, bs: same } : { b });
+      }
+      const parts = Math.ceil(items.length / PER);
+      for (let k = 0; k < parts; k++) { const its = items.slice(k * PER, k * PER + PER); out.push({ ym, items: its, bs: its.flatMap((x) => ("b" in x ? [x.b] : x.bs)), part: k + 1, parts }); }
     }
     return out;
-  }, [books]);
+  }, [books, ops.clips, sel]);
   const months = [...new Set(pages.map((x) => x.ym))];
   // 처음 펼치는 쪽 = 이번 달(없으면 오늘 이전 가장 가까운 달, 전부 앞날이면 가장 가까운 앞날). 앞날 쪽은 ← 쪽에
   const nowYm = ymd(new Date()).slice(0, 7), past = pages.findIndex((x) => x.ym <= nowYm);
   const at = Math.min(i ?? (past < 0 ? pages.length - 1 : past), Math.max(0, pages.length - 1)), pg = pages[at];
-  const turn = (j: number) => { if (j >= 0 && j < pages.length && j !== at) { setDir(j > at ? 1 : -1); setI(j); setOpenId(null); setClipId(null); } };
+  const turn = (j: number) => { if (j >= 0 && j < pages.length && j !== at) { setDir(j > at ? 1 : -1); setI(j); setOpenId(null); setClipId(null); setPileId(null); } };
   const go = (d: number) => turn(at + d);
   const thisYear = String(new Date().getFullYear());
   const touch = useRef(0);
@@ -263,9 +288,18 @@ function Ledger({ books: allBooks, ops }: { books: Book[]; ops: ClipOps }) {
               <p className="flex items-baseline justify-between gap-2"><span className="font-title text-xl">{ymLabel(pg.ym, true)}{pg.parts > 1 && <span className="ml-1 text-xs text-ink/45">{pg.part}/{pg.parts}</span>}</span>
                 <span className="text-xs text-ink/50">내 몫 <b className="text-sm text-ink">{won(pages.filter((x) => x.ym === pg.ym).flatMap((x) => x.bs).reduce((a, b) => a + mineOf(b), 0))}</b></span></p>
               <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-5">
-                {pg.bs.map((b) => <Stuck key={b.id} b={b} ops={ops} on={openId === b.id}
-                  onOpen={() => { setOpenId(openId === b.id ? null : b.id); setClipId(null); }} onClip={() => { setClipId(clipId === b.id ? null : b.id); setOpenId(null); }} />)}
+                {pg.items.map((x) => "b" in x
+                  ? <Stuck key={x.b.id} b={x.b} ops={ops} on={openId === x.b.id}
+                      onOpen={() => { setOpenId(openId === x.b.id ? null : x.b.id); setClipId(null); setPileId(null); }} onClip={() => { setClipId(clipId === x.b.id ? null : x.b.id); setOpenId(null); }} />
+                  : <Pile key={x.clip.id} clip={x.clip} bs={x.bs} on={pileId === x.clip.id} onOpen={() => { setPileId(pileId === x.clip.id ? null : x.clip.id); setOpenId(null); setClipId(null); }} />)}
               </div>
+              {/* 펼친 뭉치: 그 달 그 클립 영수증을 낱장으로 (누르면 아래에 펼친 영수증, 📎 로 빼기·옮기기) */}
+              {pileId && (() => { const x = pg.items.find((y) => "clip" in y && y.clip.id === pileId) as { clip: Clip; bs: Book[] } | undefined; return x && (
+                <div className="mt-5 rounded-md border-2 border-dashed border-ink/15 p-2 pt-4">
+                  <p className="mb-3 flex justify-between text-xs text-ink/55"><span>{x.clip.name} · {ymLabel(pg.ym)} {x.bs.length}장</span><button onClick={() => setPileId(null)} className="compact underline">집게 닫기</button></p>
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-5">{x.bs.map((b) => <Stuck key={b.id} b={b} ops={ops} on={openId === b.id}
+                    onOpen={() => { setOpenId(openId === b.id ? null : b.id); setClipId(null); }} onClip={() => { setClipId(clipId === b.id ? null : b.id); setOpenId(null); }} />)}</div>
+                </div>); })()}
             </div>
           </div>
         </div>
@@ -281,7 +315,7 @@ function Ledger({ books: allBooks, ops }: { books: Book[]; ops: ClipOps }) {
           <button onClick={() => go(1)} disabled={at >= pages.length - 1} className="compact rounded-full px-3 py-1.5 ring-1 ring-ink/20 disabled:opacity-30">이전 →</button>
         </div>
       </> : <p className="py-10 text-center text-sm text-ink/45">{clip ? "이 클립엔 아직 붙인 영수증이 없어요" : "아직 붙인 영수증이 없어요"}</p>}
-      <p className="mt-3 text-center text-[11px] text-ink/45">📎 클립에 끼우면 모임별로 모아 봐요 · 해외는 원으로 · 송금 기록은 빼고</p>
+      <p className="mt-3 text-center text-[11px] text-ink/45">📎 같은 달 같은 클립은 집게로 묶여요 · 해외는 원으로 · 송금 기록은 빼고</p>
     </div>
   );
 }

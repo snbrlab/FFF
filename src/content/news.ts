@@ -8,6 +8,9 @@ export type NewsKind = "신축" | "보수" | "철거";
 export type Release = { v: string; date: string; title: string; items: [NewsKind, string][] };
 
 export const NEWS: Release[] = [
+  { v: "0.21", date: "2026-12-16", title: "클립 집게", items: [
+    ["보수", "가계부에서 같은 달 같은 클립 영수증이 집게로 한 뭉치로 묶여요 (누르면 펼쳐져요)"],
+  ]},
   { v: "0.20", date: "2026-12-15", title: "집들이에서 동네로", items: [
     ["보수", "집들이 집에도 '동네로 나가기' 버튼"],
     ["보수", "이름을 안 고른 영수증은 아래에서 바로 내 이름을 골라요 (정산이 끝난 옛 영수증도 마이페이지 가계부·지도에 들어와요)"],
