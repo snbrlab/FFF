@@ -1,4 +1,4 @@
-export type Trip = { id: string; name: string; start_date: string; end_date: string; members: string[];
+export type Trip = { id: string; name: string; start_date: string; end_date: string; members: string[]; settle_asked_at?: string | null; // 0025: 정산 요청 시각
   region?: string; currency?: string; rates?: Record<string, { r: number; by: string; at: string }> | null;
   kind?: "house" | "receipt" }; // 0015 해외 집 · 0016 영수증 (적용 전이면 없음 = 국내 집)
 export type Place = { id: string; trip_id: string; day: number; pos: number; name: string; address: string | null;

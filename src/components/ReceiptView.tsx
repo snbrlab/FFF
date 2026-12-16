@@ -8,7 +8,7 @@ import type { Expense, Hist, Trip } from "@/lib/types";
 import { won } from "@/lib/money";
 import { when } from "@/lib/when";
 import { colorOf } from "@/lib/who";
-import { settle } from "@/lib/settle";
+import { rounds, settle } from "@/lib/settle";
 import Receipt, { TREAT, subj, type Item, type Sent } from "./Receipt";
 import { fetchSnap } from "./TripView";
 import { SETTLE } from "./Ledger";
@@ -93,6 +93,9 @@ export default function ReceiptView({ id }: { id: string }) {
   };
 
   const items: Item[] = exps.filter((e) => e.category !== SETTLE).map((e) => ({ ...e, treat: e.category === TREAT }));
+  // 맨 위 송금 카드: 정산 요청(0025 settle_asked_at) 뒤, 그 뒤로 정산이 다 끝나기 전까지. 0025 전이면 정산 요청 링크로 왔을 때만
+  const lastRound = rounds(exps.map((e) => ({ ...e, at: e.updated_at, isSettle: e.category === SETTLE })), members).at(-1);
+  const showOwe = trip.settle_asked_at ? !lastRound || trip.settle_asked_at > lastRound : askedLink;
   const sent: Sent[] = exps.filter((e) => e.category === SETTLE).map((e) => ({ id: e.id, from: e.paid_by, to: e.split_among[0], amount: e.amount, at: md(e.updated_at) }));
   const done = (error: { message: string } | null) => { if (error) setErr(error.message); else { setErr(""); load(); } };
 
@@ -212,10 +215,10 @@ export default function ReceiptView({ id }: { id: string }) {
           <button onClick={() => setAsking(null)} className="compact mt-2 text-xs text-ink/50 underline">그냥 볼게요</button>
         </div>)}
       {/* 내가 보낼 돈: 정산 요청 링크로 왔을 때 맨 위 카드에서 바로 [보냈어요] */}
-      {me && askedLink && <OweCard owes={settle([...items, ...sent.map((x) => ({ amount: x.amount, paid_by: x.from, split_among: [x.to] }))], members).filter((t) => t.from === me)} onSent={(t) => act((who) => send(t, who))} />}
+      {me && showOwe && <OweCard owes={settle([...items, ...sent.map((x) => ({ amount: x.amount, paid_by: x.from, split_among: [x.to] }))], members).filter((t) => t.from === me)} onSent={(t) => act((who) => send(t, who))} />}
       <Receipt id={id} name={trip.name} date={trip.start_date} members={members} items={items} sent={sent} log={log}
         onDetail={setDetail}
-        onAsk={async (left) => { const r = await askToSettle(trip.name, left, "", me); if (r === "copied") setErr("정산 요청을 복사했어요 · 카톡에 붙여 넣어 주세요"); }}
+        onAsk={async (left) => { const r = await askToSettle(trip.name, left, "", me); if (r) db.rpc("ask_settle").then(() => load()); if (r === "copied") setErr("정산 요청을 복사했어요 · 카톡에 붙여 넣어 주세요"); }}
         onAdd={() => act((who) => { setErr(""); setHits(null); setF(blank(who)); })}
         onEdit={(e) => act(() => { setErr(""); setHits(null); const x = exps.find((y) => y.id === e.id)!;
           setF({ id: x.id, time: x.time?.slice(0, 5) ?? "", title: x.title, kakao_id: x.kakao_id ?? null, amount: x.amount.toLocaleString("ko-KR"), paid_by: x.paid_by, split: x.category === TREAT ? members : x.split_among, treat: x.category === TREAT }); })}
