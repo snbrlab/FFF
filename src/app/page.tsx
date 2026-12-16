@@ -62,9 +62,10 @@ function Logo({ xmas = false }: { xmas?: boolean }) {
         <rect x="0" y="170" width="160" height="4" rx="2" style={{ fill: xmas ? "#fff" : "var(--color-m2)", opacity: xmas ? 1 : .5 }} />
         {/* 크리스마스 철(12/1~1/1): 지붕 꼭대기 산타 모자(끝만 살짝 꺾인 고깔) + 벽에 전구 줄(트리처럼 반짝) */}
         {xmas && <g>
-          <path d="M66 12 L88 -12 Q93 -16 97 -10 L95 12Z" fill="#c2412f" stroke="#7d2a1d" strokeWidth="1.2" strokeLinejoin="round" />
+          {/* 고깔 끝이 오른쪽 아래로 살짝 늘어지고, 그 끝에 방울 */}
+          <path d="M66 12 Q72 -4 83 -12 Q95 -18 103 -5 Q96 -8 90 -4 Q92 4 95 12Z" fill="#c2412f" stroke="#7d2a1d" strokeWidth="1.2" strokeLinejoin="round" />
           <rect x="62" y="9" width="36" height="8" rx="4" fill="#fff" stroke="#dfe6ea" strokeWidth="1" />
-          <circle cx="98" cy="-11" r="4.5" fill="#fff" stroke="#dfe6ea" strokeWidth="1" />
+          <circle cx="103.5" cy="-4" r="4.5" fill="#fff" stroke="#dfe6ea" strokeWidth="1" />
           <path d="M20 62 Q40 76 60 63 Q80 77 100 63 Q120 77 140 62" fill="none" stroke="#3e3b2f" strokeWidth="1" />
           {[[28, 67], [40, 69.5], [52, 67], [68, 67.5], [80, 70], [92, 67.5], [108, 67.5], [120, 70], [132, 67]].map(([x, y], k) => (
             <g key={k} className="bulb" style={{ animationDelay: `${(k % 3) * 0.5}s` }}>
