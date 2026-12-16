@@ -32,8 +32,8 @@ export default function AddMembers({ db, trip, reload }: { db: SupabaseClient; t
 
   return (
     <div className="rounded-xl bg-white p-3 text-sm text-ink shadow-sm ring-1 ring-ink/10">
-      <p className="mb-2 text-xs text-ink/55">지금 {n}명 (최대 {MAX}명). 새 입주민은 <b>{n < MAX ? `${301 + n}호` : "—"}</b>를 받고, 기존 호실은 그대로예요.
-        이미 적은 지출의 "나눈 사람"에는 자동으로 들어가지 않아요.</p>
+      <p className="mb-2 text-ink/60">입주민 추가 <span className="text-ink/40">· 지금 {n}명(최대 {MAX}) · 새 사람은 {n < MAX ? `${301 + n}호` : "—"}</span></p>
+      <p className="mb-2 text-xs text-ink/45">이미 적은 지출의 "나눈 사람"에는 저절로 안 들어가요</p>
       <div className="flex gap-2">
         <input className="min-w-0 flex-1" placeholder="새 입주민 이름" aria-label="새 입주민 이름" value={draft} maxLength={12} disabled={n >= MAX}
           onChange={(e) => { setDraft(e.target.value); setErr(""); }}

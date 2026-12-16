@@ -38,7 +38,12 @@ export default function TripDates({ db, trip, places, exps, reload }: {
     setOpen(false); reload();
   }
 
-  if (!open) return <button className="underline" onClick={show}>여행 기간 바꾸기…</button>;
+  // 닫힌 모양도 집 관리의 다른 카드와 같게 (제목 · 지금 기간 · 바꾸기)
+  if (!open) return (
+    <div className="rounded-xl bg-white p-3 text-sm text-ink shadow-sm ring-1 ring-ink/10">
+      <p className="mb-2 text-ink/60">여행 기간 <span className="text-ink/40">· {trip.start_date.slice(5).replace("-", ".")} ~ {trip.end_date.slice(5).replace("-", ".")}</span></p>
+      <button onClick={show} className="compact rounded-full px-3 py-1 ring-1 ring-ink/15">바꾸기…</button>
+    </div>);
   return (
     <div className="basis-full rounded-xl bg-white p-3 text-sm text-ink shadow-sm ring-1 ring-ink/10">
       <p className="mb-2 text-xs font-bold text-brick">여행 일정을 통째로 바꾸는 작업이에요. 신중하게 해 주세요</p>

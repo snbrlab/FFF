@@ -8,6 +8,9 @@ export type NewsKind = "신축" | "보수" | "철거";
 export type Release = { v: string; date: string; title: string; items: [NewsKind, string][] };
 
 export const NEWS: Release[] = [
+  { v: "0.24", date: "2026-12-16", title: "집 관리 정리", items: [
+    ["보수", "집 관리를 한 모양 카드로 정리했어요: 여행 기간 → 여행지 → 입주민 추가 → 호실 바꾸기 → 아직 안 들어온 이름 → 호실 비워 주기 → 집들이 링크"],
+  ]},
   { v: "0.23", date: "2026-12-16", title: "우편함 · 호실 바꾸기", items: [
     ["보수", "누가 정산 요청을 보내면, 보낼 돈이 있는 사람 집·영수증 맨 위에 '○○에게 얼마 보낼 차례예요 [보냈어요]'가 떠요 (다 보내면 사라져요)"],
     ["보수", "정산 요청 링크로 들어오면 2층 정산이 펼쳐진 채로 열려요"],

@@ -262,24 +262,28 @@ export default function TripView({ id }: { id: string }) {
         {/* 여행 기간은 일정 전체를 바꾸는 일이라 눈에 잘 안 띄는 맨 아래에 두고, 한 번 더 확인받는다 */}
         <details className="mt-5 text-xs text-ink/45">
           <summary className="cursor-pointer select-none py-2 text-center">집 관리</summary>
+          {/* 순서(12-16): 여행 기간 → 여행지 → 입주민 추가 → 호실 바꾸기 → 아직 안 들어온 이름 → 호실 비워 주기 → 집들이 링크 닫기. 카드 모양 하나로 */}
           <div className="mt-1 space-y-3 text-left">
+            <TripDates db={db} trip={trip} places={places} exps={exps} reload={load} />
+            <TripRegion db={db} trip={trip} places={places} hasSpends={exps.length > 0} reload={load} />
             <AddMembers db={db} trip={trip} reload={load} />
             {seats && mySlot != null && <SwapRooms tripId={id} members={members} mySlot={mySlot} taken={seats.map((x) => x.slot)} onDone={load} />}
-            {seats && mySlot != null && <LinkPals tripId={id} members={members} taken={seats.map((x) => x.slot)} onDone={load} />}
-            {/* 집들이(0021): 보낸 구경 링크를 모두 막는다 */}
-            <button onClick={async () => {
-              if (!confirm("보낸 집들이 링크를 모두 닫을까요? 받은 사람은 더 구경할 수 없어요")) return;
-              const { data, error } = await db.rpc("close_open_houses", { p_trip: id });
-              alert(error ? error.message : data ? `집들이 링크 ${data}개를 닫았어요` : "열린 집들이 링크가 없어요");
-            }} className="w-full rounded-xl bg-white p-3 text-left text-sm text-ink shadow-sm ring-1 ring-ink/10">🎉 집들이 링크 모두 닫기</button>
-            <TripRegion db={db} trip={trip} places={places} hasSpends={exps.length > 0} reload={load} />
-            <TripDates db={db} trip={trip} places={places} exps={exps} reload={load} />
+            {seats && mySlot != null && <LinkPals tripId={id} members={members} taken={seats.map((x) => x.slot)} onDone={load} className="rounded-xl bg-white p-3 text-sm text-ink shadow-sm ring-1 ring-ink/10" />}
             {/* 호실 비워 주기: 폰·카카오 계정을 바꿔 자기 호실에 못 들어오는 친구 구제 (입주민 모두가 공동 집주인) */}
-            {seats && seats.some((x) => !x.mine) && <div className="rounded-xl bg-white p-3 ring-1 ring-ink/10">
+            {seats && seats.some((x) => !x.mine) && <div className="rounded-xl bg-white p-3 text-sm text-ink shadow-sm ring-1 ring-ink/10">
               <p className="mb-2 text-ink/60">호실 비워 주기 <span className="text-ink/40">· 폰을 바꿔 못 들어오는 친구가 있을 때</span></p>
               <div className="flex flex-wrap gap-1.5">{seats.filter((x) => !x.mine).map((x) => (
                 <button key={x.slot} onClick={() => release(x.slot, false)} className="compact rounded-full px-3 py-1 ring-1 ring-ink/15">🔓 {301 + x.slot}호 {members[x.slot]}</button>))}</div>
             </div>}
+            {/* 집들이(0021): 보낸 구경 링크를 모두 막는다 */}
+            <div className="rounded-xl bg-white p-3 text-sm text-ink shadow-sm ring-1 ring-ink/10">
+              <p className="mb-2 text-ink/60">집들이 링크 <span className="text-ink/40">· 보낸 구경 링크를 모두 막아요</span></p>
+              <button onClick={async () => {
+                if (!confirm("보낸 집들이 링크를 모두 닫을까요? 받은 사람은 더 구경할 수 없어요")) return;
+                const { data, error } = await db.rpc("close_open_houses", { p_trip: id });
+                alert(error ? error.message : data ? `집들이 링크 ${data}개를 닫았어요` : "열린 집들이 링크가 없어요");
+              }} className="compact rounded-full px-3 py-1 ring-1 ring-ink/15">모두 닫기</button>
+            </div>
           </div>
         </details>
       </>} />

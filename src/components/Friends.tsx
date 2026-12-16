@@ -154,7 +154,7 @@ export function PalChips({ pals, names, onPick }: { pals: Pal[]; names: string[]
 }
 
 // 이미 있는 집·영수증: 아직 아무도 안 들어온 이름 칸에 친구 연결 (내가 입주해 있을 때만 보인다)
-export function LinkPals({ tripId, members, taken, onDone }: { tripId: string; members: string[]; taken: number[]; onDone: () => void }) {
+export function LinkPals({ tripId, members, taken, onDone, className = "mt-4 rounded-xl bg-white/70 p-3 text-sm ring-1 ring-ink/10" }: { tripId: string; members: string[]; taken: number[]; onDone: () => void; className?: string }) {
   const pals = usePals();
   const [slot, setSlot] = useState<number | null>(null), [msg, setMsg] = useState("");
   const empty = members.map((n, i) => ({ n, i })).filter((x) => !taken.includes(x.i));
@@ -165,8 +165,8 @@ export function LinkPals({ tripId, members, taken, onDone }: { tripId: string; m
     setSlot(null); onDone();
   };
   return (
-    <div className="mt-4 rounded-xl bg-white/70 p-3 text-sm ring-1 ring-ink/10">
-      <p className="mb-2 text-xs text-ink/55">아직 아무도 안 들어온 이름 · 친구를 연결하면 그 친구 마이페이지에 바로 들어가요</p>
+    <div className={className}>
+      <p className="mb-2 text-ink/60">아직 안 들어온 이름 <span className="text-ink/40">· 친구를 연결하면 그 친구 마이페이지에 바로</span></p>
       <div className="flex flex-wrap gap-1.5">{empty.map(({ n, i }) => <button key={i} onClick={() => setSlot(slot === i ? null : i)} aria-pressed={slot === i}
         className={`compact rounded-full px-2.5 py-1 ring-1 ${slot === i ? "bg-ink text-paper ring-ink" : "ring-ink/15"}`}>{n}</button>)}</div>
       {slot !== null && <div className="mt-2 flex flex-wrap items-center gap-1.5"><span className="text-xs text-ink/55">{members[slot]} =</span>

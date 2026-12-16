@@ -40,7 +40,7 @@ export default function TripRegion({ db, trip, places, hasSpends, reload }: { db
   }
   return (
     <div className="rounded-xl bg-white p-3 text-sm text-ink shadow-sm ring-1 ring-ink/10">
-      <p className="mb-2 text-xs text-ink/55">여행지: <b>{cur === "kr" ? "국내 (카카오 지도)" : `${flagOf(cur)} ${nameOf(cur)} (구글 지도)`}</b></p>
+      <p className="mb-2 text-ink/60">여행지 <span className="text-ink/40">· {cur === "kr" ? "국내 (카카오 지도)" : `${flagOf(cur)} ${nameOf(cur)} (구글 지도)`}</span></p>
       <RegionPick value={r} onChange={setR} />
       {r !== cur && <div className="mt-2 flex items-center gap-2">
         <span className="min-w-0 flex-1 text-xs text-ink/55">{lost ? `장소 ${lost}곳은 지도에서 빠지고 목록에만 남아요` : "집 모양과 지도가 바뀌어요"}</span>
