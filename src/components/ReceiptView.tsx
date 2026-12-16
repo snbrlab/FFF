@@ -218,7 +218,7 @@ export default function ReceiptView({ id }: { id: string }) {
       {me && showOwe && <OweCard owes={settle([...items, ...sent.map((x) => ({ amount: x.amount, paid_by: x.from, split_among: [x.to] }))], members).filter((t) => t.from === me)} onSent={(t) => act((who) => send(t, who))} />}
       <Receipt id={id} name={trip.name} date={trip.start_date} members={members} items={items} sent={sent} log={log}
         onDetail={setDetail}
-        onAsk={async (left) => { const r = await askToSettle(trip.name, left, "", me); if (r) db.rpc("ask_settle").then(() => load()); if (r === "copied") setErr("정산 요청을 복사했어요 · 카톡에 붙여 넣어 주세요"); }}
+        onAsk={async (left) => { const r = await askToSettle(trip.name, left, "", me); if (r) { db.rpc("ask_settle").then(() => load()); db.rpc("send_bills", { p_names: [...new Set(left.map((t) => t.from))] }).then(() => {}); } if (r === "copied") setErr("정산 요청을 복사했어요 · 카톡에 붙여 넣어 주세요"); }}
         onAdd={() => act((who) => { setErr(""); setHits(null); setF(blank(who)); })}
         onEdit={(e) => act(() => { setErr(""); setHits(null); const x = exps.find((y) => y.id === e.id)!;
           setF({ id: x.id, time: x.time?.slice(0, 5) ?? "", title: x.title, kakao_id: x.kakao_id ?? null, amount: x.amount.toLocaleString("ko-KR"), paid_by: x.paid_by, split: x.category === TREAT ? members : x.split_among, treat: x.category === TREAT }); })}

@@ -3,6 +3,7 @@
 //   장식장 = 다녀온 집 · 창밖 = 이웃 · 일력 = 오늘(누르면 여행 간 날이 표시된 달력) · 책상: 노트 = 가계부(기간별 내 몫), 계산기 = 영수증 목록(정산 남은·끝난) · 저금통 = 송금 링크
 //   현관: 우편함 = 청구서(내가 보낼 돈, 정산에서 저절로 — 편지는 다음 단계) · 현관문 = 로그아웃(동네로는 위 버튼) · 열쇠걸이 = 내 정보(기본 이름)
 // 데이터: 내가 입주한 집·영수증(my_trips) + 아직 입주 안 한 옛 영수증(꽂이, 그 기기에서 고른 이름) → 집마다 trip_snapshot → src/lib/me.ts 로 계산. DB 변경 없음.
+import PushToggle from "./PushToggle";
 import { MailList, useMail } from "./Mail";
 import { FriendsPane, balloonsOf, useFriends } from "./Friends";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -674,6 +675,7 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
         <p className="mt-4 text-center text-[11px] text-ink/45">눌러서 세부내역 · 🏠 여행 집 + 이 폰의 구멍가게 영수증 🧾</p>
       </>)}
       {pane("우편함", "mail", <>
+        {!demo && <PushToggle />}
         {mail.mail && <MailList mail={mail.mail} reload={mail.reload} />}
         <p className="mb-2 text-sm text-ink/60">청구서 · 내가 보낼 돈 (정산에서 저절로)</p>
         <ul className="space-y-3">{billBooks.map((b) => <ReceiptCard key={b.id} b={b} bill />)}</ul>

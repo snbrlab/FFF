@@ -4,8 +4,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { anonClient } from "@/lib/supabase";
 
-export type Letter = { id: string; kind: "swap_ask" | "swap_result" | "letter" | "bill"; trip_id: string | null; read: boolean; at: string;
-  body: { trip?: string; from_slot?: number; to_slot?: number; from_name?: string; to_name?: string; answer?: boolean } };
+export type Letter = { id: string; kind: "swap_ask" | "swap_result" | "letter" | "bill" | "guest"; trip_id: string | null; read: boolean; at: string;
+  body: { trip?: string; from_slot?: number; to_slot?: number; from_name?: string; to_name?: string; answer?: boolean; text?: string; path?: string } }; // bill·guest: 0027
 const room = (s?: number) => `${301 + (s ?? 0)}호`;
 
 // 내 쪽지. null = 아직 / 0026 전. uid 가 없으면(로그인 전) 안 부른다
@@ -50,7 +50,9 @@ export function MailList({ mail, reload }: { mail: Letter[]; reload: () => void 
   if (!mail.length) return null;
   const line = (l: Letter) => l.kind === "swap_result"
     ? (l.body.answer ? `${l.body.to_name}이(가) 호실을 바꿔 줬어요 · 이제 내가 ${room(l.body.to_slot)}` : `${l.body.to_name}이(가) 이번엔 호실을 그대로 두고 싶대요`)
-    : l.kind === "swap_ask" ? `${l.body.from_name}의 호실 바꾸기 요청 · ${l.body.answer ? "바꿨어요" : "그대로 두기로 했어요"}` : "";
+    : l.kind === "swap_ask" ? `${l.body.from_name}의 호실 바꾸기 요청 · ${l.body.answer ? "바꿨어요" : "그대로 두기로 했어요"}`
+    : l.kind === "bill" ? `${l.body.from_name}이(가) 정산을 요청했어요 · 보낼 돈 확인하기`
+    : l.kind === "guest" ? `방명록 · ${l.body.from_name}: ${l.body.text ?? ""}` : "";
   return (
     <section className="mb-5">
       <h3 className="mb-2 font-title text-lg">쪽지</h3>
@@ -58,7 +60,7 @@ export function MailList({ mail, reload }: { mail: Letter[]; reload: () => void 
       <ul className="space-y-2">{mail.map((l) => (
         <li key={l.id}>{l.kind === "swap_ask" && !l.read
           ? <SwapAsk l={l} onDone={(m) => { setMsg(m); reload(); }} />
-          : <a href={l.trip_id ? `/t/${l.trip_id}` : undefined} className={`block rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-ink/10 ${l.read ? "text-ink/55" : ""}`}>
+          : <a href={l.body.path ?? (l.trip_id ? `/t/${l.trip_id}` : undefined)} className={`block rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-ink/10 ${l.read ? "text-ink/55" : ""}`}>
               {!l.read && <i className="mr-1.5 inline-block h-2 w-2 rounded-full bg-brick align-middle" />}{line(l)}
               <span className="block text-xs text-ink/40">{l.body.trip} · {+l.at.slice(5, 7)}.{+l.at.slice(8, 10)}</span></a>}
         </li>))}</ul>
