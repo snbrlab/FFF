@@ -63,8 +63,15 @@ function PotWallet({ db, trip, nick, reload, rows, pot, krw, onDel, curs }: { db
 }
 
 // live: 최신 환율 (해외 집만). 지출은 통화별 금액으로 적고, 합계·정산·송금은 원으로
-export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
-  db: SupabaseClient; trip: Trip; exps: Expense[]; places: Place[]; nick: string; reload: () => void; live: Live;
+// 송금 기록 남기기 ([보냈어요]): 2층 정산 칸과 집 맨 위 내 송금 카드가 같이 쓴다
+export async function recordSent(db: SupabaseClient, trip: Trip, t: Transfer, nick: string) {
+  if (!confirm(`${t.from} → ${t.to} ${won(t.amount)}, 보냈나요?`)) return null;
+  return (await db.from("expenses").insert({ trip_id: trip.id, title: `${t.from} → ${t.to} 송금`, amount: t.amount,
+    paid_by: t.from, split_among: [t.to], category: SETTLE, day: todayDay(trip), updated_by: nick })).error ?? false;
+}
+
+export default function Ledger({ db, trip, exps, places, nick, reload, live, openSettle = false }: {
+  db: SupabaseClient; trip: Trip; exps: Expense[]; places: Place[]; nick: string; reload: () => void; live: Live; openSettle?: boolean;
 }) {
   const days = tripDays(trip);
   const abroad = isAbroad(trip.region);
@@ -72,7 +79,7 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
   const [f, setF] = useState(blank);
   const [editing, setEditing] = useState<string | null>(null);
   const [err, setErr] = useState("");
-  const [showSettle, setShowSettle] = useState(false);
+  const [showSettle, setShowSettle] = useState(openSettle); // 정산 요청 링크(#settle)로 왔으면 펼친 채
   const [detail, setDetail] = useState<Transfer | null>(null); // 송금 금액을 누르면 세부내용
   const [asked, setAsked] = useState(""); // 모바일에서 번잡하지 않게 평소엔 접어 둠
   const spends = exps.filter((e) => e.category !== SETTLE && e.category !== POT_IN); // 공금 걷기는 쓴 돈이 아님
@@ -111,10 +118,8 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
     if (error) setErr(error.message); else reload();
   }
   async function sent(t: Transfer) {
-    if (!confirm(`${t.from} → ${t.to} ${won(t.amount)}, 보냈나요?`)) return;
-    const { error } = await db.from("expenses").insert({ trip_id: trip.id, title: `${t.from} → ${t.to} 송금`, amount: t.amount,
-      paid_by: t.from, split_among: [t.to], category: SETTLE, day: todayDay(trip), updated_by: nick });
-    if (error) setErr(error.message); else reload();
+    const error = await recordSent(db, trip, t, nick);
+    if (error) setErr(error.message); else if (error === false) reload();
   }
   const edit = (e: Expense) => { setEditing(e.id); setF({ title: e.title, amount: String(fromMinor(e.amount, e.currency ?? "KRW")), cur: e.currency ?? "KRW", paid: payersOf(e),
     split: e.split_among, category: e.category ?? "기타", place_id: e.place_id ?? "", day: e.day ?? 1 }); };
@@ -147,7 +152,7 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live }: {
                   <button onClick={() => sent(t)} className="shrink-0 rounded-full bg-ink px-3 py-1 text-xs text-paper">보냈어요</button>
                 </li>))}
             </ul>
-            <button onClick={async () => { const r = await askToSettle(trip.name, transfers, cps.length ? `${cpLabel} 뒤에 새로 쓴 것만이에요` : "", nick); if (r) { setAsked(r === "sent" ? "보냈어요" : "복사했어요 · 카톡에 붙여 넣어 주세요"); setTimeout(() => setAsked(""), 2500); } }}
+            <button onClick={async () => { const r = await askToSettle(trip.name, transfers, cps.length ? `${cpLabel} 뒤에 추가된 내용입니다.` : "", nick); if (r) { setAsked(r === "sent" ? "보냈어요" : "복사했어요 · 카톡에 붙여 넣어 주세요"); setTimeout(() => setAsked(""), 2500); } }}
               className="w-full rounded-xl bg-blush py-2 text-sm">📨 정산 요청 보내기{asked && ` · ${asked}`}</button>
           </> : <p className={paid.length ? "text-m2" : "text-ink/40"}>{paid.length ? "정산 끝! 서로 주고받을 돈이 없어요 🎉" : "정산할 내역이 없어요"}</p>}
           {paid.length > 0 && <details className="pt-1 text-xs text-ink/55">

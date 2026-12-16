@@ -1,5 +1,6 @@
 "use client";
 // 여행방 = 3층 집. 1F 일정 · 2F 가계부 · 3F 입주민(공사 일지) · 4F 사랑방
+import { OweCard } from "./SettleDetail";
 import { LinkPals } from "./Friends";
 import GuestBook, { GuestCover, type Entry } from "./GuestBook";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -10,7 +11,7 @@ import { md, tripDays } from "@/lib/when";
 import { hereOf, matText, type Visit } from "@/lib/presence";
 import House, { Door, Ground, Roof, type FloorDef } from "./House";
 import Plan, { placeKey } from "./Plan";
-import Ledger, { SETTLE } from "./Ledger";
+import Ledger, { SETTLE, recordSent } from "./Ledger";
 import { POT_IN, settle } from "@/lib/settle";
 import { krwOf, useLiveRates, won } from "@/lib/money";
 import { flagOf, isAbroad, lookOf } from "@/lib/region";
@@ -59,6 +60,8 @@ export default function TripView({ id }: { id: string }) {
   const [memos, setMemos] = useState<Memo[]>([]);
   const [bundles, setBundles] = useState<Bundle[]>([]);
   const [hist, setHist] = useState<Hist[]>([]);
+  // 정산 요청 링크(…#settle)로 왔으면 2층을 펼치고 정산 칸까지 내려간다
+  const [jump] = useState(() => typeof location !== "undefined" && location.hash === "#settle");
   const [guests, setGuests] = useState<Entry[]>([]), [gbOpen, setGbOpen] = useState(false); // 방명록(0022): 집들이 손님 글 · 사랑방 손님 인덱스
   const [visits, setVisits] = useState<Visit[]>([]);
   const [offset, setOffset] = useState(0); // 서버 시계 - 내 시계 (문 열림 판단을 서버 시각 기준으로)
@@ -121,6 +124,8 @@ export default function TripView({ id }: { id: string }) {
   // 로그인이 끝나기 전에 받은 스냅샷은 "내 호실"을 모른다(내 문도 잠김으로 보임) → 로그인한 계정이 정해지면 다시 받는다
   const uid = session?.user.id;
   useEffect(() => { if (uid) load(); }, [uid, load]);
+  const hasTrip = !!trip;
+  useEffect(() => { if (jump && hasTrip) setTimeout(() => document.getElementById("floor-2F")?.scrollIntoView({ block: "start" }), 400); }, [jump, hasTrip]);
   // 방명록: 입주민만 읽는다(guestbook_of). 손님 글은 느긋하게 30초마다 (0022 전이면 오류 → 빈 채로)
   const loadGuests = useCallback(() => { if (uid) db.rpc("guestbook_of", { p_trip: id }).then(({ data, error }) => { if (!error && Array.isArray(data)) setGuests(data as Entry[]); }); }, [db, id, uid]);
   useEffect(() => { loadGuests(); const i = setInterval(() => !document.hidden && loadGuests(), 30000); return () => clearInterval(i); }, [loadGuests]);
@@ -203,7 +208,8 @@ export default function TripView({ id }: { id: string }) {
   const days = tripDays(trip);
   const krw = (e: Expense) => krwOf(e, trip, live);
   const total = exps.filter((e) => e.category !== SETTLE && e.category !== POT_IN).reduce((a, e) => a + krw(e), 0); // 공금 걷기는 쓴 돈이 아님
-  const left = settle(exps.map((e) => ({ ...e, amount: krw(e) })), members).length;
+  const transfers = settle(exps.map((e) => ({ ...e, amount: krw(e) })), members), left = transfers.length;
+  const owes = transfers.filter((t) => t.from === nick); // 맨 위 내 송금 카드
 
   const serverNow = Date.now() + offset; // 5초 폴링마다 다시 그려져서 문 상태도 따라 바뀐다
   const here = (m: string) => hereOf(visits, m, serverNow);
@@ -218,14 +224,15 @@ export default function TripView({ id }: { id: string }) {
       body: <Residents db={db} hist={hist} nick={nick} reload={load} members={members} here={here}
         starred={new Set(places.filter((p) => p.day === 0).map(placeKey).filter((k): k is string => !!k))} /> },
     { k: "2F", name: "가계부", summary: `총 ${won(total)}${total ? (left ? ` · 송금 ${left}건 남음` : " · 정산 끝") : ""}`,
-      body: <Ledger db={db} trip={trip} exps={exps} places={places} nick={nick} reload={load} live={live} /> },
+      body: <Ledger db={db} trip={trip} exps={exps} places={places} nick={nick} reload={load} live={live} openSettle={jump} /> },
     { k: "1F", name: "일정", summary: `${places.filter((p) => p.day >= 1).length}곳 · ${days}일`,
       body: <Plan db={db} trip={trip} places={places} nick={nick} reload={load} days={days} /> },
   ];
 
   return (
     <House title={trip.name} subtitle={subtitle} look={lookOf(trip.region)} flag={abroadFlag} floors={floors} members={members} me={nick} here={here} mat={matText(trip)}
-      top={
+      first={jump ? ["2F"] : undefined}
+      top={<>
         <div className="mb-3 flex items-center gap-2">
           <a href="/" title="우리 동네로 나가기" className="flex items-center gap-1.5 rounded-full bg-blush px-3 py-1.5 text-sm text-ink transition hover:bg-blush/70">
             <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -238,7 +245,8 @@ export default function TripView({ id }: { id: string }) {
               className="compact rounded bg-ink px-2.5 py-1.5 text-sm text-brick">{unitOf(nick, members)}호 {nick}</button>
           </div>
         </div>
-      }
+        <OweCard owes={owes} onSent={async (t) => { const e = await recordSent(db, trip, t, nick); if (e) alert(e.message); else if (e === false) load(); }} />
+      </>}
       side={<GuestCover count={book.length} onOpen={() => setGbOpen(!gbOpen)} />}
       footer={<>
         <div className="mt-4"><GuestBook open={gbOpen} onClose={() => setGbOpen(false)} entries={book}

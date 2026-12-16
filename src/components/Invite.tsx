@@ -6,7 +6,7 @@ import { useState } from "react";
 
 const FLOORS = [["4F", "사랑방"], ["3F", "입주민"], ["2F", "가계부"], ["1F", "일정"]] as const;
 
-export default function Invite({ title, text = "같이 여행 일정 짜요", warm }: { title: string; text?: string; warm?: (floors: string[]) => Promise<string | null> }) {
+export default function Invite({ title, text = "", warm }: { title: string; text?: string; warm?: (floors: string[]) => Promise<string | null> }) {
   const [state, setState] = useState<"idle" | "sent" | "copied">("idle");
   const [n, setN] = useState(0); // 새 애니메이션을 매번 다시 시작하려고 key 로 쓴다
   const [menu, setMenu] = useState(false), [floors, setFloors] = useState<string[]>(["4F", "3F", "2F", "1F"]), [err, setErr] = useState("");
@@ -16,13 +16,13 @@ export default function Invite({ title, text = "같이 여행 일정 짜요", wa
     const code = await warm!(floors);
     if (!code) return setErr("집들이 초대장을 못 만들었어요. 잠시 뒤 다시 해 주세요");
     setMenu(false);
-    send(`${location.origin}/w/${code}`, "집들이에 초대해요 — 로그인 없이 구경할 수 있어요");
+    send(`${location.origin}/w/${code}`, "집들이에 초대합니다! 로그인 없이 구경하기");
   }
 
   async function send(url = location.href, msg = text) {
     const canShare = typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches;
     try {
-      if (canShare) await navigator.share({ title: "3F 초대장", text: `${title} — ${msg}`, url });
+      if (canShare) await navigator.share({ title: "3F 초대장", text: msg ? `[${title}] ${msg}` : title, url }); // 문구: 입주 = 집 이름만, 그 밖 = [집 이름] 한 줄 (12-16 사용자가 고침)
       else await navigator.clipboard.writeText(url);
       setState(canShare ? "sent" : "copied");
     } catch (e) {

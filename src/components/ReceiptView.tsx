@@ -15,7 +15,7 @@ import { SETTLE } from "./Ledger";
 import { LINK_HINT, isKakaoLink, searchKakao, type Hit } from "./Plan";
 import { describe } from "./Residents";
 import Invite from "./Invite";
-import SettleDetail, { askToSettle } from "./SettleDetail";
+import SettleDetail, { OweCard, askToSettle } from "./SettleDetail";
 import type { Transfer } from "@/lib/settle";
 import { forgetReceipt, rememberReceipt, rememberPeople, type ReceiptEntry } from "@/lib/receipts";
 import { useSession } from "@/lib/auth";
@@ -199,7 +199,7 @@ export default function ReceiptView({ id }: { id: string }) {
     <main className="mx-auto max-w-md px-3 pb-24 pt-[calc(env(safe-area-inset-top)+12px)]">
       <nav className="mb-4 flex items-center justify-between">
         <a href="/" className="compact rounded-full bg-ink/10 px-3 py-1.5 text-sm">← 동네로</a>
-        <Invite title={trip.name} text="정산 영수증이에요" />
+        <Invite title={trip.name} text="정산 영수증입니다" />
       </nav>
       {err && <p className="mb-3 rounded bg-m0/15 px-3 py-2 text-sm text-m0">{err}</p>}
       {asking && (
@@ -210,6 +210,8 @@ export default function ReceiptView({ id }: { id: string }) {
             : chip(false, m, () => pick(m)))}</div>
           <button onClick={() => setAsking(null)} className="compact mt-2 text-xs text-ink/50 underline">그냥 볼게요</button>
         </div>)}
+      {/* 내가 보낼 돈: 맨 위 카드에서 바로 [보냈어요] */}
+      {me && <OweCard owes={settle([...items, ...sent.map((x) => ({ amount: x.amount, paid_by: x.from, split_among: [x.to] }))], members).filter((t) => t.from === me)} onSent={(t) => act((who) => send(t, who))} />}
       <Receipt id={id} name={trip.name} date={trip.start_date} members={members} items={items} sent={sent} log={log}
         onDetail={setDetail}
         onAsk={async (left) => { const r = await askToSettle(trip.name, left, "", me); if (r === "copied") setErr("정산 요청을 복사했어요 · 카톡에 붙여 넣어 주세요"); }}

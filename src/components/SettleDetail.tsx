@@ -87,14 +87,27 @@ export default function SettleDetail({ t, rows, members, cp, cpLabel, onClose }:
 
 // 정산 요청 글: 남은 송금 + 링크. 폰은 공유 창, PC 는 복사. 결과("sent" | "copied" | null)
 // me: 이 기기의 내 이름 — 받는 줄에 내가 있으면 내 집 저금통의 송금 링크를 "💸 ○○에게 보내기"로 붙인다
+// 내가 보낼 돈 카드: 집·영수증 맨 위. 정산 요청 링크로 들어와서 [보냈어요]를 찾아 헤매지 않게 (보낼 돈이 있을 때만)
+export function OweCard({ owes, onSent }: { owes: Transfer[]; onSent: (t: Transfer) => void }) {
+  if (!owes.length) return null;
+  return (
+    <div className="mb-3 space-y-2 rounded-2xl border-2 border-brick bg-white p-3">
+      {owes.map((t) => (
+        <div key={t.to} className="flex items-center gap-2">
+          <p className="min-w-0 flex-1 text-sm"><b>{t.to}</b>에게 <b className="text-brick">{won(t.amount)}</b> 보낼 차례예요</p>
+          <button onClick={() => onSent(t)} className="shrink-0 rounded-full bg-ink px-4 py-1.5 text-sm text-paper">보냈어요</button>
+        </div>))}
+    </div>);
+}
+
 export async function askToSettle(title: string, transfers: Transfer[], note = "", me = ""): Promise<"sent" | "copied" | null> {
-  const url = location.origin + location.pathname;
+  const url = location.origin + location.pathname + "#settle"; // #settle: 집은 2층 정산을 펼친 채 그 자리로
   const raw = me && transfers.some((x) => x.to === me) ? ((await authClient().auth.getSession()).data.session?.user.user_metadata?.pay_link as string | undefined)?.trim() : undefined;
   const pay = raw && (/^https?:\/\//i.test(raw) ? raw : /^[\w-]+(\.[\w-]+)+\/\S*$/.test(raw) ? `https://${raw}` : raw); // "qr.kakaopay.com/…" 처럼 https 없이 적어도 링크로
   // 카톡에서 링크가 눌리게: 주소는 글 안에 **자기 줄에 혼자**(앞뒤 글자·이모지 없이). 공유 창에 url 을 따로 주면 카톡이 글과 링크를
   // 따로 처리해 링크가 빠지거나 안 눌리는 일이 있어서 글 하나로만 보낸다
-  const text = [`[${title}] 정산 부탁해요 🙏`, note, ...transfers.map((x) => `· ${x.from} → ${x.to} ${won(x.amount)}`),
-    pay && `\n💸 ${me}에게 보내기\n${pay}`, `\n보내고 나서 여기서 [보냈어요] 눌러 주세요\n${url}`].filter(Boolean).join("\n");
+  const text = [`[${title}] 정산해주세요!`, note, ...transfers.map((x) => `· ${x.from} → ${x.to} ${won(x.amount)}`),
+    pay && `\n💸 ${me}에게 보내기\n${pay}`, `\n보내고 나서 [보냈어요] 버튼을 눌러 주세요\n${url}`].filter(Boolean).join("\n");
   const canShare = typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches;
   try {
     if (canShare) { await navigator.share({ text }); return "sent"; }
