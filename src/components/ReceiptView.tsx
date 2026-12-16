@@ -1,6 +1,7 @@
 "use client";
 // 영수증 화면 /r/<id>: 하루 모임 정산. 데이터는 집과 같은 표·같은 불러오기(fetchSnap), 그림은 Receipt(종이 한 장).
 // 보기는 이름 없이 바로. 고치거나 [보냈어요]를 누를 때 처음 한 번 "누구세요?"(참석자 칩) → 이 기기에 기억(cc:nick:<id>, 집과 같은 열쇠).
+import { LinkPals } from "./Friends";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { tripClient } from "@/lib/supabase";
 import type { Expense, Hist, Trip } from "@/lib/types";
@@ -226,6 +227,8 @@ export default function ReceiptView({ id }: { id: string }) {
       {detail && <SettleDetail t={detail} members={members} cp={null} cpLabel="" onClose={() => setDetail(null)}
         rows={exps.map((e) => ({ id: e.id, title: e.title, amount: e.amount, paid_by: e.paid_by, split_among: e.split_among, isSettle: e.category === SETTLE, at: e.updated_at }))} />}
       {me && <p className="mt-4 text-center text-xs text-ink/45">{seated ? "나는" : "이 기기에서는"} <b>{me}</b>(으)로 적어요 · <button className="underline" onClick={unpick}>바꾸기</button></p>}
+      {/* 내가 입주한 영수증: 빈 이름 칸에 친구 연결 (0024) */}
+      {seated && mySlot != null && seats && <LinkPals tripId={id} members={members} taken={seats.map((x) => x.slot)} onDone={load} />}
       {/* 로그인했는데 아직 이름을 안 고른 영수증(정산이 끝나 고칠 일이 없는 옛 영수증 등): 여기서 바로 골라 입주 → 마이페이지 가계부·지도에 들어간다 */}
       {!me && seated && !asking && <div className="mt-5 rounded-xl bg-white/70 p-3 text-center ring-1 ring-ink/10">
         <p className="mb-2 text-xs text-ink/55">나는 누구예요? 고르면 마이페이지 가계부에 들어가요</p>

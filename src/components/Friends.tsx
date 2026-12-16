@@ -118,3 +118,59 @@ export function FriendsPane({ st, colors, names }: { st: FriendsState; colors: s
       <ul className="mt-1 space-y-1">{hidden.map((f) => <li key={f.id} className="flex justify-between">{nameOf(f, st.aliases)}<button onClick={() => hide(f.id, false)} className="underline">다시 보기</button></li>)}</ul></details>}
   </>);
 }
+
+// ── 3단계: 친구 미리 입주 (seat_friend, 0024) ──
+// 친구 칩 목록(숨긴 친구 빼고, 내가 붙인 이름으로). 로그인 안 했거나 0023 전이면 빈 목록
+export type Pal = { id: string; label: string };
+export function usePals() {
+  const [pals, setPals] = useState<Pal[]>([]);
+  useEffect(() => {
+    authClient().auth.getSession().then(({ data }) => {
+      const m = (data.session?.user.user_metadata ?? {}) as Meta;
+      if (!data.session) return;
+      anonClient().rpc("my_friends").then(({ data: fs, error }) => {
+        if (error || !Array.isArray(fs)) return;
+        setPals((fs as Friend[]).filter((f) => !(m.hidden_friends ?? []).includes(f.id)).map((f) => ({ id: f.id, label: nameOf(f, m.aliases ?? {}) })));
+      });
+    });
+  }, []);
+  return pals;
+}
+
+// 만든 직후: 친구 칩으로 넣은 이름 칸에 그 친구를 입주시킨다 (첫 칸 = 나는 건너뜀). 실패는 조용히(친구가 링크로 들어오면 됨)
+export async function seatPals(tripId: string, members: string[], picked: Record<string, string>) {
+  const db = anonClient();
+  await Promise.all(members.map((n, i) => (i > 0 && picked[n] ? db.rpc("seat_friend", { p_trip: tripId, p_slot: i, p_friend: picked[n] }) : null)));
+}
+
+// 만들기 화면의 친구 칩 줄: 누르면 그 이름이 입주 예정에 들어가고, 만든 뒤 그 칸에 친구가 미리 입주
+export function PalChips({ pals, names, onPick }: { pals: Pal[]; names: string[]; onPick: (p: Pal) => void }) {
+  const left = pals.filter((p) => !names.includes(p.label));
+  if (!left.length) return null;
+  return (<>
+    <p className="mt-2 text-xs text-ink/45">친구 · 고르면 링크 없이 바로 들어와요</p>
+    <div className="mt-1 flex flex-wrap gap-1.5">{left.map((p) => <button key={p.id} type="button" onClick={() => onPick(p)} className="compact rounded-full bg-white px-2.5 py-1 text-sm ring-1 ring-m3">＋ {p.label}</button>)}</div>
+  </>);
+}
+
+// 이미 있는 집·영수증: 아직 아무도 안 들어온 이름 칸에 친구 연결 (내가 입주해 있을 때만 보인다)
+export function LinkPals({ tripId, members, taken, onDone }: { tripId: string; members: string[]; taken: number[]; onDone: () => void }) {
+  const pals = usePals();
+  const [slot, setSlot] = useState<number | null>(null), [msg, setMsg] = useState("");
+  const empty = members.map((n, i) => ({ n, i })).filter((x) => !taken.includes(x.i));
+  if (!empty.length || !pals.length) return null;
+  const link = async (p: Pal) => {
+    const { error } = await anonClient().rpc("seat_friend", { p_trip: tripId, p_slot: slot, p_friend: p.id });
+    setMsg(!error ? `${members[slot!]} = ${p.label} 연결했어요` : /already/.test(error.message) ? `${p.label}은(는) 이미 다른 이름으로 들어와 있어요` : error.code === "23505" ? "방금 누가 그 이름으로 들어왔어요" : error.message);
+    setSlot(null); onDone();
+  };
+  return (
+    <div className="mt-4 rounded-xl bg-white/70 p-3 text-sm ring-1 ring-ink/10">
+      <p className="mb-2 text-xs text-ink/55">아직 아무도 안 들어온 이름 · 친구를 연결하면 그 친구 마이페이지에 바로 들어가요</p>
+      <div className="flex flex-wrap gap-1.5">{empty.map(({ n, i }) => <button key={i} onClick={() => setSlot(slot === i ? null : i)} aria-pressed={slot === i}
+        className={`compact rounded-full px-2.5 py-1 ring-1 ${slot === i ? "bg-ink text-paper ring-ink" : "ring-ink/15"}`}>{n}</button>)}</div>
+      {slot !== null && <div className="mt-2 flex flex-wrap items-center gap-1.5"><span className="text-xs text-ink/55">{members[slot]} =</span>
+        {pals.map((p) => <button key={p.id} onClick={() => link(p)} className="compact rounded-full bg-white px-2.5 py-1 ring-1 ring-m3">{p.label}</button>)}</div>}
+      {msg && <p className="mt-2 text-xs text-ink/60">{msg}</p>}
+    </div>);
+}

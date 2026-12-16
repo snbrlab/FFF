@@ -1,5 +1,6 @@
 "use client";
 // 여행방 = 3층 집. 1F 일정 · 2F 가계부 · 3F 입주민(공사 일지) · 4F 사랑방
+import { LinkPals } from "./Friends";
 import GuestBook, { GuestCover, type Entry } from "./GuestBook";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { tripClient } from "@/lib/supabase";
@@ -247,6 +248,7 @@ export default function TripView({ id }: { id: string }) {
           <summary className="cursor-pointer select-none py-2 text-center">집 관리</summary>
           <div className="mt-1 space-y-3 text-left">
             <AddMembers db={db} trip={trip} reload={load} />
+            {seats && mySlot != null && <LinkPals tripId={id} members={members} taken={seats.map((x) => x.slot)} onDone={load} />}
             {/* 집들이(0021): 보낸 구경 링크를 모두 막는다 */}
             <button onClick={async () => {
               if (!confirm("보낸 집들이 링크를 모두 닫을까요? 받은 사람은 더 구경할 수 없어요")) return;

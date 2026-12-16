@@ -1,5 +1,6 @@
 "use client";
 // 첫 화면 = 우리 동네. 위에서부터: 표지석 · [새 집 짓기 → 공사 안내판] · 골목길 · 그 아래로 내가 가 본 집들
+import { PalChips, seatPals, usePals } from "@/components/Friends";
 import { useEffect, useState, type ReactNode } from "react";
 import { anonClient, tripClient } from "@/lib/supabase";
 import { Credits } from "@/components/House";
@@ -69,6 +70,7 @@ export default function Home() {
   const [loaded, setLoaded] = useState(false);
   const [gone, setGone] = useState(0);
   const [building, setBuilding] = useState(false); // 공사 안내판이 펼쳐져 있는지
+  const pals = usePals(), [picked, setPicked] = useState<Record<string, string>>({}); // 친구 칩 → 이름: 친구 id
   // 첫 방문 손글씨 안내(내 집 cc:me:tour 와 같은 방식): 한 번 보면(누르면) 다시 안 나온다
   const [tour, setTour] = useState(false);
   useEffect(() => { try { if (!localStorage.getItem("cc:town:tour")) setTour(true); } catch {} }, []);
@@ -129,6 +131,7 @@ export default function Home() {
       ...(isAbroad(region) ? { p_region: region, p_currency: currencyOf(region) } : {}) });
     if (error) { setBusy(false); return setErr(error.message); }
     await anonClient().rpc("claim_seat", { p_trip: data, p_slot: 0 }); // 지은 사람 = 첫 번째 입주민 → 301호에 바로 입주 (0018 전이면 실패해도 그냥 들어간다)
+    await seatPals(data, ms, picked); // 친구 칩으로 넣은 사람은 그 호실에 미리 입주 (0024)
     location.href = `/t/${data}`;
   }
 
@@ -198,6 +201,7 @@ export default function Home() {
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); add(draft); } }}
                   onBlur={() => draft.trim() && add(draft)} />
                 <p className="mt-1 text-xs text-ink/45">적은 순서대로 301호, 302호… (12명까지)</p>
+                <PalChips pals={pals} names={names} onPick={(p) => { setNames([...names, p.label].slice(0, 12)); setPicked({ ...picked, [p.label]: p.id }); }} />
               </Row>
             </dl>
             {err && <p className="px-4 pb-2 text-sm text-m0">{err}</p>}
