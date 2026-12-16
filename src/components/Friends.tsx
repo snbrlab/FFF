@@ -147,7 +147,8 @@ export async function seatPals(tripId: string, members: string[], picked: Record
 }
 
 // 만들기 화면의 친구 칩 줄: 누르면 그 이름이 입주 예정에 들어가고, 만든 뒤 그 칸에 친구가 미리 입주
-export function PalChips({ pals, names, onPick }: { pals: Pal[]; names: string[]; onPick: (p: Pal) => void }) {
+export function PalChips({ names, onPick }: { names: string[]; onPick: (p: Pal) => void }) {
+  const pals = usePals(); // 펼친 만들기 화면에서만 불러온다(동네·구멍가게를 열 때마다 X)
   const left = pals.filter((p) => !names.includes(p.label));
   if (!left.length) return null;
   return (<>

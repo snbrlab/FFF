@@ -1,7 +1,7 @@
 "use client";
 // 동네 구멍가게: 로고 집 왼쪽의 작은 가게(오른쪽 전봇대와 짝) → 누르면 구멍가게 안 /shop (계산대 = [영수증 끊기], 꽂이(송곳)에 끊은 영수증).
 // 꽂이는 송곳에 꽂힌 영수증 다발(정산 남은 장은 살구색 가장자리), 누르면 펼쳐서 목록. 집(새 집 짓기)과 섞지 않는다.
-import { PalChips, seatPals, usePals } from "./Friends";
+import { PalChips, seatPals } from "./Friends";
 import { useEffect, useState, type ReactNode } from "react";
 import { anonClient, authClient } from "@/lib/supabase";
 import { PEOPLE, rememberPeople } from "@/lib/receipts";
@@ -137,7 +137,7 @@ export function Counter({ onClose }: { onClose: () => void }) {
   const [draft, setDraft] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const pals = usePals(), [picked, setPicked] = useState<Record<string, string>>({}); // 친구 칩 → 이름: 친구 id
+  const [picked, setPicked] = useState<Record<string, string>>({}); // 친구 칩 → 이름: 친구 id
   useEffect(() => { try { setRecent(JSON.parse(localStorage.getItem(PEOPLE) ?? "[]")); } catch {} }, []);
   // 내 기본 이름(내 집 열쇠걸이)이 있으면 "첫 번째 = 나"로 미리 (로그인 안 했으면 없음)
   useEffect(() => { authClient().auth.getSession().then(({ data }) => { const n = data.session?.user.user_metadata?.home_name as string | undefined; if (n) setPeople((p) => (p.length ? p : [n])); }); }, []);
@@ -176,7 +176,7 @@ export function Counter({ onClose }: { onClose: () => void }) {
             onChange={(e) => (/[,\s]$/.test(e.target.value) ? add(e.target.value) : setDraft(e.target.value))}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); add(draft); } }}
             onBlur={() => draft.trim() && add(draft)} />
-          <PalChips pals={pals} names={people} onPick={(p) => { setPeople([...people, p.label].slice(0, 12)); setPicked({ ...picked, [p.label]: p.id }); }} />
+          <PalChips names={people} onPick={(p) => { setPeople([...people, p.label].slice(0, 12)); setPicked({ ...picked, [p.label]: p.id }); }} />
           {recent.filter((n) => !people.includes(n)).length > 0 && <>
             <p className="mt-2 text-xs text-ink/45">최근에 같이한 사람</p>
             <div className="mt-1 flex flex-wrap gap-1.5">

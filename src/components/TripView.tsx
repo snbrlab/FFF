@@ -127,6 +127,7 @@ export default function TripView({ id }: { id: string }) {
   useEffect(() => { if (uid) load(); }, [uid, load]);
   const { mail, reload: reloadMail } = useMail(uid); // 우편함(0026): 이 집으로 온 호실 바꾸자는 쪽지는 맨 위에
   const [swapMsg, setSwapMsg] = useState("");
+  const [mgmt, setMgmt] = useState(false); // 집 관리 펼침
   const hasTrip = !!trip;
   useEffect(() => { if (jump && hasTrip) setTimeout(() => document.getElementById("floor-2F")?.scrollIntoView({ block: "start" }), 400); }, [jump, hasTrip]);
   // 방명록: 입주민만 읽는다(guestbook_of). 손님 글은 느긋하게 30초마다 (0022 전이면 오류 → 빈 채로)
@@ -260,10 +261,10 @@ export default function TripView({ id }: { id: string }) {
         <div className="mt-4"><GuestBook open={gbOpen} onClose={() => setGbOpen(false)} entries={book}
           onRemove={(e) => { if (confirm(`손님 ${e.name}의 글을 지울까요? (되돌릴 수 없어요)`)) removeGuest(e.id); }} /></div>
         {/* 여행 기간은 일정 전체를 바꾸는 일이라 눈에 잘 안 띄는 맨 아래에 두고, 한 번 더 확인받는다 */}
-        <details className="mt-5 text-xs text-ink/45">
+        <details className="mt-5 text-xs text-ink/45" onToggle={(e) => setMgmt(e.currentTarget.open)}>
           <summary className="cursor-pointer select-none py-2 text-center">집 관리</summary>
           {/* 순서(12-16): 여행 기간 → 여행지 → 입주민 추가 → 호실 바꾸기 → 아직 안 들어온 이름 → 호실 비워 주기 → 집들이 링크 닫기. 카드 모양 하나로 */}
-          <div className="mt-1 space-y-3 text-left">
+          {mgmt && <div className="mt-1 space-y-3 text-left">{/* 펼칠 때만 그린다 → 호실 바꾸기 상태·친구 목록은 이때만 불러온다 */}
             <TripDates db={db} trip={trip} places={places} exps={exps} reload={load} />
             <TripRegion db={db} trip={trip} places={places} hasSpends={exps.length > 0} reload={load} />
             <AddMembers db={db} trip={trip} reload={load} />
@@ -290,7 +291,7 @@ export default function TripView({ id }: { id: string }) {
                 alert(error ? error.message : data ? `집들이 링크 ${data}개를 닫았어요` : "열린 집들이 링크가 없어요");
               }} className="compact rounded-full px-3 py-1 ring-1 ring-ink/15">모두 닫기</button>
             </div>
-          </div>
+          </div>}
         </details>
       </>} />
   );

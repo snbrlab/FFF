@@ -2,7 +2,7 @@
 // 첫 화면 = 우리 동네. 위에서부터: 표지석 · [새 집 짓기 → 공사 안내판] · 골목길 · 그 아래로 내가 가 본 집들
 import { PushPrompt } from "@/components/PushToggle";
 import { useMail } from "@/components/Mail";
-import { PalChips, seatPals, usePals } from "@/components/Friends";
+import { PalChips, seatPals } from "@/components/Friends";
 import { useEffect, useState, type ReactNode } from "react";
 import { anonClient, tripClient } from "@/lib/supabase";
 import { Credits } from "@/components/House";
@@ -70,9 +70,10 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 export default function Home() {
   const [recent, setRecent] = useState<Entry[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [mineReady, setMineReady] = useState(false); // 서버 집 목록까지 받은 뒤에만 "집 없음 → 안내판 펼침"(먼저 펼쳤다 접으면 친구 칩 요청이 헛나감)
   const [gone, setGone] = useState(0);
   const [building, setBuilding] = useState(false); // 공사 안내판이 펼쳐져 있는지
-  const pals = usePals(), [picked, setPicked] = useState<Record<string, string>>({}); // 친구 칩 → 이름: 친구 id
+  const [picked, setPicked] = useState<Record<string, string>>({}); // 친구 칩 → 이름: 친구 id
   // 첫 방문 손글씨 안내(내 집 cc:me:tour 와 같은 방식): 한 번 보면(누르면) 다시 안 나온다
   const [tour, setTour] = useState(false);
   useEffect(() => { try { if (!localStorage.getItem("cc:town:tour")) setTour(true); } catch {} }, []);
@@ -96,7 +97,7 @@ export default function Home() {
   useEffect(() => { if (homeName) setNames((n) => (n.length ? n : [homeName])); }, [homeName]);
   useEffect(() => {
     if (!session) return;
-    anonClient().rpc("my_trips").then(({ data }) => { if (Array.isArray(data)) setMine((data as (Entry & { kind?: string })[]).filter((t) => t.kind !== "receipt")); });
+    anonClient().rpc("my_trips").then(({ data }) => { setMineReady(true); if (Array.isArray(data)) setMine((data as (Entry & { kind?: string })[]).filter((t) => t.kind !== "receipt")); });
   }, [session]);
   // 꽂이(영수증): 로그인하면 계정 꽂이와 이 기기 꽂이를 합쳐서 보여 준다 (로그인 전엔 이 기기 것)
   useEffect(() => { setSlips(syncShelf(session)); }, [session]);
@@ -163,7 +164,7 @@ export default function Home() {
   const myRoofs = roofs ?? roofsOf(session);
   const builder = (<>
       <section aria-label="새 집 짓기">
-        {!(building || !hasTown) ? (
+        {!(building || (loaded && mineReady && !hasTown)) ? (
           <div className="flex items-end justify-center gap-4">
             <Cone />
             <button onClick={() => setBuilding(true)} className="rounded-md p-1.5 shadow-md transition hover:-translate-y-0.5" style={hazard}>
@@ -172,8 +173,8 @@ export default function Home() {
             <Cone />
           </div>
         ) : null}
-        {!(building || !hasTown) && <button onClick={() => setBuilding(true)} className="compact mx-auto mt-2 block text-xs text-ink/45 underline">초대 링크를 받았어요? 여기서 붙여 넣어요</button>}
-        {!(building || !hasTown) ? null : (
+        {!(building || (loaded && mineReady && !hasTown)) && <button onClick={() => setBuilding(true)} className="compact mx-auto mt-2 block text-xs text-ink/45 underline">초대 링크를 받았어요? 여기서 붙여 넣어요</button>}
+        {!(building || (loaded && mineReady && !hasTown)) ? null : (
           <div className="overflow-hidden rounded-lg border-4 border-ink bg-white shadow-md">
             <div className="flex items-center justify-between bg-ink px-4 py-2 text-paper">
               <span className="font-title text-lg tracking-widest">공 사 개 요</span>
@@ -204,7 +205,7 @@ export default function Home() {
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); add(draft); } }}
                   onBlur={() => draft.trim() && add(draft)} />
                 <p className="mt-1 text-xs text-ink/45">적은 순서대로 301호, 302호… (12명까지)</p>
-                <PalChips pals={pals} names={names} onPick={(p) => { setNames([...names, p.label].slice(0, 12)); setPicked({ ...picked, [p.label]: p.id }); }} />
+                <PalChips names={names} onPick={(p) => { setNames([...names, p.label].slice(0, 12)); setPicked({ ...picked, [p.label]: p.id }); }} />
               </Row>
             </dl>
             {err && <p className="px-4 pb-2 text-sm text-m0">{err}</p>}
