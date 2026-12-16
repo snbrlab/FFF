@@ -49,5 +49,10 @@ do $$ begin perform delete_letter(pg_temp.any_letter()); end $$;
 do $$ begin assert pg_temp.cnt((select a from ctx), 'letter') = 1 and pg_temp.cnt((select b from ctx), 'letter') = 1, 'stranger cannot delete'; end $$;
 select set_config('app.uid', (select a::text from ctx), true);
 do $$ begin perform delete_letter((select (x->>'id')::uuid from jsonb_array_elements(my_mail()) x where x->>'kind' = 'letter')); assert pg_temp.cnt((select a from ctx), 'letter') = 0, 'deleted'; end $$;
+-- 0029: 보낸 쪽지 (대화). 지수는 민호에게 1통 보냈다
+select set_config('app.uid', (select a::text from ctx), true);
+do $$ begin
+  assert jsonb_array_length(my_sent()) = 1 and (my_sent()->0->'body'->>'from_friend') = (select fb from ctx), 'my sent with thread id';
+end $$;
 select 'dings ok';
 rollback;

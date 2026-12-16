@@ -15,7 +15,7 @@ async function save(reg: ServiceWorkerRegistration) {
   if (error) throw error;
 }
 
-// 알림 상태·켜기·끄기 (우편함 토글과 첫 화면 안내가 같이 쓴다)
+// 알림 상태·켜기·끄기 (우편함 종과 첫 화면 안내가 같이 쓴다)
 export function usePush() {
   const [st, setSt] = useState<St>("loading"), [err, setErr] = useState("");
   useEffect(() => {
@@ -46,21 +46,6 @@ export function usePush() {
   return { st, err, on, off };
 }
 
-export default function PushToggle() {
-  const { st, err, on, off } = usePush();
-  if (st === "loading") return null;
-  return (
-    <div className="mb-4 rounded-xl bg-white p-3 text-sm ring-1 ring-ink/10">
-      <p className="text-ink/60">알림 <span className="text-ink/40">· 쪽지 · 딩동(정산 요청·방명록·사랑방)이 오면 폰으로</span></p>
-      <div className="mt-2">
-        {st === "on" ? <p className="flex items-center gap-2">이 폰으로 알림을 받고 있어요 <button onClick={off} className="compact text-xs text-ink/50 underline">끄기</button></p>
-          : st === "off" ? <button onClick={on} className="rounded-full bg-ink px-4 py-1.5 text-paper">알림 받기</button>
-          : <p className="text-xs text-ink/50">{st === "home" ? "아이폰은 홈 화면에 추가한 3F 앱에서 켤 수 있어요 (iOS 16.4 이상)" : st === "denied" ? "알림이 막혀 있어요. 설정 → 알림에서 3F 를 허락해 주세요" : "이 브라우저는 알림을 못 받아요"}</p>}
-      </div>
-      {err && <p className="mt-1 text-xs text-m0">{err}</p>}
-    </div>);
-}
-
 // 첫 화면(동네) 안내: 아이폰 사파리면 "홈 화면에 추가" 순서, 알림을 켤 수 있으면 [알림 받기]. [나중에] 누르면 다시 안 뜬다(우편함에서 켤 수 있음)
 const LATER = "cc:push:later";
 export function PushPrompt() {
@@ -88,4 +73,14 @@ export function PushPrompt() {
       {err && <p className="mt-2 text-xs text-m0">{err}</p>}
       <button onClick={close} className="compact mt-2 w-full text-xs text-ink/45 underline">나중에 (우편함에서 켤 수 있어요)</button>
     </div>);
+}
+
+// 우편함 오른쪽 위 작은 종: 켜져 있으면 🔔(누르면 끄기), 꺼져 있으면 "알림 켜기", 켤 수 없으면 🔕(누르면 이유)
+export function PushBell() {
+  const { st, err, on, off } = usePush();
+  if (st === "loading") return null;
+  const why = st === "home" ? "아이폰은 홈 화면에 추가한 3F 앱에서 알림을 켤 수 있어요 (iOS 16.4 이상)" : st === "denied" ? "알림이 막혀 있어요. 설정 → 알림에서 3F 를 허락해 주세요" : "이 브라우저는 알림을 못 받아요";
+  if (st === "on") return <button onClick={() => confirm("이 폰 알림을 끌까요?") && off()} title="알림 켜짐 · 누르면 끄기" aria-label="알림 켜짐" className="compact shrink-0 rounded-full bg-white px-2.5 py-1.5 text-sm ring-1 ring-ink/10">🔔</button>;
+  if (st === "off") return <button onClick={on} title={err || "알림 켜기"} className="compact shrink-0 rounded-full bg-m3 px-3 py-1.5 text-sm text-ink">🔔 켜기</button>;
+  return <button onClick={() => alert(why)} title={why} aria-label="알림 꺼짐" className="compact shrink-0 rounded-full bg-white px-2.5 py-1.5 text-sm text-ink/40 ring-1 ring-ink/10">🔕</button>;
 }

@@ -40,56 +40,102 @@ export function SwapAsk({ l, onDone }: { l: Letter; onDone: (msg: string) => voi
     </div>);
 }
 
-// 우편함 판: 딩동(앱이 알려 주는 것) · 쪽지(친구가 보낸 글, 답장·지우기). 열면 답할 필요 없는 건 읽음으로
-// names: 친구 id → 내가 붙인 이름(없으면 보낸 사람 호실 이름)
-export function MailList({ mail, reload, names = {} }: { mail: Letter[]; reload: () => void; names?: Record<string, string> }) {
-  const [msg, setMsg] = useState(""), [replying, setReplying] = useState<string | null>(null), [text, setText] = useState("");
-  useEffect(() => {
-    const ids = mail.filter((l) => !l.read && l.kind !== "swap_ask").map((l) => l.id);
-    if (ids.length) anonClient().rpc("read_mail", { p_ids: ids }).then(() => reload());
-  }, [mail, reload]);
-  const dings = mail.filter((l) => l.kind !== "letter"), letters = mail.filter((l) => l.kind === "letter");
-  const who = (l: Letter) => (l.body.from_friend && names[l.body.from_friend]) || l.body.from_name || "친구";
-  const line = (l: Letter) => l.kind === "swap_result"
-    ? (l.body.answer ? `${l.body.to_name}이(가) 호실을 바꿔 줬어요 · 이제 내가 ${room(l.body.to_slot)}` : `${l.body.to_name}이(가) 이번엔 호실을 그대로 두고 싶대요`)
-    : l.kind === "swap_ask" ? `${l.body.from_name}의 호실 바꾸기 요청 · ${l.body.answer ? "바꿨어요" : "그대로 두기로 했어요"}`
-    : l.kind === "bill" ? `${l.body.from_name}이(가) 정산을 요청했어요 · 보낼 돈 확인하기`
-    : l.kind === "guest" ? `방명록 · ${l.body.from_name}: ${l.body.text ?? ""}`
-    : l.kind === "memo" ? `사랑방 새 메모 · ${l.body.from_name}: ${l.body.text ?? ""}`
-    : l.kind === "reply" ? `'${l.body.memo}' 메모에 인덱스 · ${l.body.from_name}: ${l.body.text ?? ""}` : "";
-  const del = async (l: Letter) => { await anonClient().rpc("delete_letter", { p_id: l.id }); reload(); };
-  const send = async (l: Letter) => {
-    const t = text.trim(); if (!t || !l.body.from_friend) return;
-    const { error } = await anonClient().rpc("send_letter", { p_friend: l.body.from_friend, p_text: t });
-    setMsg(error ? error.message : `${who(l)}에게 답장을 보냈어요`); if (!error) { setReplying(null); setText(""); }
-  };
-  const when = (at: string) => `${+at.slice(5, 7)}.${+at.slice(8, 10)}`;
+// ── 우편함 판 (12-16 개편): 탭 [쪽지][딩동][청구서] · 종 아이콘(알림) · 딩동은 집별로 묶고 읽은 건 접기 · 쪽지는 친구별 대화 ──
+type Sent = { id: string; at: string; read: boolean; body: Letter["body"] };
+const md = (at: string) => `${+at.slice(5, 7)}.${+at.slice(8, 10)}`;
+const dingLine = (l: Letter) => l.kind === "swap_result"
+  ? (l.body.answer ? `${l.body.to_name}이(가) 호실을 바꿔 줬어요 · 이제 내가 ${room(l.body.to_slot)}` : `${l.body.to_name}이(가) 이번엔 호실을 그대로 두고 싶대요`)
+  : l.kind === "swap_ask" ? `${l.body.from_name}의 호실 바꾸기 요청 · ${l.body.answer ? "바꿨어요" : "그대로 두기로 했어요"}`
+  : l.kind === "bill" ? `${l.body.from_name}이(가) 정산을 요청했어요 · 보낼 돈 확인하기`
+  : l.kind === "guest" ? `방명록 · ${l.body.from_name}: ${l.body.text ?? ""}`
+  : l.kind === "memo" ? `사랑방 새 메모 · ${l.body.from_name}: ${l.body.text ?? ""}`
+  : l.kind === "reply" ? `'${l.body.memo}' 메모에 인덱스 · ${l.body.from_name}: ${l.body.text ?? ""}` : "";
+
+// 딩동 탭: 답할 차례인 호실 바꾸기 요청 맨 위 → 안 읽은 것 집별 → "지난 딩동 n개" 접기. 보고 있으면 1.5초 뒤 읽음
+function Dings({ mail, reload }: { mail: Letter[]; reload: () => void }) {
+  const [msg, setMsg] = useState("");
+  const dings = mail.filter((l) => l.kind !== "letter"), asks = dings.filter((l) => l.kind === "swap_ask" && !l.read);
+  const unread = dings.filter((l) => !l.read && !(l.kind === "swap_ask")), old = dings.filter((l) => l.read);
+  const readAll = useCallback(() => { const ids = unread.map((l) => l.id); if (ids.length) anonClient().rpc("read_mail", { p_ids: ids }).then(() => reload()); }, [unread, reload]);
+  useEffect(() => { if (!unread.length) return; const t = setTimeout(readAll, 1500); return () => clearTimeout(t); }, [unread.length, readAll]);
+  const byTrip = (ls: Letter[]) => [...new Set(ls.map((l) => l.body.trip ?? ""))].map((t) => ({ t, ls: ls.filter((l) => (l.body.trip ?? "") === t) }));
+  const row = (l: Letter, fresh: boolean) => (
+    <a key={l.id} href={l.body.path ?? (l.trip_id ? `/t/${l.trip_id}` : undefined)} className={`flex gap-2 rounded-lg px-2 py-1.5 text-sm ${fresh ? "bg-white ring-1 ring-ink/10" : "text-ink/55"}`}>
+      {fresh && <i className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brick" />}<span className="min-w-0 flex-1">{dingLine(l)}</span><span className="shrink-0 text-xs text-ink/40">{md(l.at)}</span></a>);
   return (<>
     {msg && <p className="mb-2 text-xs text-ink/60">{msg}</p>}
-    {letters.length > 0 && <section className="mb-5">
-      <h3 className="mb-2 font-title text-lg">쪽지</h3>
-      <ul className="space-y-2">{letters.map((l) => (
-        <li key={l.id} className="rounded-xl bg-[#fffdf6] px-3 py-2 text-sm shadow-sm ring-1 ring-ink/10">
-          <p className="whitespace-pre-wrap break-words">{l.body.text}</p>
-          <p className="mt-1 flex items-center gap-3 text-xs text-ink/50"><span className="flex-1">— {who(l)} · {when(l.at)}</span>
-            {l.body.from_friend && <button onClick={() => { setReplying(replying === l.id ? null : l.id); setText(""); }} className="compact underline">답장</button>}
-            <button onClick={() => del(l)} className="compact underline">지우기</button></p>
-          {replying === l.id && <div className="mt-2 flex gap-2">
-            <input autoFocus className="!min-h-0 min-w-0 flex-1 !py-1" maxLength={200} placeholder={`${who(l)}에게`} value={text} onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) send(l); }} />
-            <button onClick={() => send(l)} className="shrink-0 rounded-lg bg-ink px-3 text-paper">보내기</button></div>}
-        </li>))}</ul>
-    </section>}
-    {dings.length > 0 && <section className="mb-5">
-      <h3 className="mb-2 font-title text-lg">딩동</h3>
-      <ul className="space-y-2">{dings.map((l) => (
-        <li key={l.id}>{l.kind === "swap_ask" && !l.read
-          ? <SwapAsk l={l} onDone={(m) => { setMsg(m); reload(); }} />
-          : <a href={l.body.path ?? (l.trip_id ? `/t/${l.trip_id}` : undefined)} className={`block rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-ink/10 ${l.read ? "text-ink/55" : ""}`}>
-              {!l.read && <i className="mr-1.5 inline-block h-2 w-2 rounded-full bg-brick align-middle" />}{line(l)}
-              <span className="block text-xs text-ink/40">{l.body.trip} · {when(l.at)}</span></a>}
-        </li>))}</ul>
-    </section>}
+    {asks.length > 0 && <div className="mb-3 space-y-2">{asks.map((l) => <SwapAsk key={l.id} l={l} onDone={(m) => { setMsg(m); reload(); }} />)}</div>}
+    {unread.length > 0 ? <>
+      <p className="mb-1 flex justify-end"><button onClick={readAll} className="compact text-xs text-ink/50 underline">모두 읽음</button></p>
+      {byTrip(unread).map(({ t, ls }) => <section key={t} className="mb-3"><p className="mb-1 font-title text-sm text-ink/70">{t || "그 밖"}</p><div className="space-y-1">{ls.map((l) => row(l, true))}</div></section>)}
+    </> : !asks.length && <p className="py-6 text-center text-sm text-ink/40">새 딩동이 없어요</p>}
+    {old.length > 0 && <details className="mt-2"><summary className="cursor-pointer text-sm text-ink/50">지난 딩동 {old.length}개</summary>
+      {byTrip(old).map(({ t, ls }) => <section key={t} className="mt-2"><p className="mb-0.5 text-xs text-ink/45">{t || "그 밖"}</p><div>{ls.map((l) => row(l, false))}</div></section>)}</details>}
+  </>);
+}
+
+// 쪽지 탭: 친구별 대화 목록 → 누르면 말풍선 대화 + 맨 아래 답장 칸. [+ 새 쪽지] = 친구 골라 바로 대화로
+function Letters({ mail, reload, names, pals }: { mail: Letter[]; reload: () => void; names: Record<string, string>; pals: { id: string; label: string }[] }) {
+  const [sent, setSent] = useState<Sent[]>([]), [open, setOpen] = useState<string | null>(null), [text, setText] = useState(""), [picking, setPicking] = useState(false), [err, setErr] = useState("");
+  const loadSent = useCallback(() => { anonClient().rpc("my_sent").then(({ data, error }) => { if (!error && Array.isArray(data)) setSent(data as Sent[]); }); }, []);
+  useEffect(loadSent, [loadSent]);
+  const got = mail.filter((l) => l.kind === "letter" && l.body.from_friend);
+  const ids = [...new Set([...got.map((l) => l.body.from_friend!), ...sent.map((l) => l.body.from_friend!).filter(Boolean)])];
+  const who = (id: string) => names[id] ?? got.find((l) => l.body.from_friend === id)?.body.from_name ?? "친구";
+  const thread = (id: string) => [...got.filter((l) => l.body.from_friend === id).map((l) => ({ ...l, mine: false })), ...sent.filter((l) => l.body.from_friend === id).map((l) => ({ ...l, mine: true }))]
+    .sort((a, b) => a.at.localeCompare(b.at));
+  const threads = ids.map((id) => { const t = thread(id); return { id, last: t[t.length - 1], unread: got.filter((l) => l.body.from_friend === id && !l.read).length }; })
+    .sort((a, b) => (b.last?.at ?? "").localeCompare(a.last?.at ?? ""));
+  // 대화를 열면 받은 쪽지는 읽음
+  useEffect(() => { if (!open) return; const u = got.filter((l) => l.body.from_friend === open && !l.read).map((l) => l.id); if (u.length) anonClient().rpc("read_mail", { p_ids: u }).then(() => reload()); }, [open, got, reload]);
+  const send = async () => {
+    const t = text.trim(); if (!t || !open) return;
+    const { error } = await anonClient().rpc("send_letter", { p_friend: open, p_text: t });
+    if (error) return setErr(error.message);
+    setErr(""); setText(""); loadSent();
+  };
+  if (open) return (
+    <div>
+      <p className="mb-2 flex items-center gap-2"><button onClick={() => setOpen(null)} className="compact text-sm text-ink/55">← 목록</button><b className="flex-1 text-center">{who(open)}</b><span className="w-12" /></p>
+      <ul className="max-h-[50dvh] space-y-2 overflow-y-auto rounded-xl bg-[#fffdf6] p-3 ring-1 ring-ink/10">{thread(open).map((m) => (
+        <li key={m.id} className={`flex ${m.mine ? "justify-end" : ""}`}>
+          <span className={`max-w-[80%] whitespace-pre-wrap break-words rounded-2xl px-3 py-1.5 text-sm ${m.mine ? "rounded-br-sm bg-ink text-paper" : "rounded-bl-sm bg-white ring-1 ring-ink/10"}`}>
+            {m.body.text}<span className={`block text-right text-[10px] ${m.mine ? "text-paper/60" : "text-ink/40"}`}>{md(m.at)}</span></span>
+        </li>))}
+        {!thread(open).length && <li className="py-4 text-center text-sm text-ink/40">첫 쪽지를 보내 보세요</li>}</ul>
+      <div className="mt-2 flex gap-2">
+        <input autoFocus className="min-w-0 flex-1" maxLength={200} placeholder={`${who(open)}에게`} value={text} onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) send(); }} />
+        <button onClick={send} className="shrink-0 rounded-xl bg-ink px-4 text-paper">보내기</button></div>
+      {err && <p className="mt-1 text-xs text-m0">{err}</p>}
+    </div>);
+  return (<>
+    <p className="mb-2 flex justify-end"><button onClick={() => setPicking(!picking)} className="compact rounded-full px-3 py-1 text-sm ring-1 ring-ink/15">＋ 새 쪽지</button></p>
+    {picking && <div className="mb-3 flex flex-wrap gap-1.5 rounded-xl bg-white p-2 ring-1 ring-ink/10">{pals.length ? pals.map((p) => <button key={p.id} onClick={() => { setOpen(p.id); setPicking(false); }} className="compact rounded-full px-2.5 py-1 text-sm ring-1 ring-m3">{p.label}</button>)
+      : <span className="text-xs text-ink/45">아직 친구가 없어요</span>}</div>}
+    {threads.length ? <ul className="space-y-1.5">{threads.map(({ id, last, unread }) => (
+      <li key={id}><button onClick={() => setOpen(id)} className="flex w-full items-center gap-2 rounded-xl bg-white px-3 py-2 text-left text-sm ring-1 ring-ink/10">
+        <span className="min-w-0 flex-1"><b>{who(id)}</b><span className="block truncate text-xs text-ink/55">{last && ("mine" in last && last.mine ? "나: " : "")}{last?.body.text}</span></span>
+        {unread > 0 && <span className="shrink-0 rounded-full bg-brick px-1.5 text-xs leading-5 text-white">{unread}</span>}
+        <span className="shrink-0 text-xs text-ink/40">{last && md(last.at)}</span></button></li>))}</ul>
+      : <p className="py-6 text-center text-sm text-ink/40">아직 쪽지가 없어요</p>}
+  </>);
+}
+
+// 우편함 판 전체. bills = 청구서(큰 카드, 그대로). bell = 알림 켜기 종(오른쪽 위)
+export function Mailbox({ mail, reload, names, pals, bills, billCount, bell }: { mail: Letter[]; reload: () => void; names: Record<string, string>; pals: { id: string; label: string }[];
+  bills: React.ReactNode; billCount: number; bell?: React.ReactNode }) {
+  const nLetters = mail.filter((l) => l.kind === "letter" && !l.read).length, nDings = mail.filter((l) => l.kind !== "letter" && !l.read).length;
+  const [tab, setTab] = useState<"letters" | "dings" | "bills">(nLetters ? "letters" : nDings ? "dings" : billCount ? "bills" : "letters");
+  const t = (k: typeof tab, label: string, n: number) => (
+    <button onClick={() => setTab(k)} aria-pressed={tab === k} className={`compact flex-1 rounded-full py-1.5 text-sm ${tab === k ? "bg-ink text-paper" : "text-ink/60"}`}>
+      {label}{n > 0 && <span className={`ml-1 rounded-full px-1.5 text-xs ${tab === k ? "bg-paper/20" : "bg-brick text-white"}`}>{n}</span>}</button>);
+  return (<>
+    <div className="mb-3 flex items-center gap-2">
+      <div className="flex flex-1 gap-1 rounded-full bg-white p-1 ring-1 ring-ink/10">{t("letters", "쪽지", nLetters)}{t("dings", "딩동", nDings)}{t("bills", "청구서", billCount)}</div>
+      {bell}
+    </div>
+    {tab === "letters" ? <Letters mail={mail} reload={reload} names={names} pals={pals} /> : tab === "dings" ? <Dings mail={mail} reload={reload} /> : bills}
   </>);
 }
 
