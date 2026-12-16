@@ -39,6 +39,7 @@ export default function ReceiptView({ id }: { id: string }) {
   const { session } = useSession(); // 로그인했으면 꽂이를 계정에도 둔다
   const [seats, setSeats] = useState<{ slot: number; mine: boolean }[] | undefined>(undefined); // 호실(0018). 로그인했으면 이름 고르기 = 그 이름 칸에 입주 → 친구·다른 기기
   const key = `cc:nick:${id}`;
+  const [askedLink] = useState(() => typeof location !== "undefined" && location.hash === "#settle"); // 정산 요청 링크로 왔을 때만 맨 위 송금 카드
 
   const load = useCallback(async () => {
     const s = await fetchSnap(db);
@@ -210,8 +211,8 @@ export default function ReceiptView({ id }: { id: string }) {
             : chip(false, m, () => pick(m)))}</div>
           <button onClick={() => setAsking(null)} className="compact mt-2 text-xs text-ink/50 underline">그냥 볼게요</button>
         </div>)}
-      {/* 내가 보낼 돈: 맨 위 카드에서 바로 [보냈어요] */}
-      {me && <OweCard owes={settle([...items, ...sent.map((x) => ({ amount: x.amount, paid_by: x.from, split_among: [x.to] }))], members).filter((t) => t.from === me)} onSent={(t) => act((who) => send(t, who))} />}
+      {/* 내가 보낼 돈: 정산 요청 링크로 왔을 때 맨 위 카드에서 바로 [보냈어요] */}
+      {me && askedLink && <OweCard owes={settle([...items, ...sent.map((x) => ({ amount: x.amount, paid_by: x.from, split_among: [x.to] }))], members).filter((t) => t.from === me)} onSent={(t) => act((who) => send(t, who))} />}
       <Receipt id={id} name={trip.name} date={trip.start_date} members={members} items={items} sent={sent} log={log}
         onDetail={setDetail}
         onAsk={async (left) => { const r = await askToSettle(trip.name, left, "", me); if (r === "copied") setErr("정산 요청을 복사했어요 · 카톡에 붙여 넣어 주세요"); }}

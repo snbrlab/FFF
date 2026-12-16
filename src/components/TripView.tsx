@@ -209,7 +209,7 @@ export default function TripView({ id }: { id: string }) {
   const krw = (e: Expense) => krwOf(e, trip, live);
   const total = exps.filter((e) => e.category !== SETTLE && e.category !== POT_IN).reduce((a, e) => a + krw(e), 0); // 공금 걷기는 쓴 돈이 아님
   const transfers = settle(exps.map((e) => ({ ...e, amount: krw(e) })), members), left = transfers.length;
-  const owes = transfers.filter((t) => t.from === nick); // 맨 위 내 송금 카드
+  const owes = transfers.filter((t) => t.from === nick); // 맨 위 내 송금 카드 — 정산 요청 링크(#settle)로 왔을 때만 (늘 떠 있으면 정 없어서)
 
   const serverNow = Date.now() + offset; // 5초 폴링마다 다시 그려져서 문 상태도 따라 바뀐다
   const here = (m: string) => hereOf(visits, m, serverNow);
@@ -245,7 +245,7 @@ export default function TripView({ id }: { id: string }) {
               className="compact rounded bg-ink px-2.5 py-1.5 text-sm text-brick">{unitOf(nick, members)}호 {nick}</button>
           </div>
         </div>
-        <OweCard owes={owes} onSent={async (t) => { const e = await recordSent(db, trip, t, nick); if (e) alert(e.message); else if (e === false) load(); }} />
+        {jump && <OweCard owes={owes} onSent={async (t) => { const e = await recordSent(db, trip, t, nick); if (e) alert(e.message); else if (e === false) load(); }} />}
       </>}
       side={<GuestCover count={book.length} onOpen={() => setGbOpen(!gbOpen)} />}
       footer={<>
