@@ -37,7 +37,7 @@ async function loadBooks(session: Session | null): Promise<Book[]> {
   // 입주한 집·영수증(영수증도 이름을 고르면 입주) + 아직 입주 안 한 옛 영수증은 꽂이에서 이 기기에서 고른 이름으로
   const houses = ((data ?? []) as { id: string }[]).map((t) => ({ id: t.id, nick: "" }));
   const seen = new Set(houses.map((h) => h.id));
-  const receipts = syncShelf(session).filter((r) => !seen.has(r.id))
+  const receipts = (await syncShelf(session)).filter((r) => !seen.has(r.id))
     .map((r) => ({ id: r.id, nick: (() => { try { return localStorage.getItem(`cc:nick:${r.id}`) ?? ""; } catch { return ""; } })() })).filter((r) => r.nick);
   const snaps = await Promise.all([...houses, ...receipts].map(async ({ id, nick }) => {
     const { data: s } = await tripClient(id).rpc("trip_snapshot");

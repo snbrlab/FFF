@@ -7,7 +7,7 @@
     "prebuild": "node scripts/fetch-fonts.mjs",
     "build": "next build",
     "start": "next start",
-    "test": "tsx src/lib/settle.test.ts && tsx src/lib/me.test.ts"
+    "test": "tsx src/lib/settle.test.ts && tsx src/lib/me.test.ts && tsx src/lib/synced.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.78.0",

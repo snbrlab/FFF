@@ -117,9 +117,9 @@ export default function Home() {
     anonClient().rpc("my_trips").then(({ data }) => { setMineReady(true); if (Array.isArray(data)) setMine((data as (Entry & { kind?: string })[]).filter((t) => t.kind !== "receipt")); });
   }, [session]);
   // 꽂이(영수증): 로그인하면 계정 꽂이와 이 기기 꽂이를 합쳐서 보여 준다 (로그인 전엔 이 기기 것)
-  useEffect(() => { setSlips(syncShelf(session)); }, [session]);
+  useEffect(() => { syncShelf(session).then(setSlips); }, [session]);
   const [visits, setVisits] = useState<Visit[]>([]); // 놀러 간 집 (집들이)
-  useEffect(() => { setVisits(syncVisits(session)); }, [session]);
+  useEffect(() => { syncVisits(session).then(setVisits); }, [session]);
 
   const save = (list: Entry[]) => { setRecent(list); try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {} };
   useEffect(() => {

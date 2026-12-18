@@ -125,6 +125,15 @@ export default function LabTown() {
         </ul>
       </section>
       <section>
+        <h2 className="mb-1 font-title text-lg">선 비교</h2>
+        <p className="mb-3 text-xs text-ink/55">지금 선 2 · 얇은 선 1.2 · 선 없음 (같은 집)</p>
+        {([["지금 (선 2)", ""], ["얇은 선 (1.2)", "[&_svg_*]:[stroke-width:1.2px]"], ["선 없음", "[&_svg_*]:[stroke:none]"]] as const).map(([n, cls]) => (
+          <div key={n} className={`mb-4 ${cls}`}>
+            <p className="mb-1 text-sm text-ink/70">{n}</p>
+            <ul className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2">{[TRIPS[1], TRIPS[5], { id: "jpx", name: "도쿄", region: "jp", start_date: ymd(4), end_date: ymd(6) }, { id: "phx", name: "세부", region: "ph", start_date: ymd(2), end_date: ymd(5) }, { id: "mnx", name: "몽골", region: "mn", start_date: ymd(40), end_date: ymd(48) }, { id: "aex", name: "두바이", region: "ae", start_date: ymd(9), end_date: ymd(12) }].map((t) => <li key={t.id}><HouseArt t={t} /></li>)}</ul>
+          </div>))}
+      </section>
+      <section>
         <h2 className="mb-1 font-title text-lg">해외 집 · 여행 기간별</h2>
         <p className="mb-3 text-xs text-ink/55">당일 · 1~6박 · 7일 이상</p>
         {([["jp", "일본"], ["cn", "중화권 (대만)"], ["eu", "유럽 (프랑스)"], ["us", "미국"], ["sea", "동남아 (필리핀)"], ["mn", "몽골"], ["me", "중동 (두바이)"]] as const).map(([lk, n]) => {

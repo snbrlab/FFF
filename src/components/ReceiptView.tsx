@@ -127,7 +127,7 @@ export default function ReceiptView({ id }: { id: string }) {
     if (!confirm(`'${trip!.name}' 영수증을 찢을까요?\n같이한 사람 모두에게서 사라지고, 되돌릴 수 없어요.\n(내 꽂이에서만 빼려면 구멍가게 꽂이의 ✕)`)) return;
     const { data, error } = await db.from("trips").delete().eq("id", id).select("id");
     if (error || !data?.length) return setErr(error?.message ?? "아직 찢을 수 없어요 (준비 중)");
-    forgetReceipt(id, session);
+    await forgetReceipt(id, session);
     location.href = "/shop";
   }
   async function addPerson() {

@@ -9,7 +9,7 @@ export default function ShopPage() {
   const [slips, setSlips] = useState<Slip[] | null>(null);
   const { session } = useSession();
   // 꽂이: 로그인하면 계정 꽂이와 이 기기 꽂이를 합쳐서 (로그인 전엔 이 기기 것)
-  useEffect(() => { setSlips(syncShelf(session)); }, [session]);
+  useEffect(() => { syncShelf(session).then(setSlips); }, [session]);
   return (
     <main className="mx-auto max-w-md px-3 pb-24 pt-[calc(env(safe-area-inset-top)+12px)]">
       <nav className="mb-5"><a href="/" className="compact rounded-full bg-ink/10 px-3 py-1.5 text-sm">← 동네로</a></nav>
