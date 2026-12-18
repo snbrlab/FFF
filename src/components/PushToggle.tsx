@@ -13,7 +13,12 @@ async function save(reg: ServiceWorkerRegistration) {
   const j = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
   const { error } = await anonClient().rpc("save_push", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
   if (error) throw error;
+  // 주소가 바뀌었으면 이 폰의 옛 주소는 지운다(안 지우면 옛 주소도 살아 있어서 알림이 두 번 온다)
+  let old: string | null = null;
+  try { old = localStorage.getItem(EP); localStorage.setItem(EP, j.endpoint); } catch {}
+  if (old && old !== j.endpoint) await anonClient().rpc("drop_push", { p_endpoint: old });
 }
+const EP = "cc:push:ep";
 
 // 알림 상태·켜기·끄기 (우편함 종과 첫 화면 안내가 같이 쓴다)
 export function usePush() {

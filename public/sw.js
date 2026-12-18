@@ -2,7 +2,7 @@
 self.addEventListener("push", (e) => {
   let d = { title: "3F", body: "새 쪽지가 왔어요", url: "/me" };
   try { d = { ...d, ...e.data.json() }; } catch {}
-  e.waitUntil(self.registration.showNotification(d.title, { body: d.body, icon: "/icon-192.png", badge: "/icon-192.png", data: { url: d.url } }));
+  e.waitUntil(self.registration.showNotification(d.title, { body: d.body, icon: "/icon-192.png", badge: "/icon-192.png", tag: d.tag, data: { url: d.url } }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

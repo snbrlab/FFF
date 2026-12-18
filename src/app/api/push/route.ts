@@ -1,6 +1,7 @@
 // 푸시 보내기 (0027): DB 쪽지 트리거(pg_net)가 부른다. 비밀값(PUSH_SECRET = push_config.secret)이 맞을 때만,
 // 받는 사람 구독들을 push_targets(비밀값)로 받아 web-push 로 보낸다. 사라진 구독(404/410)은 push_gone 으로 지운다. Supabase 비밀 키는 안 쓴다
 import webpush from "web-push";
+import { createHash } from "crypto";
 import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
@@ -27,7 +28,8 @@ export async function POST(req: Request) {
   const { data } = await db.rpc("push_targets", { p_secret: secret, p_user: msg.to_user });
   const subs = (data ?? []) as { endpoint: string; p256dh: string; auth: string }[];
   webpush.setVapidDetails("https://f-f-f.vercel.app", pub, priv);
-  const payload = JSON.stringify(note(msg));
+  // tag = 같은 쪽지면 같은 값 → 한 폰에 두 번 도착해도 알림 하나로 겹친다
+  const payload = JSON.stringify({ ...note(msg), tag: createHash("md5").update(JSON.stringify(msg)).digest("hex").slice(0, 16) });
   await Promise.all(subs.map((s) => webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 86400 })
     .catch((e: { statusCode?: number }) => { if (e.statusCode === 404 || e.statusCode === 410) return db.rpc("push_gone", { p_secret: secret, p_endpoint: s.endpoint }); })));
   return Response.json({ sent: subs.length });
