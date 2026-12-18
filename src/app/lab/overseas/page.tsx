@@ -18,7 +18,7 @@ const fakeDb: SupabaseClient = new Proxy(() => {}, {
   apply: () => fakeDb,
 }) as unknown as SupabaseClient;
 
-const SAMPLES = [["kr", "강릉 먹방"], ["jp", "도쿄 3박"], ["tw", "타이베이"], ["fr", "파리 신혼"], ["us", "뉴욕"], ["ph", "세부 다이빙"]] as const;
+const SAMPLES = [["kr", "강릉 먹방"], ["jp", "도쿄 3박"], ["tw", "타이베이"], ["fr", "파리 신혼"], ["us", "뉴욕"], ["ph", "세부 다이빙"], ["mn", "몽골 별 보기"], ["ae", "두바이"]] as const;
 const members = ["지수", "민호", "서연", "하늘"];
 const trip: Trip = { id: "lab", name: "세부 다이빙", start_date: "2026-12-20", end_date: "2026-12-23", members, region: "ph", currency: "PHP",
   rates: { USD: { r: 1395, by: "민호", at: "2026-12-04" } } };

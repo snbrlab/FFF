@@ -127,8 +127,8 @@ export default function LabTown() {
       <section>
         <h2 className="mb-1 font-title text-lg">해외 집 · 여행 기간별</h2>
         <p className="mb-3 text-xs text-ink/55">당일 · 1~6박 · 7일 이상</p>
-        {([["jp", "일본"], ["cn", "중화권 (대만)"], ["eu", "유럽 (프랑스)"], ["us", "미국"], ["sea", "동남아 (필리핀)"]] as const).map(([lk, n]) => {
-          const r = { jp: "jp", cn: "tw", eu: "fr", us: "us", sea: "ph" }[lk];
+        {([["jp", "일본"], ["cn", "중화권 (대만)"], ["eu", "유럽 (프랑스)"], ["us", "미국"], ["sea", "동남아 (필리핀)"], ["mn", "몽골"], ["me", "중동 (두바이)"]] as const).map(([lk, n]) => {
+          const r = { jp: "jp", cn: "tw", eu: "fr", us: "us", sea: "ph", mn: "mn", me: "ae" }[lk];
           return <div key={lk} className="mb-4">
             <p className="mb-1 text-sm text-ink/70">{n}</p>
             <ul className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2">{[[0, 0], [3, 5], [20, 33]].map(([a, b]) => (

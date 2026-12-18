@@ -8,6 +8,7 @@ import type { Look } from "@/lib/region";
 
 // 나라별 지붕 (해외 집). 0~100 좌표, 지붕 칸 크기에 맞춰 늘린다. 동네의 작은 집도 같은 모양을 쓴다.
 // kr 벽돌 박공 · jp 휘어 내린 기와 · cn 끝이 들린 처마 + 붉은 용마루 · eu 망사르드(파리 지붕) · us 꺾인 박공(갬브럴, 미국 시골집) + 흰 테두리 · sea 방갈로 초가 + 술 장식 + 야자수
+export const STRAW = "#DFBE6E"; // 동남아 초가: 밝은 볏짚 (12-18 "칙칙하다" → 올리브 섞인 색에서)
 const fringe = Array.from({ length: 17 }, (_, i) => `L${100 - i * 6.25} ${i % 2 ? 100 : 94}`).join("");
 export const ROOF: Record<Look, { d: string; fill: string; extra?: string; extraFill?: string; dark?: boolean; chimney?: boolean; lines?: "h" | "v" }> = {
   kr: { d: "M50 0L100 100H0Z", fill: "var(--color-brick)", chimney: true },
@@ -15,7 +16,10 @@ export const ROOF: Record<Look, { d: string; fill: string; extra?: string; extra
   cn: { d: "M28 10H72C76 52 88 76 100 68L96 100H4L0 68C12 76 24 52 28 10Z", fill: "var(--color-m3)", extra: "M24 4H76V12H24Z", extraFill: "var(--color-brick)", lines: "h" },
   eu: { d: "M20 6H80L97 100H3Z", fill: "var(--color-m1)", extra: "M18 2H82V8H18Z", extraFill: "var(--color-ink)", dark: true, chimney: true },
   us: { d: "M30 4H70L92 46L100 100H0L8 46Z", fill: "var(--color-m5)", lines: "h", dark: true, extra: "M30 4H70L92 46L100 100H0L8 46Z M31.5 6.5H68.5L89.8 47L97.6 100H2.4L10.2 47Z", extraFill: "#fff" }, // 흰 테두리 (안쪽 구멍 evenodd)
-  sea: { d: `M50 0L100 94${fringe}L0 94Z`, fill: "color-mix(in srgb, var(--color-m3) 65%, var(--color-m2))", lines: "v", extra: "M91 96C90 70 91 42 87 22H89.5C93.5 42 93.5 70 94 96Z M88 21C81 13 74 15 70 22C76 17 83 18 88 21Z M88 21C95 13 99 15 100 21C97 17 93 18 88 21Z M88 21C86 11 81 7 76 7C81 10 85 14 88 21Z M88 21C91 11 95 8 99 8C95 11 91 15 88 21Z", extraFill: "color-mix(in srgb, var(--color-m2) 60%, black)" }, // 방갈로 초가 + 오른쪽 야자수
+  sea: { d: `M50 0L100 94${fringe}L0 94Z`, fill: STRAW, lines: "v", extra: "M91 96C90 70 91 42 87 22H89.5C93.5 42 93.5 70 94 96Z M88 21C81 13 74 15 70 22C76 17 83 18 88 21Z M88 21C95 13 99 15 100 21C97 17 93 18 88 21Z M88 21C86 11 81 7 76 7C81 10 85 14 88 21Z M88 21C91 11 95 8 99 8C95 11 91 15 88 21Z", extraFill: "var(--color-m5)" }, // 방갈로 초가 + 오른쪽 야자수
+// 12-18 추가: mn 몽골 게르(둥근 천막 지붕 + 천창 + 벽돌 띠) · me 중동(평지붕 청록 난간 + 금빛 돔 + 꼭대기 첨탑)
+  mn: { d: "M0 100C6 62 26 30 50 24C74 30 94 62 100 100Z", fill: "var(--color-m1)", dark: true, extra: "M38 16H62V26H38Z M2 92C3 88 4 86 5 84H95C96 86 97 88 98 92Z", extraFill: "var(--color-brick)" },
+  me: { d: "M22 64C22 14 78 14 78 64Z", fill: "var(--color-m3)", dark: true, extra: "M0 100V64H100V100Z M49 2H51V17H49Z", extraFill: "var(--color-m5)" }, // 금빛 돔 + 청록 난간(흰 글씨가 보이게)
 };
 // 지붕 모양 SVG 조각 (지붕 칸·작은 집 공용). 무늬 줄은 기와(가로)·초가(세로) 느낌
 export function RoofShape({ look }: { look: Look }) {
