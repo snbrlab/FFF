@@ -59,22 +59,22 @@ function LongHouse({ t, kind }: { t: Entry; kind: "tall" | "wing" | "house2" }) 
   const h = hash(t.id), roof = `var(--color-m${h % 6})`, dark = `color-mix(in srgb, ${roof} 70%, black)`;
   const d = dday(t), during = d <= 0, L = { stroke: "var(--color-ink)", strokeWidth: 2, strokeLinejoin: "round" as const };
   const win = (x: number, y: number) => <rect key={`${x}-${y}`} x={x} y={y} width="17" height="14" rx="1.5" style={{ fill: "var(--color-blush)" }} {...L} />;
-  const door = (x: number) => during
-    ? <><path d={`M${x} 91V71a8 8 0 0 1 16 0v20z`} fill="var(--color-ink)" {...L} /><path d={`M${x} 91V71l-5 2v20z`} style={{ fill: roof }} {...L} /></>
-    : <path d={`M${x} 91V71a8 8 0 0 1 16 0v20z`} style={{ fill: roof }} {...L} />;
-  // C 2층 단독주택: 넓은 1층 + 왼쪽에 좁은 2층(박공 지붕) + 오른쪽 1층 위 낮은 처마 지붕, 문은 처마 밑
+  const door = (x: number, top = 71) => during
+    ? <><path d={`M${x} 91V${top}a8 8 0 0 1 16 0v${91 - top}z`} fill="var(--color-ink)" {...L} /><path d={`M${x} 91V${top}l-5 2v${91 - top}z`} style={{ fill: roof }} {...L} /></>
+    : <path d={`M${x} 91V${top}a8 8 0 0 1 16 0v${91 - top}z`} style={{ fill: roof }} {...L} />;
+  // C 2층 단독주택(12-18 사용자 참고 그림): 좁은 2층(박공 지붕·창문 하나)을 가운데 얹고, 층 사이에 1층 폭 전체 처마 지붕, 1층은 문 + 창문 하나
   if (kind === "house2") return (
     <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
-      <rect x="54" y="12" width="9" height="18" style={{ fill: dark }} {...L} />
-      <rect x="10" y="62" width="98" height="29" fill="#fff" {...L} />
-      <polygon points="70,48 114,62 70,62" style={{ fill: dark }} {...L} />
-      <rect x="14" y="38" width="58" height="24" fill="#fff" {...L} />
-      <polygon points="43,8 80,38 6,38" style={{ fill: roof }} {...L} />
-      {win(20, 44)}{win(47, 44)}
-      {win(18, 70)}{win(44, 70)}
-      {door(84)}
-      {d >= 1 && d <= 7 && <Suitcase x={76} c="#F3C969" />}
-      {d === 1 && <Suitcase x={66} c="var(--color-m1)" />}
+      <rect x="18" y="60" width="84" height="31" fill="#fff" {...L} />
+      <rect x="66" y="7" width="9" height="18" style={{ fill: dark }} {...L} />
+      <rect x="27" y="27" width="54" height="24" fill="#fff" {...L} />
+      <polygon points="54,3 92,28 16,28" style={{ fill: roof }} {...L} />
+      <polygon points="22,48 98,48 111,61 9,61" style={{ fill: roof }} {...L} />
+      {win(45.5, 32)}
+      {win(70, 69)}
+      {door(34, 76)}
+      {d >= 1 && d <= 7 && <Suitcase x={58} c="#F3C969" />}
+      {d === 1 && <Suitcase x={26} c="var(--color-m1)" />}
     </svg>
   );
   if (kind === "tall") return (
