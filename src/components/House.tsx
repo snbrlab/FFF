@@ -143,7 +143,7 @@ export function Roof({ title, subtitle, look = "kr", flag }: { title: string; su
 // 앱 하단 폰트 출처
 export function Credits() {
   return (
-    <p className="mt-6 text-center text-[11px] text-ink/40">폰트 Cloudsofa 남김체 · 흥국생명 이서윤체 · © 2026 snbrlab</p>
+    <p className="mt-6 text-center text-[11px] text-ink/40">폰트 Cloudsofa 남김체 · 흥국생명 이서윤체 · © 2026 snbrlab · <a href="/privacy" className="underline">개인정보 처리방침</a></p>
   );
 }
 

@@ -45,7 +45,7 @@ export function kakaoStart(): string {
     st ||= rand();
     try { localStorage.setItem(NONCE, st); } catch { return "이 브라우저가 저장소를 막고 있어요 (개인정보 보호 모드?)"; }
     const q = new URLSearchParams({ client_id: rest, redirect_uri: `${location.origin}/api/kakao/callback`, response_type: "code",
-      scope: "openid profile_nickname profile_image", state: `${location.pathname}${location.search}|${st}` });
+      scope: "openid profile_nickname", state: `${location.pathname}${location.search}|${st}` });
     if (isStandalone()) q.set("prompt", "login");
     location.assign(`https://kauth.kakao.com/oauth/authorize?${q}`);
     return "";

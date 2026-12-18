@@ -52,7 +52,7 @@ export default function Gate({ lobby, err }: { lobby?: Lobby | null; err?: strin
       {(startErr || err) && <p className="mt-3 text-sm text-m0">{startErr || err}</p>}
       {stuck && <p className="mt-3 text-xs leading-relaxed text-ink/60">카카오 화면이 안 뜨나요? 한 번 더 눌러 주세요.<br />그래도 안 되면 이 줄을 알려 주세요:
         <span className="mt-1 block break-all font-mono text-[10px] text-ink/45">{isStandalone() ? "홈화면앱" : "브라우저"} · {navigator.userAgent.match(/OS [\d_]+|Android [\d.]+/)?.[0] ?? "?"} · {navigator.userAgent.match(/(CriOS|FxiOS|KAKAOTALK|Version)\/[\d.]+/)?.[0] ?? ""}</span></p>}
-      <p className="mt-4 text-xs leading-relaxed text-ink/45">카카오 닉네임만 받아요 (이메일·전화번호 X).<br />폰을 바꿔도 로그인하면 내 집들이 그대로 보여요.</p>
+      <p className="mt-4 text-xs leading-relaxed text-ink/45">카카오 닉네임만 받아요 (이메일·전화번호 X).<br />폰을 바꿔도 로그인하면 내 집들이 그대로 보여요.<br /><a href="/privacy" className="underline">개인정보 처리방침</a></p>
     </main>
   );
 }
