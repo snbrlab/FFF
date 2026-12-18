@@ -30,7 +30,7 @@ function Suitcase({ x, c }: { x: number; c: string }) {
 }
 
 // 정리한 집: 지금 그림체(삼각 지붕·창문·아치 문) 그대로, 모든 면에 같은 잉크 선(2, 둥근 모서리) · 폭 3단 · 문 앞 D-day
-type Long = "wide" | "tall" | "wing" | "house2";
+type Long = "wide" | "tall" | "wing" | "house2" | "c1" | "c2" | "c3";
 function NewHouse({ t, long = "wide" }: { t: Entry; long?: Long }) {
   const days = tripDays({ start_date: t.start_date!, end_date: t.end_date! }), h = hash(t.id);
   if (days >= 7 && long !== "wide") return <LongHouse t={t} kind={long} />;
@@ -55,7 +55,7 @@ function NewHouse({ t, long = "wide" }: { t: Entry; long?: Long }) {
 }
 
 // 7일 이상 집: A 2층(폭은 1~6박과 같고 한 층 더) / B 곁채(1~6박보다 작은 본채 + 낮은 지붕 별채)
-function LongHouse({ t, kind }: { t: Entry; kind: "tall" | "wing" | "house2" }) {
+function LongHouse({ t, kind }: { t: Entry; kind: Exclude<Long, "wide"> }) {
   const h = hash(t.id), roof = `var(--color-m${h % 6})`, dark = `color-mix(in srgb, ${roof} 70%, black)`;
   const d = dday(t), during = d <= 0, L = { stroke: "var(--color-ink)", strokeWidth: 2, strokeLinejoin: "round" as const };
   const win = (x: number, y: number) => <rect key={`${x}-${y}`} x={x} y={y} width="17" height="14" rx="1.5" style={{ fill: "var(--color-blush)" }} {...L} />;
@@ -63,6 +63,21 @@ function LongHouse({ t, kind }: { t: Entry; kind: "tall" | "wing" | "house2" }) 
     ? <><path d={`M${x} 91V${top}a8 8 0 0 1 16 0v${91 - top}z`} fill="var(--color-ink)" {...L} /><path d={`M${x} 91V${top}l-5 2v${91 - top}z`} style={{ fill: roof }} {...L} /></>
     : <path d={`M${x} 91V${top}a8 8 0 0 1 16 0v${91 - top}z`} style={{ fill: roof }} {...L} />;
   // C 2층 단독주택(12-18 사용자 참고 그림): 좁은 2층(박공 지붕·창문 하나)을 가운데 얹고, 층 사이에 1층 폭 전체 처마 지붕, 1층은 문 + 창문 하나
+  const pane = (x: number, y: number, w: number, hh: number) => <g key={`p${x}-${y}`}>
+    <rect x={x} y={y} width={w} height={hh} rx="1.5" style={{ fill: "var(--color-blush)" }} {...L} />
+    <path d={`M${x + w / 2} ${y}v${hh}M${x} ${y + hh / 2}h${w}`} stroke="var(--color-ink)" strokeWidth="1.4" /></g>;
+  if (kind === "c1" || kind === "c2" || kind === "c3") return (
+    <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
+      <rect x="18" y="60" width="84" height="31" fill="#fff" {...L} />
+      <rect x="66" y="7" width="9" height="18" style={{ fill: dark }} {...L} />
+      <rect x="27" y="27" width="54" height="24" fill="#fff" {...L} />
+      <polygon points="54,3 92,28 16,28" style={{ fill: roof }} {...L} />
+      <polygon points="22,48 98,48 111,61 9,61" style={{ fill: roof }} {...L} />
+      {kind === "c1" && <>{pane(44, 31, 20, 15)}{pane(68, 67, 20, 15)}{door(34, 76)}</>}
+      {kind === "c2" && <>{win(35, 33)}{win(57, 33)}{win(70, 69)}{door(34, 76)}</>}
+      {kind === "c3" && <>{win(58, 33)}{win(26, 69)}{door(76, 76)}</>}
+    </svg>
+  );
   if (kind === "house2") return (
     <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
       <rect x="18" y="60" width="84" height="31" fill="#fff" {...L} />
@@ -152,11 +167,11 @@ export default function LabTown() {
       </section>
       <section>
         <h2 className="mb-1 font-title text-lg">7일 이상 집 고르기</h2>
-        <p className="mb-3 text-xs text-ink/55">지금 넓은 집 · A 2층 · B 곁채 · C 2층 단독</p>
+        <p className="mb-3 text-xs text-ink/55">C 2층 단독: 지금 · ① 십자 창살 · ② 작은 창 둘 · ③ 엇갈린 창</p>
         {TRIPS.filter((t) => tripDays({ start_date: t.start_date!, end_date: t.end_date! }) >= 7).map((t) => (
           <ul key={t.id} className="mb-4 grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3">
-            {(["wide", "tall", "wing", "house2"] as const).map((k) => <li key={k}><NewHouse t={t} long={k} />
-              <span className="block text-center text-xs text-ink/60">{k === "wide" ? "지금 넓은 집" : k === "tall" ? "A 2층" : k === "wing" ? "B 곁채" : "C 2층 단독"} · {t.name}</span></li>)}
+            {(["house2", "c1", "c2", "c3"] as const).map((k) => <li key={k}><NewHouse t={t} long={k} />
+              <span className="block text-center text-xs text-ink/60">{({ house2: "C 지금", c1: "① 십자 창살", c2: "② 작은 창 둘", c3: "③ 엇갈린 창" } as Record<string, string>)[k]} · {t.name}</span></li>)}
           </ul>))}
       </section>
     </main>
