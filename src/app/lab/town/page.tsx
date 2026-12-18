@@ -24,19 +24,19 @@ const hash = (s: string) => [...s].reduce((a, c) => a + c.charCodeAt(0), 0);
 // 짐 가방 (같은 선 굵기)
 function Suitcase({ x, c }: { x: number; c: string }) {
   return <g transform={`translate(${x} 0)`}>
-    <path d="M-2.5 79v-3h5v3" fill="none" stroke="var(--color-ink)" strokeWidth="2" strokeLinejoin="round" />
-    <rect x="-6" y="79" width="12" height="11.5" rx="2" fill={c} stroke="var(--color-ink)" strokeWidth="2" />
+    <path d="M-2.5 79v-3h5v3" fill="none" stroke="var(--color-ink)" strokeWidth="1.7" strokeLinejoin="round" />
+    <rect x="-6" y="79" width="12" height="11.5" rx="2" fill={c} stroke="var(--color-ink)" strokeWidth="1.7" />
   </g>;
 }
 
-// 정리한 집: 지금 그림체(삼각 지붕·창문·아치 문) 그대로, 모든 면에 같은 잉크 선(2.5, 둥근 모서리) · 폭 3단 · 문 앞 D-day
+// 정리한 집: 지금 그림체(삼각 지붕·창문·아치 문) 그대로, 모든 면에 같은 잉크 선(2, 둥근 모서리) · 폭 3단 · 문 앞 D-day
 function NewHouse({ t }: { t: Entry }) {
   const days = tripDays({ start_date: t.start_date!, end_date: t.end_date! }), h = hash(t.id);
   const W = days === 1 ? 60 : days < 7 ? 84 : 104, x0 = (120 - W) / 2;
   const roof = `var(--color-m${h % 6})`, dark = `color-mix(in srgb, ${roof} 70%, black)`;
   const wins = days === 1 ? [x0 + 7] : days < 7 ? [x0 + 8, x0 + W - 25] : [x0 + 7, x0 + W - 50, x0 + W - 24]; // 창문 = 1·2·3 (사람 수와 무관)
   const doorX = days < 7 ? (days === 1 ? x0 + W - 22 : 52) : x0 + 31;
-  const d = dday(t), during = d <= 0, L = { stroke: "var(--color-ink)", strokeWidth: 2.5, strokeLinejoin: "round" as const };
+  const d = dday(t), during = d <= 0, L = { stroke: "var(--color-ink)", strokeWidth: 2, strokeLinejoin: "round" as const };
   return (
     <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
       <rect x={x0 + W - 22} y="16" width="10" height="24" style={{ fill: dark }} {...L} />
@@ -46,7 +46,6 @@ function NewHouse({ t }: { t: Entry }) {
       {during
         ? <><path d={`M${doorX} 91V71a8 8 0 0 1 16 0v20z`} fill="var(--color-ink)" {...L} /><path d={`M${doorX} 91V71l-5 2v20z`} style={{ fill: roof }} {...L} /></>
         : <path d={`M${doorX} 91V71a8 8 0 0 1 16 0v20z`} style={{ fill: roof }} {...L} />}
-      {d === 1 && <circle cx={doorX + 8} cy="58" r="3" fill="#F3C969" {...L} strokeWidth={2} />}
       {d >= 1 && d <= 7 && <Suitcase x={doorX + 24} c="#F3C969" />}
       {d === 1 && <Suitcase x={doorX + 38 > x0 + W ? doorX - 10 : doorX + 38} c="var(--color-m1)" />}
     </svg>
@@ -94,7 +93,7 @@ export default function LabTown() {
       </section>
       <section>
         <h2 className="mb-1 font-title text-lg">정리한 집</h2>
-        <p className="mb-3 text-xs text-ink/55">지금 그림체 그대로 · 선 굵기 하나로 · 폭 = 당일 · 1~6박 · 7일 이상 (창문 1·2·3) · 문 앞: D-7 가방 하나 · D-1 가방 둘 + 문등 · 여행 중 문 열림. PC 는 마우스 올리면 ⋯, 폰은 꾹 누르기</p>
+        <p className="mb-3 text-xs text-ink/55">지금 그림체 그대로 · 선 굵기 하나로 · 폭 = 당일 · 1~6박 · 7일 이상 (창문 1·2·3) · 문 앞: D-7 가방 하나 · D-1 가방 둘 · 여행 중 문 열림. PC 는 마우스 올리면 ⋯, 폰은 꾹 누르기</p>
         <ul className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-x-4 gap-y-5">
           {TRIPS.map((t) => <Card key={t.id} t={t} />)}
         </ul>
