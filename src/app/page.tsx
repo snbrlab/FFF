@@ -287,7 +287,7 @@ export default function Home() {
       {loaded && town.length === 0 && <p className="py-6 text-center text-sm text-ink/45">아직 빈 동네예요</p>}
       {town.length > 0 && <>
         {/* ✕ 설명은 버튼 title 에. 다녀온 집(끝난 여행)은 내 집 장식장으로 간다 */}
-        <p className="mb-2 flex items-baseline justify-between"><span className="font-title text-lg">우리 집들</span>
+        <p className="mb-2 flex items-baseline justify-between"><span className="font-title text-lg">우리 동네</span>
           {archived > 0 && <a href="/me" className="text-xs text-ink/50 underline decoration-ink/25 underline-offset-2">다녀온 집 {archived}채</a>}</p>
         <ul className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-x-4 gap-y-6 md:grid-cols-3">
           {town.map((t) => <MiniHouse key={t.id} t={t} onRemove={() => remove(t)} paint={myRoofs[t.id]} onPaint={() => setPainting(t)} />)}
