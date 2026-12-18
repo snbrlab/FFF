@@ -30,7 +30,7 @@ function Suitcase({ x, c }: { x: number; c: string }) {
 }
 
 // 정리한 집: 지금 그림체(삼각 지붕·창문·아치 문) 그대로, 모든 면에 같은 잉크 선(2, 둥근 모서리) · 폭 3단 · 문 앞 D-day
-type Long = "wide" | "tall" | "wing" | "house2" | "c1" | "c2" | "c3" | "d" | "e";
+type Long = "wide" | "tall" | "wing" | "house2" | "c1" | "c2" | "c3" | "d" | "e" | "e1" | "e2" | "e3";
 function NewHouse({ t, long = "e" }: { t: Entry; long?: Long }) {
   const days = tripDays({ start_date: t.start_date!, end_date: t.end_date! }), h = hash(t.id);
   if (days >= 7 && long !== "wide") return <LongHouse t={t} kind={long} />;
@@ -71,7 +71,19 @@ function LongHouse({ t, kind }: { t: Entry; kind: Exclude<Long, "wide"> }) {
     <rect x={x} y={y} width={w} height="11" rx="1.5" style={{ fill: "var(--color-blush)" }} {...L} />
     {Array.from({ length: n - 1 }, (_, i) => <path key={i} d={`M${x + (w / n) * (i + 1)} ${y}v11`} stroke="var(--color-ink)" strokeWidth="1.4" />)}</g>;
   // E 양날개 집(12-18 사용자 참고 그림 4): 가운데 높은 2층(V자 지붕 띠·세로 창 둘) + 층 사이 처마 + 양옆 낮은 별채(창 하나씩)
-  if (kind === "e") return (
+  // 창문 모양: 0 = 지금 네모 / 1 = 아치(문과 맞춤) / 2 = 창턱 + 빛 빗금 / 3 = 가는 십자 창살 + 창턱. 크기는 한 가지(w×h)
+  const pretty = (x: number, y: number, w: number, h: number, st: number) => {
+    const glass = { fill: "var(--color-blush)" }, r = w / 2;
+    return <g key={`e${x}-${y}`}>
+      {st === 1 ? <path d={`M${x} ${y + h}V${y + r}a${r} ${r} 0 0 1 ${w} 0V${y + h}z`} style={glass} {...L} />
+        : <rect x={x} y={y} width={w} height={h} rx={st ? 1 : 1.5} style={glass} {...L} />}
+      {st === 1 && <path d={`M${x + r} ${y + 1}V${y + h}`} stroke="var(--color-ink)" strokeWidth="1.3" />}
+      {st === 2 && <path d={`M${x + 3} ${y + h - 4}l${w * 0.45} ${-(h - 7)}`} stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />}
+      {st === 3 && <path d={`M${x + r} ${y}V${y + h}M${x} ${y + h / 2}H${x + w}`} stroke="var(--color-ink)" strokeWidth="1.2" />}
+      {(st === 2 || st === 3) && <rect x={x - 2} y={y + h} width={w + 4} height="2.6" rx=".8" fill="#fff" {...L} strokeWidth={1.6} />}
+    </g>;
+  };
+  if (kind === "e" || kind === "e1" || kind === "e2" || kind === "e3") { const st = kind === "e" ? 0 : Number(kind[1]); const ww = 13, wh = st === 1 ? 17 : 14; return (
     <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
       <rect x="5" y="65" width="26" height="26" fill="#fff" {...L} />
       <rect x="89" y="65" width="26" height="26" fill="#fff" {...L} />
@@ -79,17 +91,16 @@ function LongHouse({ t, kind }: { t: Entry; kind: Exclude<Long, "wide"> }) {
       <polygon points="89,57 109,57 119,66 89,66" style={{ fill: dark }} {...L} />
       <polygon points="31,35 60,10 89,35 89,91 31,91" fill="#fff" {...L} />
       <polygon points="60,3 97,35 97,41 60,10 23,41 23,35" style={{ fill: roof }} {...L} />
-      <rect x="39" y="34" width="15" height="19" rx="1.5" style={{ fill: "var(--color-blush)" }} {...L} />
-      <rect x="66" y="34" width="15" height="19" rx="1.5" style={{ fill: "var(--color-blush)" }} {...L} />
+      {st === 0 ? <><rect x="39" y="34" width="15" height="19" rx="1.5" style={{ fill: "var(--color-blush)" }} {...L} /><rect x="66" y="34" width="15" height="19" rx="1.5" style={{ fill: "var(--color-blush)" }} {...L} /></>
+        : <>{pretty(40, 52 - wh - 2, ww, wh, st)}{pretty(67, 52 - wh - 2, ww, wh, st)}</>}
       <polygon points="31,55 89,55 101,64 19,64" style={{ fill: roof }} {...L} />
-      <rect x="11" y="71" width="14" height="10" rx="1.5" style={{ fill: "var(--color-blush)" }} {...L} />
-      <rect x="95" y="71" width="14" height="10" rx="1.5" style={{ fill: "var(--color-blush)" }} {...L} />
-      <rect x="62" y="70" width="20" height="13" rx="1.5" style={{ fill: "var(--color-blush)" }} {...L} />
+      {st === 0 ? <><rect x="11" y="71" width="14" height="10" rx="1.5" style={{ fill: "var(--color-blush)" }} {...L} /><rect x="95" y="71" width="14" height="10" rx="1.5" style={{ fill: "var(--color-blush)" }} {...L} /><rect x="62" y="70" width="20" height="13" rx="1.5" style={{ fill: "var(--color-blush)" }} {...L} /></>
+        : <>{pretty(11.5, 86 - wh, ww, wh, st)}{pretty(95.5, 86 - wh, ww, wh, st)}{pretty(65.5, 86 - wh, ww, wh, st)}</>}
       {door(38, 76)}
       {d >= 1 && d <= 7 && <Suitcase x={60} c="#F3C969" />}
       {d === 1 && <Suitcase x={18} c="var(--color-m1)" />}
     </svg>
-  );
+  ); }
   if (kind === "d") return (
     <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
       <rect x="74" y="9" width="9" height="18" style={{ fill: dark }} {...L} />
@@ -204,11 +215,11 @@ export default function LabTown() {
       </section>
       <section>
         <h2 className="mb-1 font-title text-lg">7일 이상 집 고르기</h2>
-        <p className="mb-3 text-xs text-ink/55">D 2층 상자집 · E 양날개 집 (위 "정리한 집" 칸의 제주·유럽은 E)</p>
+        <p className="mb-3 text-xs text-ink/55">E 양날개 집 창문: 지금 · ① 아치 · ② 창턱 + 빛 · ③ 십자 창살 + 창턱 (크기 하나로)</p>
         {TRIPS.filter((t) => tripDays({ start_date: t.start_date!, end_date: t.end_date! }) >= 7).map((t) => (
           <ul key={t.id} className="mb-4 grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3">
-            {(["d", "e"] as const).map((k) => <li key={k}><NewHouse t={t} long={k} />
-              <span className="block text-center text-xs text-ink/60">{({ d: "D 2층 상자집", e: "E 양날개 집" } as Record<string, string>)[k]} · {t.name}</span></li>)}
+            {(["e", "e1", "e2", "e3"] as const).map((k) => <li key={k}><NewHouse t={t} long={k} />
+              <span className="block text-center text-xs text-ink/60">{({ e: "E 지금 창", e1: "① 아치 창", e2: "② 창턱 + 빛", e3: "③ 십자 창살 + 창턱" } as Record<string, string>)[k]} · {t.name}</span></li>)}
           </ul>))}
       </section>
     </main>
