@@ -1,6 +1,7 @@
 // 동네의 작은 집 한 채 (첫 화면 · /lab/overseas · /lab/town)
 // 12-18 정리: 모든 면에 같은 잉크 선(2) · 크기 3종(당일 좁은 집 창 하나 / 1~6박 창 둘 / 7일 이상 날개집 = 가운데 2층 + 처마 + 양옆 별채, 창살 없는 아치 창)
 // 해외 집 = 국내와 같은 크기 3종 + 나라 지붕(ForeignRoof, 같은 선 굵기, 몸체에 맞춰 늘이고 줄임)
+// 색: 벽 미색 #FFFAF3 · 문·굴뚝·별채 지붕 = 지붕색 + 잉크 · 짐 가방·선물은 팔레트 색
 // 문 앞: D-7~D-2 짐 가방 하나 · D-1 둘 · 여행 중 문 열림 / 놀러 간 집은 선물 상자. 🎨 ✕ 대신 ⋯ 메뉴(PC 마우스 올림·오른쪽 클릭 / 폰 꾹 누르기)
 import { useRef, useState } from "react";
 import { matText } from "@/lib/presence";
@@ -12,6 +13,9 @@ import { PaintDef, paintFill, type Paint } from "@/components/RoofPaint";
 export type Entry = { id: string; name: string; start_date?: string; end_date?: string; region?: string };
 
 const L = { stroke: "var(--color-ink)", strokeWidth: 2, strokeLinejoin: "round" as const };
+// 색 (12-18 다듬기): 벽 = 따뜻한 미색(살구 바탕과 어울리게) · 어두운 칸(문·굴뚝·별채 지붕) = 지붕색 + 잉크(검정 대신) · 소품은 팔레트 색만
+const WALL = "#FFFAF3";
+const deep = (c: string) => `color-mix(in srgb, ${c} 68%, var(--color-ink))`;
 const ddayOf = (ymd: string) => { const [y, m, d] = ymd.split("-").map(Number); const n = new Date(); return Math.round((new Date(y, m - 1, d).getTime() - new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime()) / 864e5); };
 const sq = (x: number) => <rect key={x} x={x} y="56" width="17" height="14" rx="1.5" style={{ fill: "var(--color-blush)" }} {...L} />;
 const arch = (x: number, bottom: number) => <path key={`${x}-${bottom}`} d={`M${x} ${bottom}V${bottom - 10.5}a6.5 6.5 0 0 1 13 0V${bottom}z`} style={{ fill: "var(--color-blush)" }} {...L} />;
@@ -23,10 +27,10 @@ function Bag({ x, c }: { x: number; c: string }) {
 }
 function Gift({ x }: { x: number }) {
   return <g transform={`translate(${x} 85)`} aria-hidden>
-    <rect x="-8" y="-4" width="16" height="11" rx="1" fill="#e0607a" stroke="var(--color-ink)" strokeWidth="1.7" />
-    <rect x="-9" y="-7" width="18" height="4.5" rx="1" fill="#e0607a" stroke="var(--color-ink)" strokeWidth="1.7" />
-    <rect x="-1.6" y="-7" width="3.2" height="14" fill="#f6d36b" />
-    <path d="M0 -7 C-6 -13 -9 -8 -4 -7Z M0 -7 C6 -13 9 -8 4 -7Z" fill="#f6d36b" stroke="var(--color-ink)" strokeWidth="1.2" />
+    <rect x="-8" y="-4" width="16" height="11" rx="1" fill="var(--color-brick)" stroke="var(--color-ink)" strokeWidth="1.7" />
+    <rect x="-9" y="-7" width="18" height="4.5" rx="1" fill="var(--color-brick)" stroke="var(--color-ink)" strokeWidth="1.7" />
+    <rect x="-1.6" y="-7" width="3.2" height="14" fill="var(--color-m3)" />
+    <path d="M0 -7 C-6 -13 -9 -8 -4 -7Z M0 -7 C6 -13 9 -8 4 -7Z" fill="var(--color-m3)" stroke="var(--color-ink)" strokeWidth="1.2" />
   </g>;
 }
 
@@ -45,10 +49,10 @@ function ForeignRoof({ look }: { look: Exclude<Look, "kr"> }) {
     <path d="M30 30H90M22 40H98" fill="none" {...thin} />
   </g>;
   if (look === "eu") return <g>
-    <rect x="80" y="8" width="9" height="16" style={{ fill: "color-mix(in srgb, var(--color-m1) 70%, black)" }} {...L} />
+    <rect x="80" y="8" width="9" height="16" style={{ fill: deep("var(--color-m1)") }} {...L} />
     <path d="M30 14H90L105 49H15Z" style={fill} {...L} />
     <rect x="27" y="10" width="66" height="5" rx="1" style={{ fill: "var(--color-ink)" }} {...L} />
-    <path d="M52 41V30L60 24L68 30V41Z" fill="#fff" {...L} />
+    <path d="M52 41V30L60 24L68 30V41Z" fill={WALL} {...L} />
     <rect x="55.5" y="31" width="9" height="8" rx="1" style={{ fill: "var(--color-blush)" }} {...L} strokeWidth={1.6} />
   </g>;
   if (look === "us") return <g>
@@ -59,7 +63,7 @@ function ForeignRoof({ look }: { look: Exclude<Look, "kr"> }) {
   </g>;
   return <g>
     <path d="M110 91C109 70 110 50 106 34" fill="none" stroke="var(--color-ink)" strokeWidth="2" strokeLinecap="round" />
-    <path d="M106 33C99 25 92 26 88 32C94 29 100 30 106 33ZM106 33C112 25 117 26 119 31C115 29 111 30 106 33ZM106 33C104 23 99 19 94 19C99 23 103 27 106 33Z" style={{ fill: "color-mix(in srgb, var(--color-m2) 60%, black)" }} {...L} strokeWidth={1.6} />
+    <path d="M106 33C99 25 92 26 88 32C94 29 100 30 106 33ZM106 33C112 25 117 26 119 31C115 29 111 30 106 33ZM106 33C104 23 99 19 94 19C99 23 103 27 106 33Z" style={{ fill: deep("var(--color-m5)") }} {...L} strokeWidth={1.6} />
     <path d="M60 6L112 47L106 51L100 47L94 51L88 47L82 51L76 47L70 51L64 47L58 51L52 47L46 51L40 47L34 51L28 47L22 51L16 47L8 47Z" style={fill} {...L} />
     <path d="M60 10V47M48 18L40 47M72 18L80 47M36 28L28 47M84 28L92 47" fill="none" {...thin} />
   </g>;
@@ -68,55 +72,67 @@ function ForeignRoof({ look }: { look: Exclude<Look, "kr"> }) {
 // 집 그림만
 export function HouseArt({ t, paint, gift }: { t: Entry; paint?: Paint; gift?: boolean }) {
   const hue = [...t.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 6, pid = `rp-${t.id}`;
-  const base = paint?.c ?? `var(--color-m${hue})`, roof = paint ? paintFill(pid, paint) : base, dark = `color-mix(in srgb, ${base} 70%, black)`;
+  const base = paint?.c ?? `var(--color-m${hue})`, roof = paint ? paintFill(pid, paint) : base, dark = deep(base);
   const look = lookOf(t.region);
   const days = t.start_date && t.end_date ? tripDays({ start_date: t.start_date, end_date: t.end_date }) : 2;
   const d = t.start_date ? ddayOf(t.start_date) : 99, during = d <= 0 && !!t.end_date && ddayOf(t.end_date) >= 0;
   const door = (x: number, top: number) => during
     ? <><path d={`M${x} 91V${top}a8 8 0 0 1 16 0v${91 - top}z`} fill="var(--color-ink)" {...L} /><path d={`M${x} 91V${top}l-5 2v${91 - top}z`} style={{ fill: base }} {...L} /></>
-    : <path d={`M${x} 91V${top}a8 8 0 0 1 16 0v${91 - top}z`} style={{ fill: base }} {...L} />;
-  const front = (a: number, b: number) => gift ? <Gift x={a + 2} /> : <>{d >= 1 && d <= 7 && <Bag x={a} c="#F3C969" />}{d === 1 && <Bag x={b} c="var(--color-m1)" />}</>;
+    : <path d={`M${x} 91V${top}a8 8 0 0 1 16 0v${91 - top}z`} style={{ fill: dark }} {...L} />;
+  const front = (a: number, b: number) => gift ? <Gift x={a + 2} /> : <>{d >= 1 && d <= 7 && <Bag x={a} c="var(--color-m3)" />}{d === 1 && <Bag x={b} c="var(--color-m1)" />}</>;
   const defs = paint && <defs><PaintDef id={pid} paint={paint} /></defs>;
 
   // 해외 집: 국내와 같은 크기 3종 + 나라 지붕(ForeignRoof 는 1~6박 몸체 기준 → 폭·높이를 맞춰 늘이고 줄임, 선 굵기는 그대로)
   if (look !== "kr") {
-    const fill = ROOF[look].fill, fdark = `color-mix(in srgb, ${fill} 70%, black)`;
-    const fit = (cx: number, eave: number, sx: number, sy: number) => <g transform={`translate(${cx} ${eave}) scale(${sx} ${sy}) translate(-60 -47)`} className="[&_*]:[vector-effect:non-scaling-stroke]"><ForeignRoof look={look} /></g>;
+    const fill = ROOF[look].fill, fdark = deep(fill);
+    // 나라 지붕은 1~6박 몸체 기준 그림 → 가로세로 같은 비율로 줄여 곡선이 찌그러지지 않게 (선 굵기는 그대로)
+    const fit = (cx: number, eave: number, k: number) => <g transform={`translate(${cx} ${eave}) scale(${k}) translate(-60 -47)`} className="[&_*]:[vector-effect:non-scaling-stroke]"><ForeignRoof look={look} /></g>;
+    // 나라별 포인트 하나: 일본 장지 미닫이문 · 중화권 붉은 문 + 처마 등 · 유럽 덧창 · 미국 문 위 차양 (동남아는 야자수)
+    const fdoor = (x: number, top: number) => look === "jp"
+      ? <g>{during ? <rect x={x} y={top - 6} width="16" height={97 - top} fill="var(--color-ink)" {...L} />
+          : <><rect x={x} y={top - 6} width="16" height={97 - top} fill="#FBF3E6" {...L} />
+            <path d={`M${x + 8} ${top - 6}V91M${x} ${top + 4}H${x + 16}M${x} ${top + 14}H${x + 16}`} stroke="var(--color-ink)" strokeWidth="1.2" /></>}</g>
+      : look === "cn" ? (during ? door(x, top) : <path d={`M${x} 91V${top}a8 8 0 0 1 16 0v${91 - top}z`} style={{ fill: "var(--color-brick)" }} {...L} />)
+      : <>{door(x, top)}{look === "us" && top <= 71 && <polygon points={`${x - 4},${top - 9} ${x + 20},${top - 9} ${x + 16},${top - 15} ${x},${top - 15}`} style={{ fill }} {...L} />}</>;
+    const lanterns = (xs: number[], y: number) => look === "cn" && xs.map((x) => <g key={x}><path d={`M${x} ${y - 5}v3`} stroke="var(--color-ink)" strokeWidth="1.4" /><ellipse cx={x} cy={y + 1.5} rx="3.6" ry="4.2" style={{ fill: "var(--color-brick)" }} {...L} strokeWidth={1.6} /></g>);
+    const shut = (xs: number[]) => look === "eu" && xs.map((x) => <g key={`s${x}`}><rect x={x - 5} y="56" width="4" height="14" rx=".8" style={{ fill }} {...L} strokeWidth={1.6} /><rect x={x + 18} y="56" width="4" height="14" rx=".8" style={{ fill }} {...L} strokeWidth={1.6} /></g>);
     if (days >= 7) return ( // 날개집: 가운데 2층 + 나라 지붕, 층 사이 처마·양옆 별채는 나라 색
       <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
-        <rect x="5" y="65" width="26" height="26" fill="#fff" {...L} />
-        <rect x="89" y="65" width="26" height="26" fill="#fff" {...L} />
+        <rect x="5" y="65" width="26" height="26" fill={WALL} {...L} />
+        <rect x="89" y="65" width="26" height="26" fill={WALL} {...L} />
         <polygon points="1,66 11,57 31,57 31,66" style={{ fill: fdark }} {...L} />
         <polygon points="89,57 109,57 119,66 89,66" style={{ fill: fdark }} {...L} />
-        <rect x="31" y="32" width="58" height="59" fill="#fff" {...L} />
-        {fit(60, 33, 0.74, 0.7)}
+        <rect x="31" y="32" width="58" height="59" fill={WALL} {...L} />
+        {fit(60, 33, 0.72)}
         {arch(40, 53)}{arch(67, 53)}
         <polygon points="31,55 89,55 101,64 19,64" style={{ fill }} {...L} />
         {arch(11.5, 86)}{arch(95.5, 86)}{arch(65.5, 86)}
-        {door(38, 76)}
+        {fdoor(38, 76)}
+        {lanterns([7.5, 112.5], 70)}
         {front(60, 18)}
       </svg>
     );
-    const day = days === 1, x0 = day ? 30 : 18, W = day ? 60 : 84;
+    const day = days === 1, x0 = day ? 30 : 18, W = day ? 60 : 84, k = day ? 0.76 : 1, wins = day ? [x0 + 7] : [26, 77], dx = day ? x0 + W - 22 : 52;
     return (
       <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
-        {look !== "sea" && fit(60, 47, W / 84, day ? 0.9 : 1)}
-        <rect x={x0} y="47" width={W} height="44" fill="#fff" {...L} />
-        {look === "sea" && fit(60, 47, W / 84, day ? 0.9 : 1)}{/* 초가 술 장식은 벽 위로 늘어진다 */}
-        {(day ? [x0 + 7] : [26, 77]).map(sq)}
-        {door(day ? x0 + W - 22 : 52, 71)}
-        {front(day ? x0 + W - 22 + 24 : 76, day ? x0 + W - 32 : 90)}
+        {look !== "sea" && fit(60, 47, k)}
+        <rect x={x0} y="47" width={W} height="44" fill={WALL} {...L} />
+        {look === "sea" && fit(60, 47, k)}{/* 초가 술 장식은 벽 위로 늘어진다 */}
+        {shut(wins)}{wins.map(sq)}
+        {fdoor(dx, 71)}
+        {lanterns(day ? [x0 + 2, x0 + W - 2] : [x0 + 1, x0 + W - 1], 52)}
+        {front(day ? dx + 24 : 80, day ? x0 + W - 32 : 93)}
       </svg>
     );
   }
   if (days >= 7) return (
     <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
       {defs}
-      <rect x="5" y="65" width="26" height="26" fill="#fff" {...L} />
-      <rect x="89" y="65" width="26" height="26" fill="#fff" {...L} />
+      <rect x="5" y="65" width="26" height="26" fill={WALL} {...L} />
+      <rect x="89" y="65" width="26" height="26" fill={WALL} {...L} />
       <polygon points="1,66 11,57 31,57 31,66" style={{ fill: dark }} {...L} />
       <polygon points="89,57 109,57 119,66 89,66" style={{ fill: dark }} {...L} />
-      <polygon points="31,35 60,10 89,35 89,91 31,91" fill="#fff" {...L} />
+      <polygon points="31,35 60,10 89,35 89,91 31,91" fill={WALL} {...L} />
       <polygon points="60,3 97,35 97,41 60,10 23,41 23,35" style={{ fill: roof }} {...L} />
       {arch(40, 50)}{arch(67, 50)}
       <polygon points="31,55 89,55 101,64 19,64" style={{ fill: roof }} {...L} />
@@ -131,7 +147,7 @@ export function HouseArt({ t, paint, gift }: { t: Entry; paint?: Paint; gift?: b
       {defs}
       <rect x={x0 + W - 22} y="16" width="10" height="24" style={{ fill: dark }} {...L} />
       <polygon points={`60,8 ${x0 + W + 7},47 ${x0 - 7},47`} style={{ fill: roof }} {...L} />
-      <rect x={x0} y="47" width={W} height="44" fill="#fff" {...L} />
+      <rect x={x0} y="47" width={W} height="44" fill={WALL} {...L} />
       {(day ? [x0 + 7] : [x0 + 8, x0 + W - 25]).map(sq)}
       {door(doorX, 71)}
       {front(doorX + 24, doorX + 38 > x0 + W ? doorX - 10 : doorX + 38)}
