@@ -7,7 +7,7 @@ import type { Bundle, Expense, Hist, Memo, Place, Trip } from "@/lib/types";
 import House, { type FloorDef, type FloorKey } from "./House";
 import { MemoBoard, type Note, type Stack } from "./Lounge";
 import { Doors, KIND, LogBook, LogRow, describe, groupMoves } from "./Residents";
-import { TripMap } from "./Plan";
+import { TripMap, isNote } from "./Plan";
 import { SETTLE, payerLabel } from "./Ledger";
 import { POT_IN, potOf, settle } from "@/lib/settle";
 import { fmt, krwOf, useLiveRates, won } from "@/lib/money";
@@ -57,7 +57,7 @@ export default function OpenHouse({ code }: { code: string }) {
     if (k === "4F") return { k, name: "사랑방", summary: `메모 ${v.memos.filter((m) => !m.parent_id).length}장 · ★ ${v.places.filter((p) => p.day === 0).length}곳`, body: <Lounge4F v={v} guests={guests} sign={sign} /> };
     if (k === "3F") return { k, name: "입주민", summary: `입주민 ${members.length}명 · 기록 ${v.history.filter((h) => describe(h)).length}건`, body: <Residents3F v={v} /> };
     if (k === "2F") return { k, name: "가계부", summary: `총 ${won(v.expenses.filter((e) => e.category !== SETTLE && e.category !== POT_IN).reduce((a, e) => a + krwOf(e, trip, live), 0))}`, body: <Ledger2F v={v} trip={trip} live={live} /> };
-    return { k, name: "일정", summary: `${v.places.filter((p) => p.day >= 1).length}곳 · ${tripDays(trip)}일`, body: <Plan1F v={v} trip={trip} /> };
+    return { k, name: "일정", summary: `${v.places.filter((p) => p.day >= 1 && !isNote(p)).length}곳 · ${tripDays(trip)}일`, body: <Plan1F v={v} trip={trip} /> };
   });
   return (
     <House title={trip.name} subtitle={sub} look={lookOf(trip.region)} flag={isAbroad(trip.region) ? flagOf(trip.region!) : undefined}
@@ -148,9 +148,11 @@ function Plan1F({ v, trip }: { v: Visit; trip: Trip }) {
         <div className="flex flex-wrap gap-1.5">{Array.from({ length: days }, (_, i) => i + 1).map((d) => (
           <button key={d} onClick={() => { setDay(d); setSel(null); }} className={`whitespace-nowrap rounded-2xl px-3.5 py-1 text-sm leading-tight ${d === day ? "bg-ink text-paper" : "bg-ink/10"}`}>
             {d}일차<span className="block text-[11px] opacity-60">{dayDate(trip, d)} ({dayWeek(trip, d)})</span></button>))}</div>
-        <ol className="space-y-2">{list.map((p, i) => (
+        <ol className="space-y-2">{list.map((p) => isNote(p) ? (
+          <li key={p.id} className="relative ml-4 border-l-[3px] border-dotted border-brick/70 py-1 pl-4 text-sm text-ink/90"><i className="absolute -left-[7px] top-[0.6rem] h-2.5 w-2.5 rounded-full border-2 border-brick bg-paper" aria-hidden /><span className="whitespace-pre-wrap break-words">{p.name}</span>{p.time && <span className="ml-1 text-xs text-ink/55">{p.time.slice(0, 5)}</span>}</li>
+        ) : (
           <li key={p.id}><button onClick={() => setSel(p.id)} className={`flex w-full gap-3 rounded-2xl bg-white p-3 text-left text-sm shadow-sm ring-1 ${sel === p.id ? "ring-brick" : "ring-ink/5"}`}>
-            <span className="font-title text-lg text-ink/50">{i + 1}</span>
+            <span className="font-title text-lg text-ink/50">{list.filter((x) => !isNote(x)).indexOf(p) + 1}</span>
             <span className="min-w-0 flex-1"><b>{p.name}</b>{p.time && <span className="ml-1 text-xs text-ink/55">{p.time.slice(0, 5)}</span>}
               <span className="block text-xs text-ink/45">{p.address}</span>{p.memo && <span className="block text-xs text-ink/60">{p.memo}</span>}</span></button></li>))}
           {!list.length && <p className="py-6 text-center text-sm text-ink/40">{day}일차 일정은 아직 비어 있어요</p>}</ol>

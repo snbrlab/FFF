@@ -38,10 +38,15 @@ export function describe(h: Hist, starred?: Set<string>): string {
     if (h.op === "INSERT" && n === 0) return `★ '${r.name}' 가고 싶은 곳에 별표`;
     if (h.op === "DELETE" && o === 0) return `★ '${r.name}' 별표 빼기`;
     // 일정에 넣기 = 별표는 두고 n일차에 복사(INSERT). 같은 카카오 장소가 별표돼 있으면 별표에서 온 것
+    // 일정 메모(장소 사이 메모): 좌표·장소 id 없는 줄, 글은 name 에
+    if (r.lat == null && !r.kakao_id && !r.google_id && (n ?? o)! >= 1) {
+      if (h.op === "INSERT") return `일정 메모 '${cut(r.name)}' ${n}일차에 추가`;
+      if (h.op === "DELETE") return `일정 메모 '${cut(r.name)}' 삭제`;
+    }
     if (h.op === "INSERT" && n! >= 1) return starred?.has(String(r.kakao_id ?? r.google_id)) ? `★ '${r.name}' ${n}일차 일정에 넣기` : `장소 '${r.name}' ${n}일차에 추가`;
   }
   const memoLabel = r.text ? `'${cut(r.text)}'` : ""; // 사진만 있는 메모는 글이 없다
-  const what = h.tbl === "places" ? `장소 '${r.name}'` : h.tbl === "expenses" ? `지출 '${r.title}'` : (r.parent_id ? `사랑방 인덱스 '${cut(r.text)}'` : `사랑방 ${r.photo ? "사진 " : ""}메모 ${memoLabel}`.trimEnd());
+  const what = h.tbl === "places" ? (r.lat == null && !r.kakao_id && !r.google_id ? `일정 메모 '${cut(r.name)}'` : `장소 '${r.name}'`) : h.tbl === "expenses" ? `지출 '${r.title}'` : (r.parent_id ? `사랑방 인덱스 '${cut(r.text)}'` : `사랑방 ${r.photo ? "사진 " : ""}메모 ${memoLabel}`.trimEnd());
   if (h.op === "INSERT") return `${what} ${h.tbl === "memos" ? (r.parent_id ? "붙이기" : "게시") : "추가"}`;
   if (h.op === "DELETE") return `${what} 삭제`;
   const changed = Object.keys(h.new!).filter((k) => JSON.stringify(h.new![k]) !== JSON.stringify(h.old![k]));

@@ -11,7 +11,7 @@ import { unitOf } from "@/lib/who";
 import { md, tripDays } from "@/lib/when";
 import { hereOf, matText, type Visit } from "@/lib/presence";
 import House, { Door, Ground, Roof, type FloorDef } from "./House";
-import Plan, { placeKey } from "./Plan";
+import Plan, { isNote, placeKey } from "./Plan";
 import Ledger, { SETTLE, recordSent } from "./Ledger";
 import { POT_IN, rounds, settle } from "@/lib/settle";
 import { krwOf, useLiveRates, won } from "@/lib/money";
@@ -233,7 +233,7 @@ export default function TripView({ id }: { id: string }) {
         starred={new Set(places.filter((p) => p.day === 0).map(placeKey).filter((k): k is string => !!k))} /> },
     { k: "2F", name: "가계부", summary: `총 ${won(total)}${total ? (left ? ` · 송금 ${left}건 남음` : " · 정산 끝") : ""}`,
       body: <Ledger db={db} trip={trip} exps={exps} places={places} nick={nick} reload={load} live={live} openSettle={jump} /> },
-    { k: "1F", name: "일정", summary: `${places.filter((p) => p.day >= 1).length}곳 · ${days}일`,
+    { k: "1F", name: "일정", summary: `${places.filter((p) => p.day >= 1 && !isNote(p)).length}곳 · ${days}일`,
       body: <Plan db={db} trip={trip} places={places} nick={nick} reload={load} days={days} /> },
   ];
 

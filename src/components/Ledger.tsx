@@ -217,7 +217,7 @@ export default function Ledger({ db, trip, exps, places, nick, reload, live, ope
           </Field>
           {places.length > 0 && <label className="block text-xs text-ink/55">어디서 썼나요? (선택)
             <select className="mt-1 w-full text-sm" value={f.place_id} onChange={(e) => setF({ ...f, place_id: e.target.value })}>
-              <option value="">장소 연결 안 함</option>{places.filter((p) => p.day >= 1).map((p) => <option key={p.id} value={p.id}>{p.day}일차 {p.name}</option>)}</select></label>}
+              <option value="">장소 연결 안 함</option>{places.filter((p) => p.day >= 1 && p.lat != null).map((p) => <option key={p.id} value={p.id}>{p.day}일차 {p.name}</option>)}</select></label>}
           {err && <p className="text-sm text-m0">{err}</p>}
           <div className="flex gap-2">
             <button onClick={save} className="flex-1 rounded-xl bg-ink py-3 text-paper">{editing ? "수정 저장" : "추가"}</button>

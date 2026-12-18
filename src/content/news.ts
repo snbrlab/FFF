@@ -8,6 +8,10 @@ export type NewsKind = "신축" | "보수" | "철거";
 export type Release = { v: string; date: string; title: string; items: [NewsKind, string][] };
 
 export const NEWS: Release[] = [
+  { v: "0.36", date: "2026-12-18", title: "일정 이름·메모", items: [
+    ["신축", "일정에 넣은 장소 이름을 우리가 부르는 이름으로 바꿀 수 있어요 (이름 옆 ✎)"],
+    ["신축", "일정의 장소 사이사이에 메모를 넣을 수 있어요 (검색창 아래 '장소 사이에 메모' — 시간도 적을 수 있어요)"],
+  ]},
   { v: "0.35", date: "2026-12-18", title: "개인정보 처리방침", items: [
     ["신축", "개인정보 처리방침을 만들었어요 (화면 맨 아래 · 로그인 화면에서 볼 수 있어요)"],
     ["철거", "카카오 로그인 때 프로필 사진은 더 이상 받지 않아요 (닉네임만)"],
