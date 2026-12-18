@@ -710,7 +710,6 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
         </div>
         <ul className="mt-4 space-y-3">{(tab === "left" ? leftBooks : doneBooks).map((b) => <ReceiptCard key={b.id} b={b} ops={ops} />)}</ul>
         {!(tab === "left" ? leftBooks : doneBooks).length && <p className="py-6 text-center text-sm text-ink/40">{tab === "left" ? "정산 남은 영수증이 없어요 🎉" : "아직 정산 끝난 영수증이 없어요"}</p>}
-        <p className="mt-4 text-center text-[11px] text-ink/45">눌러서 세부내역 · 🏠 여행 집 + 이 폰의 구멍가게 영수증 🧾</p>
       </>)}
       {pane("우편함", "mail", <Mailbox mail={mail.mail ?? []} reload={mail.reload} bell={demo ? undefined : <PushBell />}
         names={Object.fromEntries((fs.friends ?? []).map((f) => [f.id, nameOf(f, fs.aliases)]))}
@@ -720,14 +719,12 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
           <ul className="space-y-3">{billBooks.map((b) => <ReceiptCard key={b.id} b={b} bill />)}</ul>
           {!billBooks.length && <p className="py-4 text-center text-sm text-ink/40">보낼 돈이 없어요 ✓</p>}</>} />)}
       {pane(`장식장 · 다녀온 집 ${past.length}채`, "shelf", <>
-        <p className="mb-3 text-xs text-ink/50">다녀온 여행은 동네에서 여기로 옮겨 와요. 누르면 그 집으로 들어가요</p>
         <ul className="grid grid-cols-3 gap-x-3 gap-y-4">{past.map((b, i) => (
           <li key={b.id} className="text-center"><a href={link(b)}><Model t={{ id: b.id, look: lookOf(b.region), color: colors[i % 6], paint: roofs[b.id] }} className="mx-auto w-full max-w-[5.5rem]" />
             <p className="mt-1 truncate text-sm">{b.name}</p><p className="text-[11px] text-ink/45">{b.start.slice(2).replaceAll("-", ".")}</p></a></li>))}</ul>
         {!past.length && <p className="py-6 text-center text-sm text-ink/40">아직 다녀온 집이 없어요</p>}
       </>)}
       {fs.friends ? pane(`창밖 친구 ${winCount}명`, "friends", <FriendsPane st={fs} colors={colors} names={neighbors} flags={new Set((mail.mail ?? []).filter((l) => l.kind === "letter" && !l.read && l.body.from_friend).map((l) => l.body.from_friend!))} />) : pane(`창밖 이웃 ${neighbors.length}명`, "friends", <>
-        <p className="mb-3 text-xs text-ink/50">같은 집·영수증에 있던 사람들이 저절로 이웃이 돼요. 자주 본 순 (이름 기준)</p>
         <ul className="space-y-2">{neighbors.map(([n, k], i) => (
           <li key={n} className="flex items-center gap-3 rounded-xl bg-white px-3 py-2 ring-1 ring-ink/10">
             <svg viewBox="0 0 20 18" className="w-9 shrink-0" aria-hidden><polygon points="10,1 19,8 1,8" style={{ fill: colors[(i + 1) % 6] }} /><rect x="3" y="8" width="14" height="9" fill="#fff" stroke="var(--color-ink)" strokeWidth="1" /></svg>
@@ -737,14 +734,14 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
       </>)}
       {pane("돼지 저금통 · 송금 정보", "pay", <>
         <Pig className="mx-auto mb-3 w-24" />
-        <p className="mb-3 text-xs text-ink/50">적어 두면 📨 정산 요청 글에 "나에게 보내기"가 붙어요 (내가 받을 돈이 있을 때만)</p>
+        <p className="mb-3 text-xs text-ink/50">정산 요청 글에 붙어요</p>
         <label className="block text-sm">카카오페이 송금 링크<input className="mt-1 w-full" placeholder="https://qr.kakaopay.com/…" value={pay} onChange={(e) => setPay(e.target.value)} /></label>
         <p className="mt-1 text-[11px] text-ink/45">카카오페이 앱 → 송금 → 송금코드(QR) → 링크 복사</p>
         <button onClick={() => save({ pay_link: pay.trim() })} className="mt-3 w-full rounded-xl bg-ink py-3 text-paper">저장 {saved && `· ${saved}`}</button>
       </>)}
       {pane("열쇠걸이 · 내 정보", "keys", <>
         <label className="block text-sm">내 기본 이름<input className="mt-1.5 w-full" placeholder={nicknameOf(session)} value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <p className="mt-1 text-xs text-ink/50">새 집·영수증을 만들 때 "첫 번째 = 나" 칸에 자동으로 들어가요</p>
+        <p className="mt-1 text-xs text-ink/50">새 집 만들 때 미리 채워져요</p>
         <button onClick={() => save({ home_name: name.trim() })} className="mt-3 w-full rounded-xl bg-ink py-3 text-paper">저장 {saved && `· ${saved}`}</button>
         <p className="mt-6 text-sm text-ink/60">● 카카오 · {nicknameOf(session) || "로그인됨"}</p>
         <p className="mt-1 text-xs text-ink/45">로그아웃은 현관문을 눌러요</p>

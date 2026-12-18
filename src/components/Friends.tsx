@@ -123,7 +123,7 @@ export function FriendsPane({ st, colors, names, flags = new Set() }: { st: Frie
   const hide = (id: string, on: boolean) => { st.save({ hidden_friends: on ? [...st.hidden_friends, id] : st.hidden_friends.filter((x) => x !== id) }); if (on) setSel(null); };
 
   return (<>
-    <p className="mb-3 text-xs text-ink/50">같은 집이나 영수증에 같이 입주한 친구들이에요. 그룹·이름은 나만 보여요</p>
+    <p className="mb-3 text-xs text-ink/50">그룹·이름은 나만 보여요</p>
 
     {/* 묶기: 풍선 고르기 → 새 그룹 이름, 또는 다발의 리본 누르기 */}
     {shown.length > 0 && (picking
@@ -148,7 +148,7 @@ export function FriendsPane({ st, colors, names, flags = new Set() }: { st: Frie
             <SkyBalloon key={f.id} name={nm(f)} c={color(f)} stem tilt={((hash(f.id) % 7) - 3) * 2} flag={flags.has(f.id)} on={sel === f.id} picked={picking?.includes(f.id)} onTap={() => tap(f)} />))}</div>
         </div>}
       </div>
-    ) : <p className="py-4 text-center text-sm text-ink/40">아직 친구가 없어요. 같이 집이나 영수증에 입주하면 저절로 생겨요</p>}
+    ) : <p className="py-4 text-center text-sm text-ink/40">같은 집에 입주하면 친구가 돼요</p>}
 
     {/* 고른 친구: 쪽지 · 이름 · 숨기기 · 다발에서 빼기 */}
     {cur && !picking && <div className="mt-3 rounded-xl bg-white p-3 text-sm ring-1 ring-ink/10">

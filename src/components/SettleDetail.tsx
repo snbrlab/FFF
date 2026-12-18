@@ -79,7 +79,7 @@ export default function SettleDetail({ t, rows, members, cp, cpLabel, onClose }:
           <Person p={t.from} rows={rows} members={members} cp={cp} cpLabel={cpLabel} />
           <Person p={t.to} rows={rows} members={members} cp={cp} cpLabel={cpLabel} />
         </div>
-        {members.length > 2 && <p className="mt-3 text-xs text-ink/50">송금 횟수를 줄이려고 모두의 받을 돈·보낼 돈을 모아서 짝지어요. 그래서 같이 쓴 적이 적은 사람끼리 주고받기도 해요 (합은 같아요).</p>}
+        {members.length > 2 && <p className="mt-3 text-xs text-ink/50">송금 횟수를 줄이려고 묶었어요. 합은 같아요</p>}
       </div>
     </div>
   );

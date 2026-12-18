@@ -167,7 +167,7 @@ export function Extra({ kind, value, onSave }: { kind: "time" | "memo"; value: s
 }
 
 export const isKakaoLink = (q: string) => /kko\.to\/|map\.kakao\.com|^\s*\d{6,}\s*$/.test(q);
-export const LINK_HINT = "못 찾으면 카카오맵 앱에서 [공유 → 링크 복사] 한 주소를 붙여 넣어 보세요";
+export const LINK_HINT = "안 나오면 카카오맵 공유 링크를 붙여 보세요";
 // 카카오 장소 검색 (영수증 항목 📍 도 같이 쓴다)
 export async function searchKakao(q: string): Promise<Hit[]> {
   // 카카오맵 공유 링크(또는 장소 번호)를 붙였으면 그 장소 하나 (키워드 검색에 안 나오는 가게용, /api/kakao/place)

@@ -191,7 +191,7 @@ export default function TripView({ id }: { id: string }) {
         <Roof title={trip.name} subtitle={subtitle} look={lookOf(trip.region)} flag={abroadFlag} />
         <div className="border-x-[8px] border-b-[8px] border-ink bg-paper p-4">
           <p className="mb-1 text-center font-title text-lg">누구세요?</p>
-          <p className="mb-4 text-center text-xs text-ink/55">내 호실 문을 눌러 들어오세요. 한 번 들어가면 그 호실은 내 카카오 계정 것이에요</p>
+          <p className="mb-4 text-center text-xs text-ink/55">내 호실 문을 눌러 주세요</p>
           <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3">
             {members.map((m, i) => takenBy(i)
               ? <Door key={m} name={m} members={members} onClick={() => claim(i, true)}>

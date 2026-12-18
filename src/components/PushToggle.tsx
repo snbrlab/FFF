@@ -72,7 +72,7 @@ export function PushPrompt() {
         <p className="mt-2 text-xs text-ink/45">iOS 16.4 이상에서 알림이 와요</p>
       </> : <>
         <p className="font-title text-lg">알림 받을까요?</p>
-        <p className="mt-1 text-ink/60">친구 쪽지, 정산 요청, 방명록, 사랑방 새 글이 오면 폰으로 알려 드려요</p>
+        <p className="mt-1 text-ink/60">쪽지·딩동을 폰으로 받아요</p>
         <button onClick={on} className="mt-3 w-full rounded-xl bg-ink py-2.5 text-paper">알림 받기</button>
       </>}
       {err && <p className="mt-2 text-xs text-m0">{err}</p>}

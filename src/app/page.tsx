@@ -199,8 +199,7 @@ export default function Home() {
             </div>
             <dl className="divide-y divide-ink/15 text-sm">
               <Row label="공사명"><input className="w-full" placeholder="예: 강릉 1박 2일" value={name} onChange={(e) => setName(e.target.value)} /></Row>
-              <Row label="어디로"><RegionPick value={region} onChange={setRegion} />
-                {isAbroad(region) && <p className="mt-1 text-xs text-ink/45">해외 집은 구글 지도로 찍고, 가계부는 현지 통화로 적어 원으로 정산해요</p>}</Row>
+              <Row label="어디로"><RegionPick value={region} onChange={setRegion} /></Row>
               <Row label="공사기간">
                 <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
                   <input type="date" className="min-w-0" aria-label="시작일" value={start} onChange={(e) => { setStart(e.target.value); if (!end || end < e.target.value) setEnd(e.target.value); }} />

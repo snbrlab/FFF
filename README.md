@@ -169,6 +169,7 @@ src/app/shop/page.tsx       구멍가게 안 (영수증 끊기·꽂이)
 src/app/me/page.tsx         내 집 (→ components/MyHome)
 src/app/lab/me/page.tsx     내 집 견본 = 같은 MyHome 에 가짜 데이터(`demo` prop, 로그인·DB 없이, 저장 안 됨)
 src/app/lab/design/page.tsx  디자인 견본(12-15 "AI스럽다" 피드백): 같은 영수증을 A 종이·도장 / B 공사장 두 방향으로. 캡처 docs/design_A.png·design_B.png
+src/app/lab/town/page.tsx    동네 집 견본(12-18): 지금 집 ↔ 정리한 집(같은 그림체·선 굵기 통일·폭 3단 당일/1~6박/7일+·문 앞 D-day 짐 가방·⋯ 메뉴). 두 톤·창문=인원 안은 "징그럽다"로 탈락. 캡처 docs/design_town*.png
 src/app/demo/page.tsx       데모. Supabase/카카오 없이 메모리 상태 (House·Doors·LogRow·MemoBoard 는 실제 앱과 공유)
 src/app/lab/overseas/page.tsx  해외 집 디자인 견본(가짜 데이터, 0015 없이) · /lab/receipt 영수증 견본: 지붕 6종·작은 집·나라 고르기·구글 지도·외화 가계부. 구글 키 리퍼러 제한상 로컬은 3000 포트
                             ※ /lab/… 시험 페이지는 첫 화면 "받은 링크 붙여넣기" 칸에 `/lab/login` 처럼 붙여도 간다(홈 화면 앱엔 주소창이 없어서)

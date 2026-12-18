@@ -113,7 +113,7 @@ export default function Shop({ slips, counter, onRemove }: { slips: Slip[]; coun
         <div className="absolute inset-x-0 -bottom-2 h-2" style={{ background: "radial-gradient(circle at 11px 0, var(--color-brick) 7px, transparent 7.5px) 0 0/44px 8px, radial-gradient(circle at 33px 0, #fff 7px, transparent 7.5px) 0 0/44px 8px" }} />
       </div>
       <div className="border-x-4 border-b-4 border-ink bg-white px-4 pb-9 pt-5">
-        <p className="mb-3 text-center text-sm text-ink/55">하루 모임(회식·생일)을 영수증 한 장으로 끊어서 정산해요.<br />링크만 있으면 앱 없이도 봐요.</p>
+        <p className="mb-3 text-center text-sm text-ink/55">하루 모임 정산<br />링크만 있으면 앱 없이도 봐요.</p>
         {cutting ? (counter?.(() => setCutting(false)) ?? <Counter onClose={() => setCutting(false)} />) : (
           <button onClick={() => setCutting(true)} className="flex w-full items-center justify-center gap-2 rounded-xl bg-m3 py-3.5 text-lg text-ink shadow-[0_3px_0_var(--color-ink)] transition active:translate-y-[3px] active:shadow-none">
             <span aria-hidden>🧾</span>영수증 끊기
