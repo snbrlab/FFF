@@ -8,8 +8,9 @@ export type NewsKind = "신축" | "보수" | "철거";
 export type Release = { v: string; date: string; title: string; items: [NewsKind, string][] };
 
 export const NEWS: Release[] = [
-  { v: "0.31", date: "2026-12-18", title: "초대 딩동", items: [
+  { v: "0.31", date: "2026-12-18", title: "초대 딩동 · 집 철거", items: [
     ["신축", "친구가 새 집이나 영수증에 나를 넣어 주면 '○○이(가) 초대했어요!' 딩동이 와요"],
+    ["신축", "집 관리 맨 아래: 나 혼자 사는 집은 철거, 다른 입주민이 있으면 이사 나가기 (다 나가면 마지막 사람이 철거)"],
   ]},
   { v: "0.30", date: "2026-12-18", title: "알림 한 번만", items: [
     ["보수", "같은 알림이 두 번씩 오던 걸 고쳤어요"],

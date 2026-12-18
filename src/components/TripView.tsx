@@ -149,10 +149,11 @@ export default function TripView({ id }: { id: string }) {
     if (error) return setDoorMsg(error.code === "23505" ? "이미 있는 이름이거나 12명이 다 찼어요" : error.message);
     setJoining(null); setDoorMsg(""); load();
   }
-  async function release(slot: number, mine: boolean) {
-    if (!confirm(mine ? "내 호실에서 나갈까요? 다시 문을 골라 들어올 수 있어요" : `${301 + slot}호를 비워 줄까요? (폰을 바꿔 못 들어오는 친구용 — 그 친구가 다시 입주해요)`)) return;
+  async function release(slot: number, mine: boolean, move = false) {
+    if (!confirm(move ? "이 집에서 이사 나갈까요? 내 동네·마이페이지에서 빠져요. 집과 기록은 남은 입주민에게 그대로 있고, 링크로 다시 들어올 수 있어요"
+      : mine ? "내 호실에서 나갈까요? 다시 문을 골라 들어올 수 있어요" : `${301 + slot}호를 비워 줄까요? (폰을 바꿔 못 들어오는 친구용 — 그 친구가 다시 입주해요)`)) return;
     const { error } = await db.rpc("release_seat", { p_trip: id, p_slot: slot });
-    if (error) alert(error.message); else load();
+    if (error) alert(error.message); else if (move) leaveTown(id); else load();
   }
 
   // "나 지금 집에 있어요" 신호: 방을 보고 있는 동안 1분마다 (탭을 내리면 멈춤 → 2분 뒤 문이 닫히기 시작)
@@ -291,8 +292,42 @@ export default function TripView({ id }: { id: string }) {
                 alert(error ? error.message : data ? `집들이 링크 ${data}개를 닫았어요` : "열린 집들이 링크가 없어요");
               }} className="compact rounded-full px-3 py-1 ring-1 ring-ink/15">모두 닫기</button>
             </div>
+            {seats && mySlot != null && <Demolish db={db} id={id} name={trip.name} alone={seats.every((x) => x.mine)} onLeave={() => release(mySlot, true, true)} />}
           </div>}
         </details>
       </>} />
+  );
+}
+
+// 이 기기 동네 목록·저장본에서 빼고 동네로 (철거·이사 나가기 뒤)
+function leaveTown(id: string) {
+  try {
+    localStorage.setItem("cc:trips", JSON.stringify(JSON.parse(localStorage.getItem("cc:trips") ?? "[]").filter((x: { id: string }) => x.id !== id)));
+    localStorage.removeItem(`cc:snap:${id}`);
+  } catch {}
+  location.replace("/");
+}
+
+// 집 관리 맨 아래(0031): 입주 계정이 나 혼자면 철거(집 이름을 똑같이 적어야), 남이 살고 있으면 이사 나가기 → 마지막 사람이 철거
+function Demolish({ db, id, name, alone, onLeave }: { db: ReturnType<typeof tripClient>; id: string; name: string; alone: boolean; onLeave: () => void }) {
+  const [typed, setTyped] = useState(""), ok = typed.trim() === name.trim();
+  if (!alone) return (
+    <div className="rounded-xl bg-white p-3 text-sm text-ink shadow-sm ring-1 ring-ink/10">
+      <p className="mb-2 text-ink/60">이사 나가기 <span className="text-ink/40">· 다른 입주민이 있어서 철거는 못 해요. 다 나가면 마지막 사람이 철거해요</span></p>
+      <button onClick={onLeave} className="compact rounded-full px-3 py-1 ring-1 ring-ink/15">이사 나가기</button>
+    </div>
+  );
+  return (
+    <div className="rounded-xl bg-white p-3 text-sm text-ink shadow-sm ring-1 ring-m0/30">
+      <p className="mb-2 text-ink/60">이 집 철거하기 <span className="text-ink/40">· 일정·가계부·메모·방명록이 모두 사라지고 되돌릴 수 없어요</span></p>
+      <div className="flex gap-2">
+        <input className="min-w-0 flex-1" placeholder={`'${name}' 똑같이 적기`} value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <button onClick={async () => {
+          if (!ok || !confirm(`'${name}' 집을 철거할까요? 되돌릴 수 없어요`)) return;
+          const { error } = await db.rpc("demolish_trip", { p_trip: id, p_name: typed });
+          if (error) alert(error.code === "55000" ? "방금 다른 친구가 입주했어요. 이사 나가기만 할 수 있어요" : error.message); else leaveTown(id);
+        }} className={`compact shrink-0 rounded-lg px-4 ${ok ? "bg-m0 text-paper" : "bg-ink/10 text-ink/40"}`}>철거</button>
+      </div>
+    </div>
   );
 }
