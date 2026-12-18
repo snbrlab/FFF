@@ -30,7 +30,7 @@ function Suitcase({ x, c }: { x: number; c: string }) {
 }
 
 // 정리한 집: 지금 그림체(삼각 지붕·창문·아치 문) 그대로, 모든 면에 같은 잉크 선(2, 둥근 모서리) · 폭 3단 · 문 앞 D-day
-type Long = "wide" | "tall" | "wing";
+type Long = "wide" | "tall" | "wing" | "house2";
 function NewHouse({ t, long = "wide" }: { t: Entry; long?: Long }) {
   const days = tripDays({ start_date: t.start_date!, end_date: t.end_date! }), h = hash(t.id);
   if (days >= 7 && long !== "wide") return <LongHouse t={t} kind={long} />;
@@ -55,13 +55,28 @@ function NewHouse({ t, long = "wide" }: { t: Entry; long?: Long }) {
 }
 
 // 7일 이상 집: A 2층(폭은 1~6박과 같고 한 층 더) / B 곁채(1~6박보다 작은 본채 + 낮은 지붕 별채)
-function LongHouse({ t, kind }: { t: Entry; kind: "tall" | "wing" }) {
+function LongHouse({ t, kind }: { t: Entry; kind: "tall" | "wing" | "house2" }) {
   const h = hash(t.id), roof = `var(--color-m${h % 6})`, dark = `color-mix(in srgb, ${roof} 70%, black)`;
   const d = dday(t), during = d <= 0, L = { stroke: "var(--color-ink)", strokeWidth: 2, strokeLinejoin: "round" as const };
   const win = (x: number, y: number) => <rect key={`${x}-${y}`} x={x} y={y} width="17" height="14" rx="1.5" style={{ fill: "var(--color-blush)" }} {...L} />;
   const door = (x: number) => during
     ? <><path d={`M${x} 91V71a8 8 0 0 1 16 0v20z`} fill="var(--color-ink)" {...L} /><path d={`M${x} 91V71l-5 2v20z`} style={{ fill: roof }} {...L} /></>
     : <path d={`M${x} 91V71a8 8 0 0 1 16 0v20z`} style={{ fill: roof }} {...L} />;
+  // C 2층 단독주택: 넓은 1층 + 왼쪽에 좁은 2층(박공 지붕) + 오른쪽 1층 위 낮은 처마 지붕, 문은 처마 밑
+  if (kind === "house2") return (
+    <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
+      <rect x="54" y="12" width="9" height="18" style={{ fill: dark }} {...L} />
+      <rect x="10" y="62" width="98" height="29" fill="#fff" {...L} />
+      <polygon points="70,48 114,62 70,62" style={{ fill: dark }} {...L} />
+      <rect x="14" y="38" width="58" height="24" fill="#fff" {...L} />
+      <polygon points="43,8 80,38 6,38" style={{ fill: roof }} {...L} />
+      {win(20, 44)}{win(47, 44)}
+      {win(18, 70)}{win(44, 70)}
+      {door(84)}
+      {d >= 1 && d <= 7 && <Suitcase x={76} c="#F3C969" />}
+      {d === 1 && <Suitcase x={66} c="var(--color-m1)" />}
+    </svg>
+  );
   if (kind === "tall") return (
     <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
       <rect x="80" y="6" width="10" height="22" style={{ fill: dark }} {...L} />
@@ -137,11 +152,11 @@ export default function LabTown() {
       </section>
       <section>
         <h2 className="mb-1 font-title text-lg">7일 이상 집 고르기</h2>
-        <p className="mb-3 text-xs text-ink/55">지금 넓은 집 · A 2층 · B 곁채</p>
+        <p className="mb-3 text-xs text-ink/55">지금 넓은 집 · A 2층 · B 곁채 · C 2층 단독</p>
         {TRIPS.filter((t) => tripDays({ start_date: t.start_date!, end_date: t.end_date! }) >= 7).map((t) => (
-          <ul key={t.id} className="mb-4 grid grid-cols-[repeat(3,minmax(0,1fr))] gap-3">
-            {(["wide", "tall", "wing"] as const).map((k) => <li key={k}><NewHouse t={t} long={k} />
-              <span className="block text-center text-xs text-ink/60">{k === "wide" ? "지금 넓은 집" : k === "tall" ? "A 2층" : "B 곁채"} · {t.name}</span></li>)}
+          <ul key={t.id} className="mb-4 grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3">
+            {(["wide", "tall", "wing", "house2"] as const).map((k) => <li key={k}><NewHouse t={t} long={k} />
+              <span className="block text-center text-xs text-ink/60">{k === "wide" ? "지금 넓은 집" : k === "tall" ? "A 2층" : k === "wing" ? "B 곁채" : "C 2층 단독"} · {t.name}</span></li>)}
           </ul>))}
       </section>
     </main>
