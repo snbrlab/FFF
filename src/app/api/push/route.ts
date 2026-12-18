@@ -5,7 +5,7 @@ import { createHash } from "crypto";
 import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
-type Body = { to_user: string; kind: string; trip_id: string | null; body: { trip?: string; from_name?: string; to_name?: string; to_slot?: number; from_slot?: number; answer?: boolean; text?: string; path?: string; memo?: string } };
+type Body = { to_user: string; kind: string; trip_id: string | null; body: { trip?: string; from_name?: string; to_name?: string; to_slot?: number; from_slot?: number; answer?: boolean; text?: string; path?: string; memo?: string; receipt?: boolean } };
 
 // 알림 글 (0028): 제목 = 쪽지(친구가 보낸 글)면 "쪽지 · 이름", 나머지(앱이 알려 주는 것)는 "딩동". 본문 = [집 이름] 한 줄
 function note({ kind, trip_id, body: b }: Body) {
@@ -17,6 +17,7 @@ function note({ kind, trip_id, body: b }: Body) {
   if (kind === "guest") return ding(`${t}방명록 · ${b.from_name}: ${b.text ?? ""}`, b.path ?? home);
   if (kind === "memo") return ding(`${t}사랑방 새 메모 · ${b.from_name}: ${b.text ?? ""}`, b.path ?? home);
   if (kind === "reply") return ding(`${t}'${b.memo}' 메모에 인덱스 · ${b.from_name}: ${b.text ?? ""}`, b.path ?? home);
+  if (kind === "house") return ding(`${t}${b.from_name}이(가) ${b.receipt ? "영수증" : "집"}에 초대했어요!`, b.path ?? home);
   return ding(`${t}새 소식이 있어요`, "/me#mail");
 }
 

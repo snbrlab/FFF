@@ -4,8 +4,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { anonClient } from "@/lib/supabase";
 
-export type Letter = { id: string; kind: "swap_ask" | "swap_result" | "letter" | "bill" | "guest" | "memo" | "reply"; trip_id: string | null; read: boolean; at: string;
-  body: { trip?: string; from_slot?: number; to_slot?: number; from_name?: string; to_name?: string; answer?: boolean; text?: string; path?: string; memo?: string; from_friend?: string } }; // bill·guest: 0027 · memo·reply·letter(쪽지): 0028
+export type Letter = { id: string; kind: "swap_ask" | "swap_result" | "letter" | "bill" | "guest" | "memo" | "reply" | "house"; trip_id: string | null; read: boolean; at: string;
+  body: { trip?: string; from_slot?: number; to_slot?: number; from_name?: string; to_name?: string; answer?: boolean; text?: string; path?: string; memo?: string; from_friend?: string; receipt?: boolean } }; // bill·guest: 0027 · memo·reply·letter(쪽지): 0028 · house: 0030
 const room = (s?: number) => `${301 + (s ?? 0)}호`;
 
 // 내 쪽지. null = 아직 / 0026 전. uid 가 없으면(로그인 전) 안 부른다
@@ -49,7 +49,8 @@ const dingLine = (l: Letter) => l.kind === "swap_result"
   : l.kind === "bill" ? `${l.body.from_name}이(가) 정산을 요청했어요 · 보낼 돈 확인하기`
   : l.kind === "guest" ? `방명록 · ${l.body.from_name}: ${l.body.text ?? ""}`
   : l.kind === "memo" ? `사랑방 새 메모 · ${l.body.from_name}: ${l.body.text ?? ""}`
-  : l.kind === "reply" ? `'${l.body.memo}' 메모에 인덱스 · ${l.body.from_name}: ${l.body.text ?? ""}` : "";
+  : l.kind === "reply" ? `'${l.body.memo}' 메모에 인덱스 · ${l.body.from_name}: ${l.body.text ?? ""}`
+  : l.kind === "house" ? `${l.body.from_name}이(가) ${l.body.receipt ? "영수증" : "집"}에 초대했어요!` : "";
 
 // 딩동 탭: 답할 차례인 호실 바꾸기 요청 맨 위 → 안 읽은 것 집별 → "지난 딩동 n개" 접기. 보고 있으면 1.5초 뒤 읽음
 function Dings({ mail, reload }: { mail: Letter[]; reload: () => void }) {
