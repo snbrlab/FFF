@@ -4,7 +4,7 @@
 // 창문은 세 집이 한 모양(아래 "창문 고르기"). 탈락: 두 톤·창문=인원("징그럽다"), 7일 이상 넓은 집·2층·곁채·2층 단독·상자집(git 기록)
 // 이름 띠·카드 칸은 그대로. 🎨 ✕ 는 PC = 마우스 올리면 ⋯ / 폰 = 꾹 누르기 메뉴
 import { useRef, useState } from "react";
-import MiniHouse, { type Entry } from "@/components/MiniHouse";
+import MiniHouse, { HouseArt, type Entry } from "@/components/MiniHouse";
 import { matText } from "@/lib/presence";
 import { tripDays } from "@/lib/when";
 
@@ -123,6 +123,18 @@ export default function LabTown() {
         <ul className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-x-4 gap-y-5">
           {TRIPS.map((t) => <MiniHouse key={t.id} t={t} onRemove={() => {}} onPaint={() => {}} href="#" />)}
         </ul>
+      </section>
+      <section>
+        <h2 className="mb-1 font-title text-lg">해외 집 · 여행 기간별</h2>
+        <p className="mb-3 text-xs text-ink/55">당일 · 1~6박 · 7일 이상</p>
+        {([["jp", "일본"], ["cn", "중화권 (대만)"], ["eu", "유럽 (프랑스)"], ["us", "미국"], ["sea", "동남아 (필리핀)"]] as const).map(([lk, n]) => {
+          const r = { jp: "jp", cn: "tw", eu: "fr", us: "us", sea: "ph" }[lk];
+          return <div key={lk} className="mb-4">
+            <p className="mb-1 text-sm text-ink/70">{n}</p>
+            <ul className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2">{[[0, 0], [3, 5], [20, 33]].map(([a, b]) => (
+              <li key={a}><HouseArt t={{ id: `${lk}${a}`, name: n, region: r, start_date: ymd(a), end_date: ymd(b) }} /></li>))}</ul>
+          </div>;
+        })}
       </section>
       <section>
         <h2 className="mb-1 font-title text-lg">정리한 집</h2>

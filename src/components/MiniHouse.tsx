@@ -1,6 +1,6 @@
 // 동네의 작은 집 한 채 (첫 화면 · /lab/overseas · /lab/town)
 // 12-18 정리: 모든 면에 같은 잉크 선(2) · 크기 3종(당일 좁은 집 창 하나 / 1~6박 창 둘 / 7일 이상 날개집 = 가운데 2층 + 처마 + 양옆 별채, 창살 없는 아치 창)
-// 해외 집 = 1~6박 몸체 + 나라 지붕(ForeignRoof, 같은 선 굵기) — 크기 3종은 국내 집만
+// 해외 집 = 국내와 같은 크기 3종 + 나라 지붕(ForeignRoof, 같은 선 굵기, 몸체에 맞춰 늘이고 줄임)
 // 문 앞: D-7~D-2 짐 가방 하나 · D-1 둘 · 여행 중 문 열림 / 놀러 간 집은 선물 상자. 🎨 ✕ 대신 ⋯ 메뉴(PC 마우스 올림·오른쪽 클릭 / 폰 꾹 누르기)
 import { useRef, useState } from "react";
 import { matText } from "@/lib/presence";
@@ -78,17 +78,37 @@ export function HouseArt({ t, paint, gift }: { t: Entry; paint?: Paint; gift?: b
   const front = (a: number, b: number) => gift ? <Gift x={a + 2} /> : <>{d >= 1 && d <= 7 && <Bag x={a} c="#F3C969" />}{d === 1 && <Bag x={b} c="var(--color-m1)" />}</>;
   const defs = paint && <defs><PaintDef id={pid} paint={paint} /></defs>;
 
-  // 해외 집: 1~6박 몸체 + 나라 지붕(같은 선 굵기). 지붕 색은 나라 색(ROOF.fill)
-  if (look !== "kr") return (
-    <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
-      {look !== "sea" && <ForeignRoof look={look} />}
-      <rect x="18" y="47" width="84" height="44" fill="#fff" {...L} />
-      {look === "sea" && <ForeignRoof look={look} />}{/* 초가 술 장식은 벽 위로 늘어진다 */}
-      {sq(26)}{sq(77)}
-      {door(52, 71)}
-      {front(76, 90)}
-    </svg>
-  );
+  // 해외 집: 국내와 같은 크기 3종 + 나라 지붕(ForeignRoof 는 1~6박 몸체 기준 → 폭·높이를 맞춰 늘이고 줄임, 선 굵기는 그대로)
+  if (look !== "kr") {
+    const fill = ROOF[look].fill, fdark = `color-mix(in srgb, ${fill} 70%, black)`;
+    const fit = (cx: number, eave: number, sx: number, sy: number) => <g transform={`translate(${cx} ${eave}) scale(${sx} ${sy}) translate(-60 -47)`} className="[&_*]:[vector-effect:non-scaling-stroke]"><ForeignRoof look={look} /></g>;
+    if (days >= 7) return ( // 날개집: 가운데 2층 + 나라 지붕, 층 사이 처마·양옆 별채는 나라 색
+      <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
+        <rect x="5" y="65" width="26" height="26" fill="#fff" {...L} />
+        <rect x="89" y="65" width="26" height="26" fill="#fff" {...L} />
+        <polygon points="1,66 11,57 31,57 31,66" style={{ fill: fdark }} {...L} />
+        <polygon points="89,57 109,57 119,66 89,66" style={{ fill: fdark }} {...L} />
+        <rect x="31" y="32" width="58" height="59" fill="#fff" {...L} />
+        {fit(60, 33, 0.74, 0.7)}
+        {arch(40, 53)}{arch(67, 53)}
+        <polygon points="31,55 89,55 101,64 19,64" style={{ fill }} {...L} />
+        {arch(11.5, 86)}{arch(95.5, 86)}{arch(65.5, 86)}
+        {door(38, 76)}
+        {front(60, 18)}
+      </svg>
+    );
+    const day = days === 1, x0 = day ? 30 : 18, W = day ? 60 : 84;
+    return (
+      <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
+        {look !== "sea" && fit(60, 47, W / 84, day ? 0.9 : 1)}
+        <rect x={x0} y="47" width={W} height="44" fill="#fff" {...L} />
+        {look === "sea" && fit(60, 47, W / 84, day ? 0.9 : 1)}{/* 초가 술 장식은 벽 위로 늘어진다 */}
+        {(day ? [x0 + 7] : [26, 77]).map(sq)}
+        {door(day ? x0 + W - 22 : 52, 71)}
+        {front(day ? x0 + W - 22 + 24 : 76, day ? x0 + W - 32 : 90)}
+      </svg>
+    );
+  }
   if (days >= 7) return (
     <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
       {defs}
