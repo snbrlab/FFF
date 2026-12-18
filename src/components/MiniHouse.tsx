@@ -1,6 +1,6 @@
 // 동네의 작은 집 한 채 (첫 화면 · /lab/overseas · /lab/town)
 // 12-18 정리: 모든 면에 같은 잉크 선(2) · 크기 3종(당일 좁은 집 창 하나 / 1~6박 창 둘 / 7일 이상 날개집 = 가운데 2층 + 처마 + 양옆 별채, 창살 없는 아치 창)
-// 나라 지붕 8종: 국내·일본·중화권·유럽·미국·동남아(밝은 볏짚 + 모래톱·물결) · 12-18 몽골 게르(창 없음·주황 나무문·벽돌 띠, 7일 이상 = 게르 캠프 세 채) · 중동 돔(금빛 돔·청록 난간·뾰족 아치 창)
+// 나라 지붕 8종: 국내·일본·중화권·유럽·미국·동남아(밝은 볏짚 + 땅에서 솟은 야자수) · 12-18 몽골 게르(창 없음·주황 나무문·벽돌 띠, 7일 이상 = 게르 캠프 세 채) · 중동 돔(금빛 돔·청록 난간·뾰족 아치 창)
 // 해외 집 = 국내와 같은 크기 3종 + 나라 지붕(ForeignRoof, 같은 선 굵기, 몸체에 맞춰 늘이고 줄임)
 // 색: 벽 미색 #FFFAF3 · 문·굴뚝·별채 지붕 = 지붕색 + 잉크 · 짐 가방·선물은 팔레트 색
 // 문 앞: D-7~D-2 짐 가방 하나 · D-1 둘 · 여행 중 문 열림 / 놀러 간 집은 선물 상자. 🎨 ✕ 대신 ⋯ 메뉴(PC 마우스 올림·오른쪽 클릭 / 폰 꾹 누르기)
@@ -32,6 +32,14 @@ function Gift({ x }: { x: number }) {
     <rect x="-9" y="-7" width="18" height="4.5" rx="1" fill="var(--color-brick)" stroke="var(--color-ink)" strokeWidth="1.7" />
     <rect x="-1.6" y="-7" width="3.2" height="14" fill="var(--color-m3)" />
     <path d="M0 -7 C-6 -13 -9 -8 -4 -7Z M0 -7 C6 -13 9 -8 4 -7Z" fill="var(--color-m3)" stroke="var(--color-ink)" strokeWidth="1.2" />
+  </g>;
+}
+
+// 야자수 (동남아): 땅(y=91)에서 솟아 x 근처에 잎. 지붕과 따로 그려서 집 크기가 바뀌어도 떠 보이지 않게
+function Palm({ x }: { x: number }) {
+  return <g aria-hidden>
+    <path d={`M${x + 4} 91C${x + 3} 70 ${x + 4} 50 ${x} 34`} fill="none" stroke="var(--color-ink)" strokeWidth="2" strokeLinecap="round" />
+    <path d={`M${x} 33C${x - 7} 25 ${x - 14} 26 ${x - 18} 32C${x - 12} 29 ${x - 6} 30 ${x} 33ZM${x} 33C${x + 6} 25 ${x + 11} 26 ${x + 13} 31C${x + 9} 29 ${x + 5} 30 ${x} 33ZM${x} 33C${x - 2} 23 ${x - 7} 19 ${x - 12} 19C${x - 7} 23 ${x - 3} 27 ${x} 33Z`} style={{ fill: "var(--color-m5)" }} {...L} strokeWidth={1.6} />
   </g>;
 }
 
@@ -74,8 +82,6 @@ function ForeignRoof({ look }: { look: Exclude<Look, "kr"> }) {
     <rect x="14" y="39" width="92" height="9" rx="1" style={{ fill: "var(--color-m5)" }} {...L} />
   </g>;
   return <g>
-    <path d="M110 91C109 70 110 50 106 34" fill="none" stroke="var(--color-ink)" strokeWidth="2" strokeLinecap="round" />
-    <path d="M106 33C99 25 92 26 88 32C94 29 100 30 106 33ZM106 33C112 25 117 26 119 31C115 29 111 30 106 33ZM106 33C104 23 99 19 94 19C99 23 103 27 106 33Z" style={{ fill: "var(--color-m5)" }} {...L} strokeWidth={1.6} />
     <path d="M60 6L112 47L106 51L100 47L94 51L88 47L82 51L76 47L70 51L64 47L58 51L52 47L46 51L40 47L34 51L28 47L22 51L16 47L8 47Z" style={fill} {...L} />
     <path d="M60 10V47M48 18L40 47M72 18L80 47M36 28L28 47M84 28L92 47" fill="none" {...thin} />
   </g>;
@@ -109,9 +115,7 @@ export function HouseArt({ t, paint, gift }: { t: Entry; paint?: Paint; gift?: b
             <path d={`M${x + 8} ${top - 6}V91M${x} ${top + 4}H${x + 16}M${x} ${top + 14}H${x + 16}`} stroke="var(--color-ink)" strokeWidth="1.2" /></>}</g>
       : look === "cn" ? (during ? door(x, top) : <path d={`M${x} 91V${top}a8 8 0 0 1 16 0v${91 - top}z`} style={{ fill: "var(--color-brick)" }} {...L} />)
       : <>{door(x, top)}{look === "us" && top <= 71 && <polygon points={`${x - 4},${top - 9} ${x + 20},${top - 9} ${x + 16},${top - 15} ${x},${top - 15}`} style={{ fill }} {...L} />}</>;
-    // 동남아: 집 아래 모래톱 + 물결 한 줄 (해변 느낌, 카드 칸은 그대로) · 중동: 뾰족 아치 창 · 몽골: 창 없이 주황 나무문
-    const beach = look === "sea" && <g aria-hidden><path d="M2 93C24 86 96 86 118 93V96H2Z" fill="#F3E1B6" {...L} strokeWidth={1.6} />
-      <path d="M4 98.5q4-2.5 8 0t8 0t8 0M92 98.5q4-2.5 8 0t8 0t8 0" fill="none" stroke="var(--color-m1)" strokeWidth="1.5" strokeLinecap="round" /></g>;
+    // 중동: 뾰족 아치 창 · 몽골: 창 없이 주황 나무문
     const pointed = (x: number, bottom: number) => <path key={x} d={`M${x} ${bottom}V${bottom - 9}Q${x} ${bottom - 15} ${x + 6.5} ${bottom - 18}Q${x + 13} ${bottom - 15} ${x + 13} ${bottom - 9}V${bottom}Z`} style={{ fill: "var(--color-blush)" }} {...L} />;
     const lanterns = (xs: number[], y: number) => look === "cn" && xs.map((x) => <g key={x}><path d={`M${x} ${y - 5}v3`} stroke="var(--color-ink)" strokeWidth="1.4" /><ellipse cx={x} cy={y + 1.5} rx="3.6" ry="4.2" style={{ fill: "var(--color-brick)" }} {...L} strokeWidth={1.6} /></g>);
     const shut = (xs: number[]) => look === "eu" && xs.map((x) => <g key={`s${x}`}><rect x={x - 5} y="56" width="4" height="14" rx=".8" style={{ fill }} {...L} strokeWidth={1.6} /><rect x={x + 18} y="56" width="4" height="14" rx=".8" style={{ fill }} {...L} strokeWidth={1.6} /></g>);
@@ -132,7 +136,7 @@ export function HouseArt({ t, paint, gift }: { t: Entry; paint?: Paint; gift?: b
     );
     if (days >= 7) return ( // 날개집: 가운데 2층 + 나라 지붕, 층 사이 처마·양옆 별채는 나라 색
       <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
-        {beach}
+        {look === "sea" && <Palm x={104} />}
         <rect x="5" y="65" width="26" height="26" fill={WALL} {...L} />
         <rect x="89" y="65" width="26" height="26" fill={WALL} {...L} />
         <polygon points="1,66 11,57 31,57 31,66" style={{ fill: fdark }} {...L} />
@@ -150,7 +154,7 @@ export function HouseArt({ t, paint, gift }: { t: Entry; paint?: Paint; gift?: b
     const day = days === 1, x0 = day ? 30 : 18, W = day ? 60 : 84, k = day ? 0.76 : 1, wins = day ? [x0 + 7] : [26, 77], dx = day ? x0 + W - 22 : 52;
     return (
       <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
-        {beach}
+        {look === "sea" && <Palm x={day ? 94 : 106} />}
         {look !== "sea" && fit(60, 47, k)}
         <rect x={x0} y="47" width={W} height="44" rx={look === "mn" ? 3 : 0} fill={WALL} {...L} />
         {look === "mn" && <path d={`M${x0} 60H${x0 + W}`} stroke="var(--color-brick)" strokeWidth="3" />}
