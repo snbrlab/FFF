@@ -1,44 +1,153 @@
-// 동네의 작은 집 한 채 (첫 화면 · /lab/overseas)
+// 동네의 작은 집 한 채 (첫 화면 · /lab/overseas · /lab/town)
+// 12-18 정리: 모든 면에 같은 잉크 선(2) · 크기 3종(당일 좁은 집 창 하나 / 1~6박 창 둘 / 7일 이상 날개집 = 가운데 2층 + 처마 + 양옆 별채, 창살 없는 아치 창)
+// 해외 집 = 1~6박 몸체 + 나라 지붕(ForeignRoof, 같은 선 굵기) — 크기 3종은 국내 집만
+// 문 앞: D-7~D-2 짐 가방 하나 · D-1 둘 · 여행 중 문 열림 / 놀러 간 집은 선물 상자. 🎨 ✕ 대신 ⋯ 메뉴(PC 마우스 올림·오른쪽 클릭 / 폰 꾹 누르기)
+import { useRef, useState } from "react";
 import { matText } from "@/lib/presence";
-import { ROOF, RoofShape } from "@/components/House";
-import { flagOf, isAbroad, lookOf } from "@/lib/region";
+import { ROOF } from "@/components/House";
+import { flagOf, isAbroad, lookOf, type Look } from "@/lib/region";
+import { tripDays } from "@/lib/when";
 import { PaintDef, paintFill, type Paint } from "@/components/RoofPaint";
 
 export type Entry = { id: string; name: string; start_date?: string; end_date?: string; region?: string };
 
-// 집 한 채. 지붕 색은 집마다 다르게(id 로 정한다). 국내 집은 내가 꾸민 지붕(paint: 색+무늬)이 있으면 그걸로, 🎨 로 꾸미기
+const L = { stroke: "var(--color-ink)", strokeWidth: 2, strokeLinejoin: "round" as const };
+const ddayOf = (ymd: string) => { const [y, m, d] = ymd.split("-").map(Number); const n = new Date(); return Math.round((new Date(y, m - 1, d).getTime() - new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime()) / 864e5); };
+const sq = (x: number) => <rect key={x} x={x} y="56" width="17" height="14" rx="1.5" style={{ fill: "var(--color-blush)" }} {...L} />;
+const arch = (x: number, bottom: number) => <path key={`${x}-${bottom}`} d={`M${x} ${bottom}V${bottom - 10.5}a6.5 6.5 0 0 1 13 0V${bottom}z`} style={{ fill: "var(--color-blush)" }} {...L} />;
+function Bag({ x, c }: { x: number; c: string }) {
+  return <g transform={`translate(${x} 0)`} aria-hidden>
+    <path d="M-2.5 79v-3h5v3" fill="none" stroke="var(--color-ink)" strokeWidth="1.7" strokeLinejoin="round" />
+    <rect x="-6" y="79" width="12" height="11.5" rx="2" fill={c} stroke="var(--color-ink)" strokeWidth="1.7" />
+  </g>;
+}
+function Gift({ x }: { x: number }) {
+  return <g transform={`translate(${x} 85)`} aria-hidden>
+    <rect x="-8" y="-4" width="16" height="11" rx="1" fill="#e0607a" stroke="var(--color-ink)" strokeWidth="1.7" />
+    <rect x="-9" y="-7" width="18" height="4.5" rx="1" fill="#e0607a" stroke="var(--color-ink)" strokeWidth="1.7" />
+    <rect x="-1.6" y="-7" width="3.2" height="14" fill="#f6d36b" />
+    <path d="M0 -7 C-6 -13 -9 -8 -4 -7Z M0 -7 C6 -13 9 -8 4 -7Z" fill="#f6d36b" stroke="var(--color-ink)" strokeWidth="1.2" />
+  </g>;
+}
+
+// 나라 지붕 (처마 y=47, 몸체 x 18~102). 무늬 줄은 얇게
+const thin = { stroke: "var(--color-ink)", strokeOpacity: 0.35, strokeWidth: 1.2 };
+function ForeignRoof({ look }: { look: Exclude<Look, "kr"> }) {
+  const fill = { fill: ROOF[look].fill };
+  if (look === "jp") return <g>
+    <path d="M42 16H78C82 31 93 40 112 43V49H8V43C27 40 38 31 42 16Z" style={fill} {...L} />
+    <rect x="38" y="11" width="44" height="6" rx="2" style={fill} {...L} />
+    <path d="M38 30H82M24 39H96" fill="none" {...thin} />
+  </g>;
+  if (look === "cn") return <g>
+    <path d="M34 19H86C89 34 99 41 113 36L106 49H14L7 36C21 41 31 34 34 19Z" style={fill} {...L} />
+    <rect x="30" y="13" width="60" height="6.5" rx="1.5" style={{ fill: "var(--color-brick)" }} {...L} />
+    <path d="M30 30H90M22 40H98" fill="none" {...thin} />
+  </g>;
+  if (look === "eu") return <g>
+    <rect x="80" y="8" width="9" height="16" style={{ fill: "color-mix(in srgb, var(--color-m1) 70%, black)" }} {...L} />
+    <path d="M30 14H90L105 49H15Z" style={fill} {...L} />
+    <rect x="27" y="10" width="66" height="5" rx="1" style={{ fill: "var(--color-ink)" }} {...L} />
+    <path d="M52 41V30L60 24L68 30V41Z" fill="#fff" {...L} />
+    <rect x="55.5" y="31" width="9" height="8" rx="1" style={{ fill: "var(--color-blush)" }} {...L} strokeWidth={1.6} />
+  </g>;
+  if (look === "us") return <g>
+    <path d="M38 9H82L99 27L110 49H10L21 27Z" style={fill} {...L} />
+    <path d="M23 29H97" fill="none" {...thin} />
+    <circle cx="60" cy="27" r="6.5" style={{ fill: "var(--color-blush)" }} {...L} />
+    <path d="M60 20.5V33.5M53.5 27H66.5" stroke="var(--color-ink)" strokeWidth="1.2" />
+  </g>;
+  return <g>
+    <path d="M110 91C109 70 110 50 106 34" fill="none" stroke="var(--color-ink)" strokeWidth="2" strokeLinecap="round" />
+    <path d="M106 33C99 25 92 26 88 32C94 29 100 30 106 33ZM106 33C112 25 117 26 119 31C115 29 111 30 106 33ZM106 33C104 23 99 19 94 19C99 23 103 27 106 33Z" style={{ fill: "color-mix(in srgb, var(--color-m2) 60%, black)" }} {...L} strokeWidth={1.6} />
+    <path d="M60 6L112 47L106 51L100 47L94 51L88 47L82 51L76 47L70 51L64 47L58 51L52 47L46 51L40 47L34 51L28 47L22 51L16 47L8 47Z" style={fill} {...L} />
+    <path d="M60 10V47M48 18L40 47M72 18L80 47M36 28L28 47M84 28L92 47" fill="none" {...thin} />
+  </g>;
+}
+
+// 집 그림만
+export function HouseArt({ t, paint, gift }: { t: Entry; paint?: Paint; gift?: boolean }) {
+  const hue = [...t.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 6, pid = `rp-${t.id}`;
+  const base = paint?.c ?? `var(--color-m${hue})`, roof = paint ? paintFill(pid, paint) : base, dark = `color-mix(in srgb, ${base} 70%, black)`;
+  const look = lookOf(t.region);
+  const days = t.start_date && t.end_date ? tripDays({ start_date: t.start_date, end_date: t.end_date }) : 2;
+  const d = t.start_date ? ddayOf(t.start_date) : 99, during = d <= 0 && !!t.end_date && ddayOf(t.end_date) >= 0;
+  const door = (x: number, top: number) => during
+    ? <><path d={`M${x} 91V${top}a8 8 0 0 1 16 0v${91 - top}z`} fill="var(--color-ink)" {...L} /><path d={`M${x} 91V${top}l-5 2v${91 - top}z`} style={{ fill: base }} {...L} /></>
+    : <path d={`M${x} 91V${top}a8 8 0 0 1 16 0v${91 - top}z`} style={{ fill: base }} {...L} />;
+  const front = (a: number, b: number) => gift ? <Gift x={a + 2} /> : <>{d >= 1 && d <= 7 && <Bag x={a} c="#F3C969" />}{d === 1 && <Bag x={b} c="var(--color-m1)" />}</>;
+  const defs = paint && <defs><PaintDef id={pid} paint={paint} /></defs>;
+
+  // 해외 집: 1~6박 몸체 + 나라 지붕(같은 선 굵기). 지붕 색은 나라 색(ROOF.fill)
+  if (look !== "kr") return (
+    <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
+      {look !== "sea" && <ForeignRoof look={look} />}
+      <rect x="18" y="47" width="84" height="44" fill="#fff" {...L} />
+      {look === "sea" && <ForeignRoof look={look} />}{/* 초가 술 장식은 벽 위로 늘어진다 */}
+      {sq(26)}{sq(77)}
+      {door(52, 71)}
+      {front(76, 90)}
+    </svg>
+  );
+  if (days >= 7) return (
+    <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
+      {defs}
+      <rect x="5" y="65" width="26" height="26" fill="#fff" {...L} />
+      <rect x="89" y="65" width="26" height="26" fill="#fff" {...L} />
+      <polygon points="1,66 11,57 31,57 31,66" style={{ fill: dark }} {...L} />
+      <polygon points="89,57 109,57 119,66 89,66" style={{ fill: dark }} {...L} />
+      <polygon points="31,35 60,10 89,35 89,91 31,91" fill="#fff" {...L} />
+      <polygon points="60,3 97,35 97,41 60,10 23,41 23,35" style={{ fill: roof }} {...L} />
+      {arch(40, 50)}{arch(67, 50)}
+      <polygon points="31,55 89,55 101,64 19,64" style={{ fill: roof }} {...L} />
+      {arch(11.5, 86)}{arch(95.5, 86)}{arch(65.5, 86)}
+      {door(38, 76)}
+      {front(60, 18)}
+    </svg>
+  );
+  const day = days === 1, W = day ? 60 : 84, x0 = (120 - W) / 2, doorX = day ? x0 + W - 22 : 52;
+  return (
+    <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
+      {defs}
+      <rect x={x0 + W - 22} y="16" width="10" height="24" style={{ fill: dark }} {...L} />
+      <polygon points={`60,8 ${x0 + W + 7},47 ${x0 - 7},47`} style={{ fill: roof }} {...L} />
+      <rect x={x0} y="47" width={W} height="44" fill="#fff" {...L} />
+      {(day ? [x0 + 7] : [x0 + 8, x0 + W - 25]).map(sq)}
+      {door(doorX, 71)}
+      {front(doorX + 24, doorX + 38 > x0 + W ? doorX - 10 : doorX + 38)}
+    </svg>
+  );
+}
+
+// 카드 한 칸: 집 + 이름 띠 + D-day. 메뉴(지붕 꾸미기·빼기)는 PC ⋯ / 폰 꾹 누르기
 // gift = 놀러 간 집(집들이 링크 /w/<코드>로, href): 문 앞에 선물 상자
 export default function MiniHouse({ t, onRemove, paint, onPaint, href, gift }: { t: Entry; onRemove: () => void; paint?: Paint; onPaint?: () => void; href?: string; gift?: boolean }) {
-  const hue = [...t.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 6;
-  const roof = paint?.c ?? `var(--color-m${hue})`, pid = `rp-${t.id}`;
-  const look = lookOf(t.region); // 해외 집은 나라 모양 지붕 (국내는 지금처럼 집마다 다른 색)
+  const [menu, setMenu] = useState(false), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), held = useRef(false);
   const tag = t.start_date && t.end_date ? matText({ start_date: t.start_date, end_date: t.end_date }) : "";
+  const canPaint = !!onPaint && lookOf(t.region) === "kr";
+  const stop = () => clearTimeout(timer.current);
   return (
-    <li className="relative">
-      <a href={href ?? `/t/${t.id}`} className="group block rounded-xl pb-1 transition hover:-translate-y-0.5">
-        <svg viewBox="0 0 120 100" className="w-full" role="img" aria-label={`${t.name} 집`}>
-          {ROOF[look].chimney && <rect x="86" y="14" width="10" height="22" style={{ fill: `color-mix(in srgb, ${roof} 70%, black)` }} />}
-          {paint && <defs><PaintDef id={pid} paint={paint} /></defs>}
-          {look === "kr" ? <polygon points="60,8 114,46 6,46" style={{ fill: paint ? paintFill(pid, paint) : roof }} />
-            : <g transform="translate(6 8) scale(1.08 .38)"><RoofShape look={look} /></g>}
-          <rect x="16" y="46" width="88" height="46" rx="2" fill="#fff" style={{ stroke: "var(--color-ink)" }} strokeWidth="3" />
-          <path d="M52 92V72a8 8 0 0 1 16 0v20z" style={{ fill: roof }} />
-          <rect x="24" y="56" width="17" height="14" rx="1.5" style={{ fill: "var(--color-blush)", stroke: "var(--color-ink)" }} strokeWidth="2" />
-          <rect x="79" y="56" width="17" height="14" rx="1.5" style={{ fill: "var(--color-blush)", stroke: "var(--color-ink)" }} strokeWidth="2" />
-          {gift && <g transform="translate(80 85)" aria-hidden>
-            <rect x="-8" y="-4" width="16" height="11" rx="1" fill="#e0607a" stroke="#a83a52" strokeWidth="1.3" />
-            <rect x="-9" y="-7" width="18" height="4.5" rx="1" fill="#e0607a" stroke="#a83a52" strokeWidth="1.3" />
-            <rect x="-1.6" y="-7" width="3.2" height="14" fill="#f6d36b" />
-            <path d="M0 -7 C-6 -13 -9 -8 -4 -7Z M0 -7 C6 -13 9 -8 4 -7Z" fill="#f6d36b" stroke="#b89128" strokeWidth="1" />
-          </g>}
-        </svg>
+    <li className="group relative">
+      <a href={href ?? `/t/${t.id}`} onClick={(e) => { if (held.current) { e.preventDefault(); held.current = false; } }}
+        onContextMenu={(e) => { e.preventDefault(); setMenu(true); }}
+        onTouchStart={() => { held.current = false; timer.current = setTimeout(() => { held.current = true; setMenu(true); }, 450); }}
+        onTouchMove={stop} onTouchEnd={stop} onTouchCancel={stop}
+        className="block select-none rounded-xl pb-1 transition [-webkit-touch-callout:none] hover:-translate-y-0.5">
+        <HouseArt t={t} paint={paint} gift={gift} />
         <span className="mx-auto -mt-1 block w-[92%] rounded bg-ink px-2 py-1 text-center text-sm text-paper"><span className="block truncate">{isAbroad(t.region) && `${flagOf(t.region!)} `}{t.name}</span></span>
         {tag && <span className="mt-1 block text-center text-xs text-brick">{tag}</span>}
       </a>
-      {onPaint && look === "kr" && <button onClick={onPaint} aria-label={`${t.name} 지붕 꾸미기`} title="지붕 꾸미기"
-        className="compact absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-full bg-paper/90 text-sm shadow-sm">🎨</button>}
-      <button onClick={onRemove} aria-label={`${t.name} 동네에서 빼기`} title="동네 목록에서만 빼요 (집은 그대로)"
-        className="compact absolute right-0 top-0 flex h-8 w-8 items-center justify-center rounded-full bg-paper/90 text-ink/50 shadow-sm hover:text-ink">✕</button>
+      <button aria-label={`${t.name} 메뉴`} onClick={() => setMenu(!menu)}
+        className="compact absolute right-0 top-0 hidden h-8 w-8 items-center justify-center rounded-full text-ink/50 opacity-0 transition hover:bg-paper focus:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:flex">
+        <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor" aria-hidden><circle cx="4" cy="10" r="1.6" /><circle cx="10" cy="10" r="1.6" /><circle cx="16" cy="10" r="1.6" /></svg>
+      </button>
+      {menu && <>
+        <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
+        <div role="menu" className="absolute right-1 top-8 z-20 w-36 overflow-hidden rounded-lg bg-white text-sm shadow-lg ring-1 ring-ink/10">
+          {canPaint && <button role="menuitem" className="block w-full px-3 py-2 text-left hover:bg-blush/50" onClick={() => { setMenu(false); onPaint!(); }}>지붕 꾸미기</button>}
+          <button role="menuitem" title="동네 목록에서만 빼요 (집은 그대로)" className="block w-full px-3 py-2 text-left text-ink/60 hover:bg-blush/50" onClick={() => { setMenu(false); onRemove(); }}>{gift ? "목록에서 빼기" : "동네에서 빼기"}</button>
+        </div>
+      </>}
     </li>
   );
 }

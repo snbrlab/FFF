@@ -119,7 +119,7 @@ export default function LabTown() {
   return (
     <main className="mx-auto max-w-md space-y-8 p-4 pb-16">
       <section>
-        <h2 className="mb-1 font-title text-lg">지금</h2>
+        <h2 className="mb-1 font-title text-lg">실제 동네 집 (MiniHouse, 적용됨)</h2>
         <ul className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-x-4 gap-y-5">
           {TRIPS.map((t) => <MiniHouse key={t.id} t={t} onRemove={() => {}} onPaint={() => {}} href="#" />)}
         </ul>
