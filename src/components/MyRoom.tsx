@@ -1,10 +1,7 @@
 "use client";
-// 내 집(/me) 그림 부품: 집 모형 · 정면 돼지 저금통 · 가구 버튼(아래 갈색 이름표) · 아래에서 올라오는 판 · 막대 · 살짝 움직이는 애니메이션.
+// 내 집(/me) 그림 부품: 정면 돼지 저금통 · 가구 버튼(아래 갈색 이름표) · 아래에서 올라오는 판 · 막대 · 살짝 움직이는 애니메이션.
 import type { ReactNode } from "react";
 import { won } from "@/lib/money";
-import { RoofShape } from "./House";
-import type { Look } from "@/lib/region";
-import { PaintDef, paintFill, type Paint } from "./RoofPaint";
 
 export const ANIM = `
 @keyframes wig { 0%,100% { transform: rotate(0) } 50% { transform: rotate(-12deg) } }
@@ -31,20 +28,6 @@ export const Bar = ({ label, v, max, color = "var(--color-m2)", note }: { label:
 export const wood = "#a87b50", woodDark = "#5a3e28";
 // 가구 이름표: 크림 종이 꼬리표 + 갈색 글씨 + 얇은 갈색 테두리 (어두운 캡슐은 벽지·책상 위에서 무거워서)
 export const TAG = "pointer-events-none z-10 whitespace-nowrap rounded-md border border-[#5a3e28]/35 bg-[#fffaf2] px-1.5 py-0.5 text-[10px] text-[#5a3e28] shadow-sm";
-
-// 장식장 집 모형. 국내 집은 동네에서 꾸민 지붕(paint)을 그대로
-export function Model({ t, className = "" }: { t: { id?: string; look: Look; color: string; paint?: Paint }; className?: string }) {
-  const pid = `mp-${t.id}`;
-  return (
-    <svg viewBox="0 0 60 56" className={className} aria-hidden>
-      {t.paint && <defs><PaintDef id={pid} paint={t.paint} /></defs>}
-      {t.look === "kr" ? <polygon points="30,4 57,24 3,24" style={{ fill: t.paint ? paintFill(pid, t.paint) : "var(--color-brick)" }} />
-        : <g transform="translate(2 4) scale(.56 .2)"><RoofShape look={t.look} /></g>}
-      <rect x="9" y="24" width="42" height="28" rx="1.5" fill="#fff" style={{ stroke: "var(--color-ink)" }} strokeWidth="2.5" />
-      <path d="M25 52V42a5 5 0 0 1 10 0v10z" style={{ fill: t.paint?.c ?? t.color }} />
-    </svg>
-  );
-}
 
 // 정면 돼지 저금통: 동그란 몸, 세모 귀, 가운데 코(콧구멍 둘), 볼터치, 머리 위 동전 구멍 + 들어가는 동전
 export function Pig({ className = "" }: { className?: string }) {

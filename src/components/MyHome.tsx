@@ -13,7 +13,6 @@ import type { Session } from "@supabase/supabase-js";
 import { anonClient, authClient, tripClient } from "@/lib/supabase";
 import { nicknameOf, signOut, useSession } from "@/lib/auth";
 import { krwOf, won, type Live } from "@/lib/money";
-import { lookOf } from "@/lib/region";
 import { syncShelf } from "@/lib/receipts";
 import { SETTLE, addDays, duesOf, ledger, linesOf, neighborsOf, type Book, type BookPlace } from "@/lib/me";
 import KakaoMap from "./KakaoMap";
@@ -23,7 +22,8 @@ import type { Expense, Trip } from "@/lib/types";
 import { linesOf as rowsFor } from "./SettleDetail";
 import Gate from "./Gate";
 import { roofsOf } from "./RoofPaint";
-import { ANIM, Bar, Hit, Model, Pig, Sheet, TAG, wood, woodDark } from "./MyRoom";
+import { ANIM, Bar, Hit, Pig, Sheet, TAG, wood, woodDark } from "./MyRoom";
+import { HouseArt } from "./MiniHouse"; // 장식장 = 동네와 같은 집 그림(지붕 색·크기 3종·나라 지붕)
 
 type Snap = { trip: Trip | null; expenses: Expense[]; places?: BookPlace[]; seats?: { slot: number; mine: boolean }[] };
 type Open = null | "shelf" | "book" | "list" | "pay" | "friends" | "mail" | "keys" | "cal" | "map";
@@ -603,7 +603,7 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
             {[0, 1, 2].map((r) => <span key={r} className="absolute inset-x-0 h-[2.5%]" style={{ top: `${30 + r * 24}%`, background: woodDark }} />)}
             {[0, 1, 2].map((r) => <span key={r} className="absolute left-1/2 h-[10%] w-[60%] -translate-x-1/2 rounded-[50%] bg-[#f2c96b]/25" style={{ top: `${10 + r * 24}%` }} />)}
             {past.slice(0, 6).map((b, i) => (
-              <span key={b.id} className="absolute w-[40%]" style={{ left: `${8 + (i % 2) * 46}%`, top: `${13 + Math.floor(i / 2) * 24}%` }}><Model t={{ id: b.id, look: lookOf(b.region), color: colors[i % 6], paint: roofs[b.id] }} className="w-full" /></span>))}
+              <span key={b.id} className="absolute w-[40%]" style={{ left: `${8 + (i % 2) * 46}%`, top: `${13 + Math.floor(i / 2) * 24}%` }}><HouseArt t={{ id: b.id, name: b.name, region: b.region, start_date: b.start, end_date: b.end }} paint={roofs[b.id]} /></span>))}
             <span className="a-glint absolute -left-[20%] top-0 h-[140%] w-[14%] rotate-[25deg] bg-white/60" />
           </span>
           <span className="absolute bottom-0 left-[10%] h-[4%] w-[8%]" style={{ background: woodDark }} /><span className="absolute bottom-0 right-[10%] h-[4%] w-[8%]" style={{ background: woodDark }} />
@@ -719,8 +719,8 @@ export default function MyHome({ demo }: { demo?: Book[] }) {
           <ul className="space-y-3">{billBooks.map((b) => <ReceiptCard key={b.id} b={b} bill />)}</ul>
           {!billBooks.length && <p className="py-4 text-center text-sm text-ink/40">보낼 돈이 없어요 ✓</p>}</>} />)}
       {pane(`장식장 · 다녀온 집 ${past.length}채`, "shelf", <>
-        <ul className="grid grid-cols-3 gap-x-3 gap-y-4">{past.map((b, i) => (
-          <li key={b.id} className="text-center"><a href={link(b)}><Model t={{ id: b.id, look: lookOf(b.region), color: colors[i % 6], paint: roofs[b.id] }} className="mx-auto w-full max-w-[5.5rem]" />
+        <ul className="grid grid-cols-3 gap-x-3 gap-y-4">{past.map((b) => (
+          <li key={b.id} className="text-center"><a href={link(b)}><span className="mx-auto block w-full max-w-[5.5rem]"><HouseArt t={{ id: b.id, name: b.name, region: b.region, start_date: b.start, end_date: b.end }} paint={roofs[b.id]} /></span>
             <p className="mt-1 truncate text-sm">{b.name}</p><p className="text-[11px] text-ink/45">{b.start.slice(2).replaceAll("-", ".")}</p></a></li>))}</ul>
         {!past.length && <p className="py-6 text-center text-sm text-ink/40">아직 다녀온 집이 없어요</p>}
       </>)}
